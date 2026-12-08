@@ -1,0 +1,102 @@
+"""Rangement des commandes a expedier par etape, pour la page en colonnes et le mode preparation.
+
+Travaille sur la fiche effective (vue.effective). Aucune dependance a FastAPI ni a la base."""
+from __future__ import annotations
+
+import re
+
+COLONNES = [("verifier", "1 · À vérifier"), ("preparer", "2 · À préparer"),
+            ("en_cours", "3 · Étiquette en cours"), ("suivi", "4 · Suivi à envoyer")]
+
+
+def _manques(f: dict) -> list[str]:
+    """Ce qui empeche de creer l'etiquette (memes textes que vue.bloquants)."""
+    b = []
+    if f.get("service") == "non_traite":
+        b.append("Commande non traitée en V1 (ou choisis un service à la main).")
+    if not f.get("nom"):
+        b.append("Le nom est vide.")
+    if not f.get("numero_voie"):
+        b.append("Le numéro et la rue sont vides.")
+    if not f.get("commune"):
+        b.append("La commune est vide.")
+    if not f.get("poids_colis_kg"):
+        b.append("Le poids du colis est vide.")
+    return b
+
+
+def raisons(f: dict) -> list[str]:
+    """Pourquoi la commande est « à vérifier » : alertes, puis analyse manquante, puis champs manquants."""
+    r = list(f.get("alertes") or [])
+    if not f.get("adresse_analysee"):
+        r.insert(0, "Adresse pas encore analysée par l'IA.")
+    r += _manques(f)
+    return list(dict.fromkeys(r))
+
+
+def etape(f: dict) -> str:
+    if f.get("suivi_envoye_le"):
+        return "expediee"
+    if f.get("statut") == "ignorée":
+        return "ignoree"
+    if f.get("n_suivi"):
+        return "suivi"
+    if f.get("statut") == "préparée":
+        return "en_cours"
+    if raisons(f):
+        return "verifier"
+    return "preparer"
+
+
+def rappels(f: dict) -> list[dict]:
+    """Ce qu'il ne faut pas oublier en emballant."""
+    r = []
+    if f.get("a_message_cadeau"):
+        r.append({"genre": "cadeau", "texte": "Joindre la carte cadeau"})
+    if f.get("mention_boite"):
+        r.append({"genre": "boite", "texte": f"Écrire sur la boîte : {f['mention_boite']}"})
+    if f.get("proforma_requise"):
+        r.append({"genre": "proforma", "texte": "Proforma dans le colis"})
+    return r
+
+
+def fin_suivi(numero: str | None) -> str:
+    """4 derniers chiffres du numero de colis, pour reconnaitre l'etiquette imprimee."""
+    chiffres = re.sub(r"\D", "", numero or "")
+    return chiffres[-4:] if len(chiffres) >= 4 else (numero or "")
+
+
+def stock(fiches: list[dict]) -> list[dict]:
+    """Cubes a sortir du stock, par modele : [{libelle, quantite, photo}]."""
+    total: dict[str, dict] = {}
+    for f in fiches:
+        for a in f.get("articles_prepa") or []:
+            e = total.setdefault(a["l"], {"libelle": a["l"], "quantite": 0, "photo": ""})
+            e["quantite"] += int(a.get("q") or 0)
+            e["photo"] = e["photo"] or a.get("p") or ""
+    return sorted(total.values(), key=lambda e: (-e["quantite"], e["libelle"]))
+
+
+def total_cubes(fiches: list[dict]) -> int:
+    return sum(int(a.get("q") or 0) for f in fiches for a in f.get("articles_prepa") or [])
+
+
+def a_preparer(fiches: list[dict]) -> list[dict]:
+    """Commandes a emballer, dans l'ordre d'impression des etiquettes ; les « a verifier » a la fin."""
+    garder = [f for f in fiches if etape(f) in ("verifier", "preparer", "en_cours", "suivi")]
+
+    def cle(f: dict):
+        e = etape(f)
+        return (e == "verifier", f.get("exporte_le") is None, f.get("exporte_le") or "", f["etsy_receipt_id"])
+
+    return sorted(garder, key=cle)
+
+
+def colonnes(fiches: list[dict]) -> dict[str, list[dict]]:
+    """Une liste par colonne affichee ; les expediees restent dans « suivi » jusqu'a la prochaine lecture."""
+    col: dict[str, list[dict]] = {k: [] for k, _ in COLONNES}
+    col["ignoree"] = []
+    for f in fiches:
+        e = etape(f)
+        col["suivi" if e == "expediee" else e].append(f)
+    return col
