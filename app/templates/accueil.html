@@ -202,7 +202,7 @@
     p.querySelector("[data-suivant]").addEventListener("click", () => voisin(p.dataset.rid, 1));
   });
   voile.addEventListener("click", fermer);
-  document.addEventListener("keydown", ev => { if (ev.key === "Escape" && panneauOuvert() && !document.getElementById("envoi-etsy").open) fermer(); });
+  document.addEventListener("keydown", ev => { if (ev.key === "Escape" && panneauOuvert() && !ev.target.closest("textarea") && !document.getElementById("envoi-etsy").open) fermer(); });
   if (location.hash.startsWith("#c")) ouvrir(location.hash.slice(2));
 
   // ----- enregistrement automatique : chaque champ quitte part tout seul -----
@@ -311,5 +311,6 @@
 {% endif %}
 </main>
 <footer class="discret">L'outil lit les commandes et prépare les fiches, les proformas et les fichiers d'envoi. Il ne modifie rien sur la boutique Etsy.</footer>
+<script src="/static/fiche-messages.js?v={{ v }}"></script>
 </body>
 </html>

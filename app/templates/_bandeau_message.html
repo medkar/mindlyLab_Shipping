@@ -1,0 +1,7 @@
+{# Rappel en haut de l'onglet Fiche : le dernier message vient du client. Variable : rm (resume_messages). #}
+{% if rm.attend %}
+<div class="pn-attend">
+  <span><b>Dernier message du client, sans réponse :</b> « {{ (rm.attend.traduction_fr or rm.attend.texte)|truncate(140) }} »</span>
+  <button type="button" class="lien" data-onglet="messages">Répondre ›</button>
+</div>
+{% endif %}

@@ -1,0 +1,48 @@
+{# Onglet Messages d'une fiche de commande, charge par /static/fiche-messages.js.
+   Variables : rid, convs, conv, nouvelle, types, noms_langues, analyse_en_cours, type_choisi, releve_le, piece_max_mo. #}
+<div class="om" {% if analyse_en_cours or conv.statut == "envoi" %}data-attente{% endif %}>
+  <div class="om-tete discret">
+    {% if releve_le %}Messagerie relevée le {{ releve_le|joli }}{% else %}Messagerie jamais relevée{% endif %}
+    · un message plus récent n'apparaît qu'après « Actualiser »
+    {% if not nouvelle %} · <a href="/messages?c={{ conv.id|urlencode }}&filtre=toutes">ouvrir dans Messages</a>{% endif %}
+  </div>
+
+  <div class="om-fil pn-messages">
+    {% if convs %}{% include "_messages_commande.html" %}
+    {% else %}<p class="om-vide"><b>Aucun message échangé avec {{ conv.acheteur or "ce client" }}.</b></p>{% endif %}
+  </div>
+
+  {% if conv.statut != "archive" or conv.id.startswith("essai-") %}
+  <form class="om-reponse" method="post" action="/messages/{{ conv.id|urlencode }}/action" data-piece-max="{{ piece_max_mo }}">
+    <div class="om-ligne">
+      <b>{% if nouvelle %}Écrire à {{ conv.acheteur or "l'acheteur" }}{% elif conv.proposition %}Réponse proposée{% else %}Ta réponse{% endif %}</b>
+      {% if type_choisi %}<span class="pastille delivengo">type : {{ type_choisi.nom }}</span>{% endif %}
+      {% if conv.langue %}<span class="pastille statut">{{ noms_langues.get(conv.langue, conv.langue) }}</span>{% endif %}
+      {% if conv.id.startswith("essai-") %}<span class="pastille ko">essai fictif : rien ne part</span>{% endif %}
+      <span style="flex:1"></span>
+      {% if not nouvelle %}
+      <select name="type_id" aria-label="Type de réponse"><option value="">Choix automatique du type</option>{% for t in types %}<option value="{{ t.id }}" {{ "selected" if conv.type_id == t.id }}>{{ t.nom }}</option>{% endfor %}</select>
+      <button type="submit" name="action" value="analyser" class="secondaire" title="Faire proposer une réponse par l'IA">Proposer</button>
+      {% endif %}
+    </div>
+    {% if analyse_en_cours %}<p class="bandeau info">L'IA prépare une réponse…</p>{% endif %}
+    {% if conv.erreur_analyse %}<p class="bandeau ko">{{ conv.erreur_analyse }}</p>{% endif %}
+    {% if conv.statut == "envoi" %}<p class="bandeau info">Envoi en cours : Claude poste ce message sur Etsy.</p>{% endif %}
+    <textarea name="texte" rows="5" aria-label="Message" placeholder="Écris en français puis « Traduire mon texte français », ou directement dans la langue du client.">{{ conv.proposition or "" }}</textarea>
+    {% if conv.proposition_fr %}<p class="msg-trad om-trad">Traduction : {{ conv.proposition_fr }}</p>{% endif %}
+    <input type="hidden" name="piece" value="{{ conv.piece or '' }}">
+    <input type="file" class="om-fichier" hidden>
+    <div class="om-depot">
+      <span class="om-piece" {% if not conv.piece %}hidden{% endif %}>📎 <span class="om-piece-nom">{{ (conv.piece or "").replace("\\", "/").split("/")[-1] }}</span> <button type="button" class="lien om-retirer" aria-label="Retirer la pièce jointe">retirer</button></span>
+      <span class="om-aide discret">Glisse un fichier ici pour le joindre ({{ piece_max_mo }} Mo au plus).</span>
+    </div>
+    <div class="om-ligne">
+      <button type="submit" name="action" value="traduire" class="secondaire" title="Ton texte français est traduit dans la langue du client">Traduire mon texte français</button>
+      <button type="button" class="secondaire om-joindre">Joindre un fichier</button>
+      <span style="flex:1"></span>
+      <span class="om-etat discret" role="status"></span>
+      <button type="submit" name="action" value="envoyer" class="etsy" {{ "disabled" if conv.statut == "envoi" }}>Envoyer · Claude le poste sur Etsy</button>
+    </div>
+  </form>
+  {% endif %}
+</div>

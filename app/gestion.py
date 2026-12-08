@@ -99,6 +99,10 @@ MESSAGES_ANNULATION = {
 }
 LANGUE_PAYS = {"FR": "fr", "BE": "fr", "LU": "fr", "MC": "fr", "DE": "de", "AT": "de", "IT": "it", "ES": "es", "NL": "nl"}
 NOMS_LANGUES = {"fr": "français", "en": "anglais", "de": "allemand", "it": "italien", "es": "espagnol", "nl": "néerlandais"}
+# Langue d'un premier message a un client qui n'a jamais ecrit, d'apres son pays
+LANGUE_PAYS = {"FR": "fr", "BE": "fr", "LU": "fr", "MC": "fr", "DE": "de", "AT": "de", "CH": "de", "IT": "it",
+               "ES": "es", "NL": "nl"}
+PIECE_MAX_OCTETS = 20 * 1024 * 1024   # limite d'Etsy pour une piece jointe
 MOTIFS_ANNULATION = [
     "L'acheteur et le vendeur ont accepté d'annuler la transaction",
     "Le vendeur refuse la vente",
@@ -612,7 +616,14 @@ def installer(M) -> None:
         except Exception:  # noqa: BLE001  l'affichage de la fiche ne doit pas tomber pour ca
             return []
 
+    def resume_messages(rid) -> dict:
+        """Pour l'onglet et le bandeau de la fiche : nombre de messages echanges, dernier message s'il vient du client."""
+        tous = [x for c in messages_commande(rid) for x in c["messages"]]
+        dernier = tous[-1] if tous else None
+        return {"nb": len(tous), "attend": dernier if dernier and dernier["sens"] == "recu" else None}
+
     M.gabarits.env.globals["messages_commande"] = messages_commande
+    M.gabarits.env.globals["resume_messages"] = resume_messages
 
     def importer_emails(donnees: dict) -> None:
         trouves = 0
@@ -883,6 +894,50 @@ def installer(M) -> None:
                   "url_etsy": lots.URL_COMMANDE_ETSY.format(rid), "articles": articles}
         return M.gabarits.TemplateResponse(request, "_vue_commande.html", {"choisie": choisie, "detail": detail})
 
+    @app.get("/commande/{rid}/messages", response_class=HTMLResponse)
+    def onglet_messages(request: Request, rid: int):
+        """Contenu de l'onglet Messages d'une fiche : le fil, puis la zone de reponse."""
+        if not E.base:
+            return HTMLResponse("Outil pas prêt.", status_code=503)
+        c = E.base.commande(rid)
+        if not c:
+            return HTMLResponse("Commande inconnue.", status_code=404)
+        importer_depot()   # resultat d'un envoi ou d'une releve par Claude
+        m = mg()
+        convs = messages_commande(rid)
+        # Conversation a laquelle on repond : la plus recente qui a des messages, sinon celle ouverte
+        # par l'app (« commande-<n> », creee au premier enregistrement), sinon une nouvelle.
+        conv = convs[-1] if convs else (m.conversation(f"commande-{rid}") or None)
+        f = c.get("fiche") or {}
+        if not conv:
+            conv = {"id": f"commande-{rid}", "acheteur": f.get("etsy_nom", ""), "statut": "repondu",
+                    "langue": LANGUE_PAYS.get(f.get("pays_iso", ""), "en"), "proposition": "", "proposition_fr": "", "piece": ""}
+        releve = m._un("SELECT MAX(fait_le) AS le FROM actions_chrome WHERE genre='releve' AND statut='fait'")
+        return M.gabarits.TemplateResponse(request, "_onglet_messages.html", {
+            "rid": rid, "convs": convs, "conv": conv, "nouvelle": not convs, "types": m.types(),
+            "noms_langues": NOMS_LANGUES, "analyse_en_cours": conv["id"] in etat["analyses"],
+            "type_choisi": m.type(conv.get("type_id")) if conv.get("type_id") else None,
+            "releve_le": (releve or {}).get("le"), "piece_max_mo": PIECE_MAX_OCTETS // 1048576})
+
+    @app.post("/piece")
+    async def deposer_piece(request: Request, nom: str = ""):
+        """Piece jointe glissee dans l'onglet Messages : rangee dans exports/pieces (Claude n'a acces
+        qu'au dossier de l'outil). 20 Mo au plus, la limite d'Etsy."""
+        taille = int(request.headers.get("content-length") or 0)
+        if taille > PIECE_MAX_OCTETS:
+            return JSONResponse({"erreur": f"Fichier trop lourd ({taille / 1048576:.1f} Mo) : Etsy accepte 20 Mo au plus."}, status_code=413)
+        donnees = await request.body()
+        if len(donnees) > PIECE_MAX_OCTETS:
+            return JSONResponse({"erreur": "Fichier trop lourd : Etsy accepte 20 Mo au plus."}, status_code=413)
+        if not donnees:
+            return JSONResponse({"erreur": "Fichier vide."}, status_code=400)
+        propre = re.sub(r"[^\w.\- ]", "_", Path(nom or "piece").name).strip() or "piece"
+        dossier = M.DOSSIER_EXPORTS / "pieces"
+        dossier.mkdir(parents=True, exist_ok=True)
+        cible = dossier / f"{dt.datetime.now():%Y%m%d-%H%M%S}-{propre}"
+        cible.write_bytes(donnees)
+        return JSONResponse({"chemin": str(cible.resolve()), "nom": propre, "taille": len(donnees)})
+
     @app.post("/commandes/historique/actualiser")
     async def actualiser_historique(request: Request):
         f = await formulaire(request)
@@ -959,8 +1014,11 @@ def installer(M) -> None:
         f = await formulaire(request)
         m = mg()
         conv = m.conversation(cid)
+        if not conv and re.fullmatch(r"commande-\d+", cid) and E.base.commande(int(cid.split("-")[1])):
+            conv = m.conversation(conversation_commande(int(cid.split("-")[1])))   # premier message a ce client
+        en_json = f.get("json") == "1"   # appel depuis l'onglet Messages d'une fiche : pas de redirection
         if not conv:
-            return retour("/messages")
+            return JSONResponse({"erreur": "Conversation inconnue."}, status_code=404) if en_json else retour("/messages")
         action = f.get("action", "")
         vers = f"/messages?c={quote(cid)}&filtre={quote(f.get('filtre', 'a_repondre'))}"
         texte = f.get("texte", "").strip()
@@ -968,8 +1026,12 @@ def installer(M) -> None:
         if action == "envoyer":
             if not texte:
                 E.erreur = "La réponse est vide."
+            elif cid.startswith("essai-"):
+                E.erreur = "Conversation d'essai fictive : rien n'est envoyé."
             elif piece and not Path(piece).is_file():
                 E.erreur = f"Pièce jointe introuvable : {piece}"
+            elif piece and Path(piece).stat().st_size > PIECE_MAX_OCTETS:
+                E.erreur = f"Pièce jointe trop lourde ({Path(piece).stat().st_size / 1048576:.1f} Mo) : Etsy accepte 20 Mo au plus."
             elif conv["statut"] == "envoi":
                 E.erreur = "Un envoi est déjà en cours pour cette conversation."
             else:
@@ -990,7 +1052,7 @@ def installer(M) -> None:
                         m._faire("UPDATE factures_pro SET envoi='en cours' WHERE numero=?", (facture["numero"],))
                     E.message = f"Fenêtre Claude ouverte : il envoie ta réponse à {conv['acheteur']} sur Etsy."
         elif action == "enregistrer":
-            m.maj_conversation(cid, proposition=texte, proposition_fr=None)
+            m.maj_conversation(cid, proposition=texte, proposition_fr=None, piece=piece or None)
             E.message = "Brouillon enregistré."
         elif action == "analyser":
             m.maj_conversation(cid, erreur_analyse=None)
@@ -1016,6 +1078,10 @@ def installer(M) -> None:
         elif action == "commande":
             numero = re.sub(r"\D", "", f.get("receipt_id", ""))
             m.maj_conversation(cid, receipt_id=int(numero) if numero else None)
+        if en_json:
+            erreur, message = E.__dict__.pop("erreur", None), E.__dict__.pop("message", None)
+            E.erreur = E.message = None
+            return JSONResponse({"ok": not erreur, "erreur": erreur, "message": message, "cid": cid})
         return retour(vers)
 
     # ----- reponses types -----
@@ -1256,6 +1322,18 @@ def installer(M) -> None:
         lots.shutil.copyfile(source, copie)
         return str(copie.resolve())
 
+    def conversation_commande(rid: int) -> str:
+        """Aucune conversation relevee pour cette commande : on en ouvre une dans l'app (id « commande-<n> »).
+        Claude l'ouvrira sur Etsy depuis la page de la commande au moment de l'envoi."""
+        m = mg()
+        cid = f"commande-{rid}"
+        if not m.conversation(cid):
+            f = ((E.base.commande(rid) or {}).get("fiche") or {})
+            m._faire("INSERT INTO conversations (id, url, acheteur, receipt_id, langue, statut, dernier_le, maj_le) VALUES (?,?,?,?,?,?,?,?)",
+                     (cid, "", f.get("etsy_nom", ""), rid, LANGUE_PAYS.get(f.get("pays_iso", ""), "en"), "repondu",
+                      _maintenant(), _maintenant()))
+        return cid
+
     def preparer_message_facture(numero: str) -> str | None:
         """Prepare, dans la page Messages, le message qui accompagne la facture, avec le PDF en piece
         jointe. Rien ne part : c'est Mehdi qui clique sur « Envoyer ». Renvoie l'adresse de la conversation."""
@@ -1279,16 +1357,7 @@ def installer(M) -> None:
         if conv and conv["statut"] == "envoi":
             E.erreur = "Un envoi est déjà en cours pour cette conversation."
             return None
-        if conv:
-            cid = conv["id"]
-        else:
-            # Aucune conversation relevee pour cette commande : on en ouvre une dans l'app.
-            # Claude l'ouvrira sur Etsy depuis la page de la commande au moment de l'envoi.
-            cid = f"commande-{rid}"
-            c = E.base.commande(rid)
-            if not m.conversation(cid):
-                m._faire("INSERT INTO conversations (id, url, acheteur, receipt_id, statut, dernier_le, maj_le) VALUES (?,?,?,?,?,?,?)",
-                         (cid, "", ((c or {}).get("fiche") or {}).get("etsy_nom", ""), rid, "repondu", _maintenant(), _maintenant()))
+        cid = conv["id"] if conv else conversation_commande(rid)
         m.maj_conversation(cid, proposition=texte, piece=str(chemin), erreur_analyse=None,
                            proposition_fr=MESSAGES_FACTURE["fr"].format(numero=numero, commande=rid) if langue != "fr" else None)
         E.message = f"Message prêt, avec la facture {numero} en pièce jointe. Relis-le, puis clique sur « Envoyer »."

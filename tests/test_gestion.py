@@ -112,9 +112,33 @@ mg=gestion.Magasin(main.E.base)
 assert mg.conversation("556")["statut"]=="repondu" and mg.conversation("556")["receipt_id"]==12 and mg.nb_a_repondre()==1
 assert "<b>1</b>" in c.get("/").text
 # --- messages dans les fiches en surimpression
-v=c.get("/commande/12/vue").text; assert "Hello?" in v and "Hi, yes." in v and "Répondre dans Messages" in v and 'class="msg envoye"' in v
-assert "können Sie den Würfel" in c.get("/commande/2/vue").text      # 555 reliee a la commande 2 par le nom
-assert 'class="pn-messages"' not in c.get("/commande/10/vue").text   # pas de conversation : pas de section
+# onglets Fiche / Messages : nombre de messages echanges, orange si le dernier vient du client, gris si aucun
+v=c.get("/commande/12/vue").text; assert 'data-onglet="messages">Messages <b class="">2</b>' in v and "pn-attend" not in v and 'data-messages="/commande/12/messages"' in v, v[:3000]
+v=c.get("/commande/2/vue").text; assert '<b class="attend">1</b>' in v and "Dernier message du client, sans réponse :</b> « Traduction de 1 »" in v
+assert '<b class="vide">0</b>' in c.get("/commande/10/vue").text
+assert '<b class="attend">1</b>' in c.get("/commandes").text            # panneau de la page Commandes aussi
+o=c.get("/commande/12/messages").text; assert "Hello?" in o and "Hi, yes." in o and 'class="msg envoye"' in o and 'action="/messages/556/action"' in o and 'data-piece-max="20"' in o, o[:2000]
+o=c.get("/commande/10/messages").text; assert "Aucun message échangé" in o and 'action="/messages/commande-10/action"' in o and "Proposer" not in o
+# repondre depuis l'onglet : conversation creee pour la commande, reponses JSON sans redirection
+n=len(lances); r=c.post("/messages/commande-10/action",data={"action":"enregistrer","texte":"Bonjour","json":"1"})
+assert r.status_code==200 and r.json()["erreur"] is None and r.json()["cid"]=="commande-10" and len(lances)==n, r.text
+cv=mg.conversation("commande-10"); assert cv["receipt_id"]==10 and cv["proposition"]=="Bonjour"
+assert "Bonjour</textarea>" in c.get("/commande/10/messages").text
+# piece jointe glissee : rangee dans exports/pieces, 20 Mo au plus (limite d'Etsy)
+r=c.post("/piece?nom=photo cube.jpg",content=b"JPEGDATA"); d=r.json(); assert os.path.isfile(d["chemin"]) and "exports" in d["chemin"] and d["nom"]=="photo cube.jpg", d
+r=c.post("/piece?nom=gros.pdf",content=b"0"*(20*1024*1024+1)); assert r.status_code==413 and "20 Mo" in r.json()["erreur"]
+assert "erreur" in c.post("/piece?nom=vide.pdf",content=b"").json()
+r=c.post("/messages/commande-10/action",data={"action":"enregistrer","texte":"Bonjour","piece":d["chemin"],"json":"1"}); assert mg.conversation("commande-10")["piece"]==d["chemin"]
+assert "photo cube.jpg" in c.get("/commande/10/messages").text
+gros=main.DOSSIER_EXPORTS/"pieces"/"gros.bin"; open(gros,"wb").truncate(20*1024*1024+1)
+r=c.post("/messages/commande-10/action",data={"action":"envoyer","texte":"Bonjour","piece":str(gros),"json":"1"}); assert "20 Mo" in r.json()["erreur"] and len(lances)==n
+mg._faire("DELETE FROM conversations WHERE id='commande-10'")
+# conversation d'essai fictive : visible, mais rien ne part
+mg._faire("INSERT INTO conversations (id,url,acheteur,receipt_id,statut,dernier_le) VALUES ('essai-10','','ESSAI fictif',10,'archive','2026-12-08')")
+mg._faire("INSERT INTO messages (conv_id,sens,texte,quand,cle) VALUES ('essai-10','recu','Faux message','hier','essai10')")
+o=c.get("/commande/10/messages").text; assert "Faux message" in o and "essai fictif : rien ne part" in o and "om-reponse" in o
+r=c.post("/messages/essai-10/action",data={"action":"envoyer","texte":"Hallo","json":"1"}); assert "rien n'est envoyé" in r.json()["erreur"] and len(lances)==n
+mg._faire("DELETE FROM messages WHERE conv_id='essai-10'"); mg._faire("DELETE FROM conversations WHERE id='essai-10'")
 # --- « Actualiser » : une seule fenetre Claude pour les messages (et les e-mails manquants), une a la fois
 n=len(lances); c.post("/actualiser")
 assert len(lances)==n+1 and "releve-" in lances[-1][-1] and "sans rien envoyer" in lances[-1][-1], lances[n:]

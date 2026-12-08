@@ -1,0 +1,5 @@
+{# Onglets Fiche / Messages d'une fiche de commande. Variables : rm (resume_messages). Gere par /static/fiche-messages.js. #}
+<div class="pn-onglets" role="tablist">
+  <button type="button" role="tab" class="on" data-onglet="fiche">Fiche</button>
+  <button type="button" role="tab" data-onglet="messages">Messages <b class="{{ 'attend' if rm.attend else ('vide' if not rm.nb) }}">{{ rm.nb }}</b></button>
+</div>

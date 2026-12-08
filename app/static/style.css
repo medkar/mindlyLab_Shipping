@@ -249,9 +249,10 @@ details summary { cursor:pointer; color:var(--discret); }
 button.principal { background:#1F4FBF; color:#fff; border:0; font-weight:600; }
 button.lien { background:none; border:0; padding:0; color:#1F4FBF; text-decoration:underline; cursor:pointer; font:inherit; }
 .voile { position:fixed; inset:0; background:rgba(20,20,22,.38); z-index:40; }
-.panneau { position:fixed; top:0; right:0; bottom:0; width:min(580px, 100vw); background:#fff; box-shadow:-12px 0 32px rgba(0,0,0,.18); z-index:50; }
-.panneau form.fiche { height:100%; display:flex; flex-direction:column; margin:0; padding:0; border:0; }
-.pn-tete { padding:16px 20px 12px; border-bottom:1px solid #EDECE7; display:flex; align-items:flex-start; gap:8px; }
+.panneau { position:fixed; top:0; right:0; bottom:0; width:min(780px, 100vw); background:#fff; box-shadow:-12px 0 32px rgba(0,0,0,.18); z-index:50; display:flex; flex-direction:column; }
+.panneau[hidden] { display:none; }
+.panneau form.fiche { flex:1; min-height:0; display:flex; flex-direction:column; margin:0; padding:0; border:0; }
+.pn-tete { padding:16px 20px 4px; display:flex; align-items:flex-start; gap:8px; }
 .pn-titre { flex:1; display:flex; flex-direction:column; gap:4px; }
 .pn-titre h2 { margin:0; font-size:21px; }
 .pn-etape { align-self:flex-start; font-size:12px; font-weight:600; background:#ECEEF2; color:#3A4256; border-radius:12px; padding:3px 10px; }
@@ -328,7 +329,7 @@ body.prepa { margin:0; background:#F6F6F3; min-height:100vh; display:flex; flex-
 
 /* ---------- Fiche de commande en surimpression (toutes les pages) ---------- */
 body.vue-ouverte { overflow:hidden; }
-.vue-cmd .fiche { height:100%; display:flex; flex-direction:column; }
+.vue-cmd .fiche { flex:1; min-height:0; display:flex; flex-direction:column; }
 .vue-cmd .pn-titre .etat { align-self:flex-start; }
 .vue-cmd .vue-adresse { margin:0; font:inherit; font-size:14px; line-height:1.45; white-space:pre-wrap; }
 .vue-cmd .journal { margin:0; padding-left:18px; font-size:13px; }
@@ -344,3 +345,31 @@ table.cliquable tr:has(a) { cursor:pointer; }
 .pn-messages .msg.envoye { align-self:flex-end; background:#E7F2EA; }
 .pn-messages .msg-trad { color:#5C5F66; font-style:italic; border-top:1px solid rgba(0,0,0,.08); padding-top:4px; }
 .pn-messages .msg-fil > a { align-self:flex-start; font-size:13px; }
+
+/* ---------- Onglets Fiche / Messages des fiches de commande ---------- */
+.pn-onglets { display:flex; gap:4px; padding:6px 20px 0; border-bottom:1px solid #EDECE7; }
+.pn-onglets button { background:none; color:#5C5F66; border:0; border-bottom:3px solid transparent; border-radius:0; margin-bottom:-1px; padding:9px 14px; font-weight:600; display:flex; align-items:center; gap:8px; }
+.pn-onglets button.on { color:var(--texte); border-bottom-color:var(--texte); }
+.pn-onglets b { min-width:20px; height:20px; padding:0 6px; border-radius:10px; font-size:12px; display:inline-flex; align-items:center; justify-content:center; background:#1C1D1F; color:#fff; box-sizing:border-box; }
+.pn-onglets b.attend { background:#C2410C; }
+.pn-onglets b.vide { background:#E4E3DE; color:#5C5F66; }
+.panneau.mode-messages form.fiche, .panneau.mode-messages > .fiche { flex:none; }
+.panneau.mode-messages .pn-corps, .panneau.mode-messages .pn-pied { display:none; }
+.pn-vue-messages { flex:1; min-height:0; display:flex; flex-direction:column; }
+.pn-vue-messages[hidden] { display:none; }
+.pn-attend { display:flex; align-items:center; gap:12px; background:#FFF4D6; color:#6B4E00; border-radius:10px; padding:10px 14px; font-size:13px; }
+.pn-attend span { flex:1; }
+.pn-attend button.lien { color:#6B4E00; font-weight:600; white-space:nowrap; }
+.om { flex:1; min-height:0; display:flex; flex-direction:column; }
+.om-tete { padding:8px 20px; font-size:12px; border-bottom:1px solid #EDECE7; }
+.om-fil { flex:1; min-height:0; overflow:auto; padding:16px 20px; background:#FBFBF9; display:flex; flex-direction:column; gap:14px; }
+.om-vide { margin:auto; text-align:center; color:#5C5F66; }
+.om-reponse { border-top:1px solid #EDECE7; padding:12px 20px 14px; display:flex; flex-direction:column; gap:8px; background:#fff; }
+.om-reponse.depot { outline:2px dashed #1F4FBF; outline-offset:-6px; background:#EEF3FD; }
+.om-reponse textarea { width:100%; box-sizing:border-box; font:inherit; border:1px solid #DCDCD6; border-radius:10px; padding:10px 12px; resize:vertical; }
+.om-reponse select { height:34px; border:1px solid #DCDCD6; border-radius:8px; padding:0 8px; font:inherit; background:#fff; }
+.om-ligne { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; }
+.om-trad { margin:0; font-size:12px; }
+.om-depot { display:flex; align-items:center; gap:12px; font-size:12px; }
+.om-piece { background:#F1F0EC; border-radius:8px; padding:4px 10px; font-size:13px; }
+.om-etat.ko { color:#B42318; font-weight:600; }

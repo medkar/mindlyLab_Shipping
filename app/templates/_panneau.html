@@ -14,8 +14,11 @@
     <button type="button" class="pn-btn" data-suivant aria-label="Commande suivante">›</button>
     <button type="button" class="pn-btn pn-fermer" data-fermer aria-label="Fermer">×</button>
   </div>
+  {% set rm = resume_messages(rid) %}
+  {% include "_onglets_fiche.html" %}
 
   <div class="pn-corps">
+    {% include "_bandeau_message.html" %}
     {% if c.raisons %}
     <div class="pn-alerte"><strong>À vérifier</strong><ul>{% for a in c.raisons %}<li>{{ a }}</li>{% endfor %}</ul></div>
     {% endif %}
@@ -37,7 +40,6 @@
       {% endfor %}
     </div>
     {% if c.message_acheteur %}<p class="pn-message">« {{ c.message_acheteur }} »</p>{% endif %}
-    {% include "_messages_commande.html" %}
 
     <section>
       <h3>Adresse
@@ -119,4 +121,5 @@
     <a href="/commande/{{ rid }}/annuler">Préparer l'annulation</a>
   </div>
   </form>
+  <div class="pn-vue-messages" data-messages="/commande/{{ rid }}/messages" hidden></div>
 </aside>

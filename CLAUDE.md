@@ -98,7 +98,14 @@ L'API Etsy ne donne pas `buyer_email` : la spécification dit « accès au cas p
 - Résultat stocké dans la colonne `email_etsy` (`-` = cherché, introuvable : pas de nouvelle recherche). `vue.effective` le prend quand Etsy ne donne rien. Une correction à la main reste prioritaire. Il passe ensuite dans Coliship, Delivengo et Colissimo Pro.
 - Limite : un « Tout traiter » lancé avant la fin de la relève part sans e-mail pour les colis Coliship UE.
 - Bouton « Actualiser » (depuis le 8 décembre au soir) : relit les commandes, puis ouvre **une seule** fenêtre Claude qui relève la messagerie et, dans la même action `releve`, les e-mails manquants (champ `commandes` du fichier, résultat `conversations` + `emails`). Une fenêtre sans résultat au bout de 2 h ne bloque plus une nouvelle relève (`en_cours` dans `gestion.py`).
-- Les messages relevés s'affichent dans la fiche de la commande (surimpression et panneau de Commandes, `_messages_commande.html`) quand la conversation est reliée à la commande (nom d'acheteur identique ; client à plusieurs commandes : seulement la plus récente).
+- Les messages relevés s'affichent dans la fiche de la commande quand la conversation est reliée à la commande (nom d'acheteur identique ; client à plusieurs commandes : seulement la plus récente).
+
+### Onglet Messages des fiches (fait le 8 décembre au soir, proposition 1 des maquettes, pas encore vu en réel)
+
+- Fiche élargie à 780 px, deux onglets : « Fiche » (inchangé, pour vérifier l'autocomplétion) et « Messages » avec le nombre de messages échangés (orange si le dernier vient du client, gris si 0). Bandeau « Dernier message du client, sans réponse » en haut de l'onglet Fiche. Gabarits `_onglets_fiche.html`, `_bandeau_message.html`, `_onglet_messages.html` (chargé par `GET /commande/{rid}/messages`), script `static/fiche-messages.js`. Même chose dans le panneau de Commandes et dans la surimpression des autres pages.
+- Réponse sans quitter la fiche : Proposer, Traduire mon texte français, brouillon enregistré à la volée, « Envoyer · Claude le poste sur Etsy » (même action que la page Messages, en JSON : `json=1`). Sans conversation, une conversation `commande-<n>` est créée au premier enregistrement.
+- Pièce jointe par bouton ou glisser-déposer : `POST /piece` la range dans `exports/pieces/`. 20 Mo au plus (limite d'Etsy), vérifié dans le navigateur, à la réception et à l'envoi.
+- Conversation d'essai `essai-4271177931` (3 faux messages en allemand) ajoutée dans la vraie base sur une commande en cours, à la demande de Mehdi, pour voir l'onglet. Toute conversation `essai-…` refuse l'envoi. À retirer ensuite (avec son accord).
 
 ### Refonte de la page Commandes (fait le 8 décembre 2026, à vérifier en réel par Mehdi)
 
