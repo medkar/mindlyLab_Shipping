@@ -43,6 +43,19 @@ COLONNES_PLUS = {
 }
 
 
+# Fausses commandes d'essai (creees par outils/fausses_commandes.py) : numeros hors de la plage
+# d'Etsy. L'outil les affiche mais ne cree rien pour elles (etiquette, lot, proforma, facture,
+# suivi, message, annulation) et la lecture des commandes Etsy ne les retire pas.
+FAUSSE_MIN, FAUSSE_MAX = 900_000_001, 900_000_999
+
+
+def fausse(rid) -> bool:
+    try:
+        return FAUSSE_MIN <= int(rid) <= FAUSSE_MAX
+    except (TypeError, ValueError):
+        return False
+
+
 def _maintenant() -> str:
     return dt.datetime.now().isoformat(timespec="seconds")
 
@@ -77,7 +90,8 @@ class Base:
         m = _maintenant()
         nouvelles = 0
         with self._cx() as cx:
-            cx.execute("UPDATE commandes SET a_expedier = 0")
+            cx.execute("UPDATE commandes SET a_expedier = 0 WHERE etsy_receipt_id NOT BETWEEN ? AND ?",
+                       (FAUSSE_MIN, FAUSSE_MAX))
             for fiche, brut in fiches:
                 rid = fiche["etsy_receipt_id"]
                 existe = cx.execute(

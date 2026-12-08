@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from . import analyse, certificat, coliship, config, etapes, etiquettes, fiche, lots, photos, proforma, regles, telechargements, vue
-from .base import Base
+from .base import Base, fausse
 from .etsy import ErreurEtsy, Etsy, NonConnecte
 
 ICI = Path(__file__).parent
@@ -425,6 +425,8 @@ def _creer_proforma(rid: int) -> tuple[int | None, str | None]:
         raison = _proforma_possible(f)
         if raison:
             return None, raison
+        if fausse(rid):
+            return None, "commande d'essai fictive : pas de proforma (elle prendrait un vrai numéro)."
         try:
             numero, chemin = proforma.creer(f, E.cfg.dossier_factures)
         except proforma.ErreurProforma as e:
@@ -586,6 +588,16 @@ async def reimprimer_etiquette(numero: str, request: Request):
 
 
 
+def _simuler_essais(lot: list[dict], service: str) -> list[dict]:
+    """Retire du lot les fausses commandes d'essai : elles passent a « Etiquette en cours » sans
+    qu'aucun fichier ne soit ecrit ni depose. Renvoie le lot des vraies commandes."""
+    for f in lot:
+        if fausse(f["etsy_receipt_id"]):
+            E.base.maj(f["etsy_receipt_id"], statut="préparée", exporte_le=dt.datetime.now().isoformat(timespec="seconds"))
+            E.base.journal("export", f"Commande d'essai fictive : rien n'a été envoyé à {service}", f["etsy_receipt_id"])
+    return [f for f in lot if not fausse(f["etsy_receipt_id"])]
+
+
 def _coliship_exportable(f: dict) -> str | None:
     """Renvoie la raison qui empeche d'exporter la commande vers Coliship, ou None."""
     if f["service"] != "coliship":
@@ -612,6 +624,9 @@ def _exporter_coliship(ids: list[int] | None, silencieux: bool = False) -> str |
         lot = [f for f in candidates if _coliship_exportable(f) is None]
         refus = [f"commande {f['etsy_receipt_id']} : {_coliship_exportable(f)}" for f in candidates
                  if _coliship_exportable(f)]
+        essais = len(lot)
+        lot = _simuler_essais(lot, "Coliship")
+        essais -= len(lot)
         # Colis UE : deposes dans le dossier surveille, Coliship cree et imprime les etiquettes.
         # Colis hors UE : la douane ne passe pas par le fichier. L'app ecrit des consignes,
         # Claude saisit chaque colis dans Coliship et l'ajoute au panier, Mehdi imprime.
@@ -642,7 +657,7 @@ def _exporter_coliship(ids: list[int] | None, silencieux: bool = False) -> str |
             E.dernier_export = info
         if refus:
             E.erreur = "Non exporté, " + " ; ".join(refus)
-        elif not lot and not silencieux:
+        elif not lot and not essais and not silencieux:
             E.erreur = "Aucun colis Coliship à exporter parmi les commandes cochées."
         return info["fichier_douane"]
 
@@ -681,6 +696,9 @@ def _preparer_lot(service: str, ids: list[int] | None, silencieux: bool = False)
         refus = [f"commande {f['etsy_receipt_id']} : {_lot_possible(f, service)}" for f in candidates
                  if _lot_possible(f, service)]
         nom_service = regles.SERVICES[service]
+        essais = len(lot)
+        lot = _simuler_essais(lot, nom_service)
+        essais -= len(lot)
         chemin = None
         if lot:
             quand = dt.datetime.now()
@@ -700,7 +718,7 @@ def _preparer_lot(service: str, ids: list[int] | None, silencieux: bool = False)
             E.dernier_lot = {"service": nom_service, "nombre": len(lot), "fichier": chemin.name}
         if refus:
             E.erreur = "Non préparé, " + " ; ".join(refus)
-        elif not lot and not silencieux:
+        elif not lot and not essais and not silencieux:
             E.erreur = f"Aucun colis {nom_service} à préparer parmi les commandes cochées."
         return chemin.name if lot else None
 
@@ -799,11 +817,15 @@ async def tout_traiter(request: Request):
         fichiers.append(_preparer_lot(service, ids, silencieux=True))
         _retenir()
     E.message = ("Proforma(s) créée(s) : n° " + ", ".join(faits) + ".") if faits else None
+    essais = [str(r) for r in ids if fausse(r) and (E.base.commande(r) or {}).get("statut") == "préparée"]
+    if essais:
+        E.message = ((E.message + " ") if E.message else "") + \
+            f"Commande(s) d'essai fictive(s) passée(s) à « Étiquette en cours » sans rien créer : {', '.join(essais)}."
     _lancer_claude(fichiers)
     _retenir()
     if problemes:
         E.erreur = " ".join(problemes)
-    elif not any(fichiers) and not faits and not coliship_fait and not deja:
+    elif not any(fichiers) and not faits and not coliship_fait and not deja and not essais:
         E.erreur = "Rien à traiter parmi les commandes cochées."
     return RedirectResponse(URL_COMMANDES, status_code=303)
 
@@ -871,6 +893,11 @@ def _envoyer_suivis(ids: list[int] | None, jours: int = 0, notes: dict | None = 
             continue
         f = vue.effective(c)
         note = (notes or {}).get("fr" if (f.get("pays_iso") or "").upper() == "FR" else "en", "")
+        if fausse(rid):   # commande d'essai : on fait comme si, sans rien envoyer a Etsy
+            E.base.maj(rid, suivi_envoye_le=dt.datetime.now().isoformat(timespec="seconds"))
+            E.base.journal("etsy", "Commande d'essai fictive : rien n'a été envoyé à Etsy", rid)
+            faits.append(str(rid))
+            continue
         try:
             E.etsy.envoyer_suivi(rid, c["n_suivi"], TRANSPORTEUR_ETSY.get(f["service"], TRANSPORTEUR_PAR_DEFAUT), date_etsy, note)
         except Exception as e:  # noqa: BLE001

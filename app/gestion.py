@@ -20,6 +20,7 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from . import analyse, facture_pro, lots, regles
+from .base import fausse
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS conversations (
@@ -562,7 +563,8 @@ def installer(M) -> None:
         manquants = []
         for c in E.base.commandes_a_expedier():
             f = M.vue.effective(c)
-            if f.get("email") or c.get("email_etsy") or c["statut"] == "ignorée" or f.get("service") == "non_traite":
+            if (f.get("email") or c.get("email_etsy") or c["statut"] == "ignorée" or f.get("service") == "non_traite"
+                    or fausse(c["etsy_receipt_id"])):
                 continue
             manquants.append({"commande": c["etsy_receipt_id"],
                               "page": lots.URL_COMMANDE_ETSY.format(c["etsy_receipt_id"])})
@@ -624,6 +626,7 @@ def installer(M) -> None:
 
     M.gabarits.env.globals["messages_commande"] = messages_commande
     M.gabarits.env.globals["resume_messages"] = resume_messages
+    M.gabarits.env.globals["fausse"] = fausse
 
     def importer_emails(donnees: dict) -> None:
         trouves = 0
@@ -968,6 +971,9 @@ def installer(M) -> None:
         if motif not in MOTIFS_ANNULATION:
             E.erreur = "Choisis un motif d'annulation."
             return retour(f"/commande/{rid}/annuler")
+        if fausse(rid):
+            E.erreur = "Commande d'essai fictive : rien n'est confié à Claude."
+            return retour(f"/commande/{rid}/annuler")
         contenu = {"commande": rid, "page_commande": lots.URL_COMMANDE_ETSY.format(rid), "motif": motif,
                    "acheteur_renvoie_des_articles": "Oui" if f.get("retour") == "oui" else "Non",
                    "message_pour_l_acheteur": f.get("texte", "").strip(),
@@ -1026,7 +1032,7 @@ def installer(M) -> None:
         if action == "envoyer":
             if not texte:
                 E.erreur = "La réponse est vide."
-            elif cid.startswith("essai-"):
+            elif cid.startswith("essai-") or fausse(conv.get("receipt_id")):
                 E.erreur = "Conversation d'essai fictive : rien n'est envoyé."
             elif piece and not Path(piece).is_file():
                 E.erreur = f"Pièce jointe introuvable : {piece}"
@@ -1274,6 +1280,8 @@ def installer(M) -> None:
         d, err = facture_saisie(rid, f)
         apercu = f.get("action") == "apercu"
         envoyer = f.get("action") == "creer_envoyer"
+        if not err and not apercu and fausse(rid):
+            err = "Commande d'essai fictive : pas de facture (elle prendrait un vrai numéro). L'aperçu reste possible."
         if err:
             if apercu:
                 return HTMLResponse(f"Aperçu impossible : {err}", status_code=400)
