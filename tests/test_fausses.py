@@ -117,4 +117,53 @@ with B._cx() as cx: FC.retirer(cx)
 assert [c["etsy_receipt_id"] for c in B.commandes_a_expedier()] == [202]
 assert not gestion.Magasin(B)._tous("SELECT * FROM conversations WHERE receipt_id >= 900000001")
 print("6 ok : retirées proprement")
+# 7. Hors UE avec douane : proformas « ESSAI », numéros fictifs, étiquettes copiées, impressions
+from fpdf import FPDF
+from pypdf import PdfReader
+from app import etiquettes as ET
+DL = Path(T) / "telechargements"; DL.mkdir()
+ET.DOSSIER_ETIQUETTES = Path(T) / "etiquettes"
+FC.TELECHARGEMENTS = DL; FC.ARCHIVES = Path(T) / "archives"; FC.ESSAIS = main.DOSSIER_ESSAIS = Path(T) / "essais"
+def pdf(nom, pages):
+    d = FPDF(unit="mm")
+    for fmt, sens in pages: d.add_page(format=fmt, orientation=sens)
+    (DL / nom).write_bytes(bytes(d.output()))
+pdf("Z0000000001.pdf", [("A4", "L"), ("A4", "L")])
+pdf("MyDelivengo easy.pdf", [((97, 146), "L")])
+pdf("Colissimo_01-12-2026.pdf", [((100, 150), "P")] + [("A4", "P")] * 4)
+pdf("Colissimo_02-12-2026.pdf", [((100, 150), "P")] * 2)   # Coliship UE : pas pris
+with B._cx() as cx: FC.creer(cx); FC.douane(cx)
+assert len([c for c in B.commandes_a_expedier() if c["etsy_receipt_id"] >= 900000001]) == 10, "les deux jeux cohabitent"
+assert len(PdfReader(str(ET.dossier("colissimo_pro") / "8J90000000011.pdf")).pages) == 1
+assert ET.pages_documents(ET.dossier("coliship") / "CB900000013FR.pdf") == [1, 2, 3, 4]
+assert (ET.dossier("delivengo") / "LL900000012FR.pdf").exists()
+fs = {r: vue.effective(B.commande(r)) for r in (900000011, 900000012, 900000013)}
+assert [fs[r]["service"] for r in fs] == ["colissimo_pro", "delivengo", "coliship"] and all(f["proforma_requise"] for f in fs.values())
+assert {r: etape(r) for r in fs} == dict.fromkeys(fs, "preparer"), ({r: etape(r) for r in fs}, [f["alertes"] for f in fs.values()])
+n = len(lancements)
+r = cl.post("/tout/traiter", content="ids=900000011&ids=900000012&ids=900000013", headers={"content-type": "application/x-www-form-urlencoded"})
+assert "bandeau ko" not in r.text, r.text[:2000]
+assert len(lancements) == n, lancements[n:]
+for rid, suivi in ((900000011, "8J90000000011"), (900000012, "LL900000012FR"), (900000013, "CB900000013FR")):
+    c = B.commande(rid)
+    assert c["n_suivi"] == suivi and c["fichier_facture"] == f"proforma-essai-{rid}.pdf" and etape(rid) == "suivi", (rid, c["n_suivi"], c["fichier_facture"], etape(rid))
+    assert (main.DOSSIER_ESSAIS / c["fichier_facture"]).exists()
+assert not list(Path(main.E.cfg.dossier_factures).glob("*")) if Path(main.E.cfg.dossier_factures).exists() else True, "rien dans 99-FACTURES"
+t = cl.get("/commandes").text
+assert "Imprimer 3 étiquettes et 3 proformas" in t, t[t.find("barre-cmd"):t.find("barre-cmd") + 900]
+envois = []
+def imprimer_simule(fichier, imprimante):
+    rr = PdfReader(str(fichier)); envois.append((Path(fichier).name, imprimante, len(rr.pages)))
+ET.imprimer = imprimer_simule
+r = cl.post("/impressions"); assert "Envoyé à l" in r.text and "bandeau ko" not in r.text, r.text[:2000]
+vevor = [e for e in envois if e[1] == "VEVOR Y468BT"]; epson = [e for e in envois if e[1] != "VEVOR Y468BT"]
+assert len(vevor) == 3 and all(e[2] == 1 for e in vevor), envois
+assert sorted(e[2] for e in epson) == [3, 3, 3, 4], envois   # 3 proformas (3 exemplaires) et les 4 CN23 en A4
+assert "Imprimer 3" not in cl.get("/commandes").text
+cl.post("/etsy/suivi", content="ids=900000011,900000012,900000013", headers={"content-type": "application/x-www-form-urlencoded"})
+assert envois_etsy == [] and all(etape(r) == "expediee" for r in fs)
+with B._cx() as cx: FC.retirer(cx)
+assert not list(ET.dossier("coliship").glob("*.pdf")) and not list(main.DOSSIER_ESSAIS.glob("*.pdf"))
+assert len(list(FC.ARCHIVES.glob("*.pdf"))) == 6, "copies rangées dans archives, pas effacées"
+print("7 ok : douane, proformas d'essai et impressions")
 print("TOUT OK")

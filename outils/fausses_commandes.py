@@ -1,10 +1,14 @@
 """Fausses commandes d'essai dans la vraie base, une ou deux par colonne de la page Commandes.
 
     python outils\\fausses_commandes.py creer     (recree les fausses commandes, remises a zero)
+    python outils\\fausses_commandes.py douane    (ajoute 3 commandes hors UE avec douane, pour essayer proformas et impressions)
     python outils\\fausses_commandes.py retirer   (les retire de la base, avec leur journal et leurs messages)
 
 Numeros 900000001 et suivants (app.base.fausse) : l'outil ne cree rien pour elles (etiquette, lot,
-proforma, facture, suivi Etsy, message, annulation) et « Actualiser » ne les retire pas.
+facture, suivi Etsy, message, annulation) et « Actualiser » ne les retire pas.
+« douane » : leur proforma est une proforma « ESSAI » (exports/essais, hors de 99-FACTURES) ; « Tout traiter »
+leur donne un numero de colis fictif dont l'etiquette est la copie d'une ancienne etiquette de
+Telechargements, pour essayer les impressions. « retirer » range ces copies dans archives/fausses-commandes.
 Noms, adresses et messages fictifs. Les articles reprennent de vraies fiches de la boutique (photos).
 """
 from __future__ import annotations
@@ -12,13 +16,14 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import shutil
 import sqlite3
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from app import config, fiche  # noqa: E402
+from app import config, etiquettes, fiche  # noqa: E402
 from app.base import FAUSSE_MAX, FAUSSE_MIN, Base  # noqa: E402
 
 PRODUITS = {
@@ -45,6 +50,19 @@ COMMANDES = [
      {"statut": "préparée", "suivi": "8J90000000007"}),
 ]
 
+# Hors UE, avec douane (action « douane ») : (... memes champs ..., reglages avec service, numero fictif, etiquette)
+DOUANE = [
+    (900000011, "GB", "Oliver", "Bennett", "14 Sample Road", "EC1A 1BB", "London", [("pi", 1), ("monde", 1)],
+     {"service": "colissimo_pro", "essai_suivi": "8J90000000011", "source": "Z0*.pdf"}),
+    (900000012, "CA", "Chloé", "Tremblay", "123 Example Street", "H2X 1Y4", "Montréal", [("mendeleiev", 1)],
+     {"etat": "QC", "essai_suivi": "LL900000012FR", "source": "MyDelivengo*.pdf"}),
+    (900000013, "GB", "Emily", "Clarke", "7 Test Lane", "M1 1AE", "Manchester", [("chimie", 1)],
+     {"essai_suivi": "CB900000013FR", "source": "Colissimo_*.pdf"}),
+]
+TELECHARGEMENTS = Path.home() / "Downloads"
+ARCHIVES = Path(__file__).resolve().parent.parent / "archives" / "fausses-commandes"
+ESSAIS = Path(__file__).resolve().parent.parent / "exports" / "essais"
+
 # Une fausse conversation, pour l'onglet Messages (le dernier message attend une reponse)
 MESSAGES = {900000003: [
     ("recu", "Hallo! Könnten Sie das Paket bitte als Geschenk verpacken? Danke!", "Bonjour ! Pourriez-vous emballer le colis en cadeau ? Merci !"),
@@ -68,10 +86,10 @@ def brut(rid, pays, prenom, nom, rue, cp, commune, articles, r) -> dict:
                              "expected_ship_date": int(time.time()) + 2 * 86400})
     sous_total = sum(PRODUITS[c][3] * q for c, q in articles)
     return {"receipt_id": rid, "name": nom_complet, "first_line": rue, "second_line": "", "city": commune,
-            "state": "", "zip": cp, "country_iso": pays,
+            "state": r.get("etat", ""), "zip": cp, "country_iso": pays,
             "formatted_address": f"{nom_complet}\n{rue}\n{cp} {commune}\n{pays}",
             "buyer_email": "", "buyer_user_id": rid, "status": "Paid", "is_paid": True, "is_shipped": False,
-            "created_timestamp": int(time.time()) - (900000008 - rid) * 1800, "create_timestamp": int(time.time()),
+            "created_timestamp": int(time.time()) - abs(900000008 - rid) * 1800, "create_timestamp": int(time.time()),
             "subtotal": M(sous_total), "total_price": M(sous_total), "total_shipping_cost": M(650),
             "grandtotal": M(sous_total + 650), "total_tax_cost": M(0), "total_vat_cost": M(0),
             "message_from_buyer": r.get("message"), "is_gift": bool(r.get("cadeau")),
@@ -82,11 +100,13 @@ def brut(rid, pays, prenom, nom, rue, cp, commune, articles, r) -> dict:
 def adresse(prenom, nom, rue, cp, commune, r) -> dict:
     return {"civilite": "", "prenom": prenom, "nom": f"ESSAI {nom}", "societe": "", "professionnel": False,
             "numero_voie": rue, "batiment": "", "complement": "", "code_postal": cp, "commune": commune,
-            "etat_province": "", "alertes_ia": r.get("alertes_ia", [])}
+            "etat_province": r.get("etat", ""), "alertes_ia": r.get("alertes_ia", [])}
 
 
-def retirer(cx: sqlite3.Connection) -> None:
-    plage = (FAUSSE_MIN, FAUSSE_MAX)
+def retirer(cx: sqlite3.Connection, seule: int | None = None) -> None:
+    plage = (seule, seule) if seule else (FAUSSE_MIN, FAUSSE_MAX)
+    if not seule:
+        _archiver_copies()
     cx.execute("DELETE FROM commandes WHERE etsy_receipt_id BETWEEN ? AND ?", plage)
     cx.execute("DELETE FROM journal WHERE etsy_receipt_id BETWEEN ? AND ?", plage)
     convs = [r[0] for r in cx.execute("SELECT id FROM conversations WHERE receipt_id BETWEEN ? AND ?", plage)]
@@ -95,19 +115,79 @@ def retirer(cx: sqlite3.Connection) -> None:
         cx.execute("DELETE FROM conversations WHERE id=?", (cid,))
 
 
-def creer(cx: sqlite3.Connection) -> None:
-    retirer(cx)
+def _archiver_copies() -> None:
+    """Range dans archives/ les etiquettes copiees et les proformas d'essai (rien n'est efface)."""
+    fichiers = [etiquettes.dossier(s) / f"{r['essai_suivi']}.pdf" for *_, r in DOUANE
+                for s in etiquettes.SOUS_DOSSIERS] + sorted(ESSAIS.glob("proforma-essai-*.pdf"))
+    for p in fichiers:
+        if p.exists():
+            ARCHIVES.mkdir(parents=True, exist_ok=True)
+            cible = ARCHIVES / f"{dt.datetime.now():%Y%m%d-%H%M%S}-{p.name}"
+            shutil.move(str(p), str(cible))
+
+
+def source_etiquette(motif: str) -> Path:
+    """Ancienne etiquette de Telechargements, la plus recente du bon genre."""
+    for p in sorted(TELECHARGEMENTS.glob(motif), key=lambda x: x.stat().st_mtime, reverse=True):
+        from pypdf import PdfReader
+        n = len(PdfReader(str(p)).pages)
+        if motif.startswith("Colissimo_"):   # Coliship hors UE : une etiquette puis les 4 CN23 en A4
+            if n == 5 and etiquettes.pages_documents(p) == [1, 2, 3, 4]:
+                return p
+        else:
+            return p
+    raise SystemExit(f"Aucune ancienne étiquette {motif} dans {TELECHARGEMENTS}")
+
+
+def copier_etiquette(source: Path, service: str, numero: str) -> Path:
+    """Copie sous le numero fictif ; d'un Colissimo Pro a plusieurs etiquettes, seule la premiere page."""
+    from pypdf import PdfReader, PdfWriter
+    cible = etiquettes.dossier(service) / f"{numero}.pdf"
+    cible.parent.mkdir(parents=True, exist_ok=True)
+    if service == "colissimo_pro":
+        w = PdfWriter()
+        w.add_page(PdfReader(str(source)).pages[0])
+        with open(cible, "wb") as fh:
+            w.write(fh)
+    else:
+        shutil.copyfile(source, cible)
+    return cible
+
+
+def inserer(cx: sqlite3.Connection, commandes: list) -> None:
     maintenant = dt.datetime.now().isoformat(timespec="seconds")
-    for rid, pays, prenom, nom, rue, cp, commune, articles, r in COMMANDES:
+    for rid, pays, prenom, nom, rue, cp, commune, articles, r in commandes:
         b = brut(rid, pays, prenom, nom, rue, cp, commune, articles, r)
         f = fiche.construire(b)
+        if r.get("essai_suivi"):
+            f["essai_suivi"] = r["essai_suivi"]
+        corrections = {"service": r["service"]} if r.get("service") else {}
         cx.execute("INSERT INTO commandes (etsy_receipt_id, statut, fiche, brut, a_expedier, n_suivi, cree_le, maj_le,"
                    " adresse, adresse_source, adresse_ia, corrections, email_etsy, exporte_le) VALUES (?,?,?,?,1,?,?,?,?,?,?,?,?,?)",
                    (rid, r.get("statut", "nouvelle"), json.dumps(f), json.dumps(b), r.get("suivi"), maintenant, maintenant,
-                    json.dumps(adresse(prenom, nom, rue, cp, commune, r)), "ia", None, "{}",
+                    json.dumps(adresse(prenom, nom, rue, cp, commune, r)), "ia", None, json.dumps(corrections),
                     f"essai.{prenom.lower()}@example.com", maintenant if r.get("statut") else None))
         cx.execute("INSERT INTO journal (quand, etsy_receipt_id, action, detail) VALUES (?,?,?,?)",
                    (maintenant, rid, "recuperation", "Fausse commande d'essai créée (outils/fausses_commandes.py)"))
+
+
+def douane(cx: sqlite3.Connection) -> None:
+    """Ajoute (ou remet a zero) les 3 commandes hors UE ; les autres fausses commandes restent."""
+    for rid, *_ in DOUANE:
+        retirer(cx, rid)
+    _archiver_copies()
+    for *_, r in DOUANE:
+        service = r.get("service") or ("delivengo" if r["essai_suivi"].startswith("LL") else "coliship")
+        src = source_etiquette(r["source"])
+        print(f"{r['essai_suivi']} ({service}) : copie de {src.name}")
+        copier_etiquette(src, service, r["essai_suivi"])
+    inserer(cx, DOUANE)
+
+
+def creer(cx: sqlite3.Connection) -> None:
+    retirer(cx)
+    inserer(cx, COMMANDES)
+    maintenant = dt.datetime.now().isoformat(timespec="seconds")
     for rid, msgs in MESSAGES.items():
         cid = f"essai-{rid}"
         cx.execute("INSERT INTO conversations (id, url, acheteur, receipt_id, langue, statut, dernier_le, maj_le)"
@@ -120,13 +200,13 @@ def creer(cx: sqlite3.Connection) -> None:
 
 def main() -> None:
     action = (sys.argv[1:] or [""])[0]
-    if action not in ("creer", "retirer"):
+    if action not in ("creer", "douane", "retirer"):
         print(__doc__)
         sys.exit(1)
     base = Base(config.charger().fichier_base)
     base.initialiser()
     with base._cx() as cx:
-        creer(cx) if action == "creer" else retirer(cx)
+        {"creer": creer, "douane": douane, "retirer": retirer}[action](cx)
         n = cx.execute("SELECT COUNT(*) FROM commandes WHERE etsy_receipt_id BETWEEN ? AND ?", (FAUSSE_MIN, FAUSSE_MAX)).fetchone()[0]
     print(f"{action} : {n} fausse(s) commande(s) dans la base.")
 

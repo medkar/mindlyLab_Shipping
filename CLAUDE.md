@@ -114,7 +114,8 @@ Maquettes retenues : https://claude.ai/artifact/VAbjnzL6j2DhCEByRvFqBH. Quatre c
 ### Fausses commandes d'essai (8 décembre au soir)
 
 - `outils\fausses_commandes.py creer` / `retirer` (Python du venv) : 7 commandes fictives « ESSAI … » (n° 900000001 à 900000007) réparties dans les 4 colonnes, plus une fausse conversation sur 900000003. Créées dans la vraie base le 8 décembre pour ses essais, retirées le soir même (le script et les garde-fous restent).
-- Garde-fous (`base.fausse`) : « Actualiser » ne les retire pas ; « Tout traiter » les passe à « Étiquette en cours » sans fichier ni fenêtre Claude ; l'envoi du suivi les passe en expédiées sans appel à Etsy ; proforma, facture pro, annulation, message et relève d'e-mail refusés. Test : `tests\test_fausses.py`.
+- Garde-fous (`base.fausse`) : « Actualiser » ne les retire pas ; « Tout traiter » les passe à « Étiquette en cours » sans fichier ni fenêtre Claude ; l'envoi du suivi les passe en expédiées sans appel à Etsy ; facture pro, annulation, message et relève d'e-mail refusés. Test : `tests\test_fausses.py`.
+- `outils\fausses_commandes.py douane` : 3 commandes hors UE avec douane, en plus des autres : 900000011 Colissimo Pro vers le Royaume-Uni (service corrigé à la main), 900000012 Delivengo vers le Canada, 900000013 Coliship vers le Royaume-Uni. Leur proforma est une proforma « ESSAI » sans numéro, rangée dans `exports/essais/` (jamais dans `99-FACTURES`). « Tout traiter » leur donne un numéro de colis fictif (`essai_suivi` dans la fiche) dont l'étiquette est la copie d'une ancienne étiquette de Téléchargements (`Z0…` 1re page, `MyDelivengo…`, `Colissimo_…` à 5 pages avec ses 4 CN23), pour essayer le bouton « Imprimer ». `retirer` range ces copies et proformas dans `archives/fausses-commandes/` (rien n'est effacé).
 
 ### Réponses types : prompt et prompt négatif (8 décembre au soir)
 

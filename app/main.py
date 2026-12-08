@@ -447,8 +447,16 @@ def _creer_proforma(rid: int) -> tuple[int | None, str | None]:
         raison = _proforma_possible(f)
         if raison:
             return None, raison
-        if fausse(rid):
-            return None, "commande d'essai fictive : pas de proforma (elle prendrait un vrai numéro)."
+        if fausse(rid):   # commande d'essai : proforma « ESSAI », sans numero, hors de 99-FACTURES
+            try:
+                DOSSIER_ESSAIS.mkdir(parents=True, exist_ok=True)
+                chemin = DOSSIER_ESSAIS / f"proforma-essai-{rid}.pdf"
+                chemin.write_bytes(proforma.generer(f, "ESSAI"))
+            except Exception as e:  # noqa: BLE001
+                return None, f"Création impossible : {e}"
+            E.base.maj(rid, n_facture=rid % 1000, fichier_facture=chemin.name)
+            E.base.journal("facture", f"Proforma d'essai créée (sans numéro, hors de 99-FACTURES) : {chemin.name}", rid)
+            return rid % 1000, None
         try:
             numero, chemin = proforma.creer(f, E.cfg.dossier_factures)
         except proforma.ErreurProforma as e:
@@ -514,9 +522,9 @@ def ouvrir_facture(rid: int):
     c = E.base.commande(rid)
     if not c or not c["fichier_facture"]:
         return HTMLResponse("Pas de proforma pour cette commande.", status_code=404)
-    chemin = E.cfg.dossier_factures / c["fichier_facture"]
-    if not chemin.exists():
-        return HTMLResponse(f"Fichier introuvable : {chemin}", status_code=404)
+    chemin = _proforma_fichier(c)
+    if not chemin:
+        return HTMLResponse(f"Fichier introuvable : {c['fichier_facture']}", status_code=404)
     return Response(chemin.read_bytes(), media_type="application/pdf",
                     headers={"Content-Disposition": "inline; filename=proforma.pdf"})
 
@@ -625,9 +633,15 @@ async def reimprimer_etiquette(numero: str, request: Request):
 
 
 # ---------- impressions lancees depuis l'outil ----------
+DOSSIER_ESSAIS = ICI.parent / "exports" / "essais"   # proformas des fausses commandes d'essai
+
+
 def _proforma_fichier(c: dict) -> Path | None:
-    p = E.cfg.dossier_factures / c["fichier_facture"] if E.cfg and c.get("fichier_facture") else None
-    return p if p and p.exists() else None
+    if not E.cfg or not c.get("fichier_facture"):
+        return None
+    dossier = DOSSIER_ESSAIS if fausse(c["etsy_receipt_id"]) else E.cfg.dossier_factures
+    p = dossier / c["fichier_facture"]
+    return p if p.exists() else None
 
 
 def a_imprimer() -> dict:
@@ -638,7 +652,7 @@ def a_imprimer() -> dict:
     if not E.base:
         return {"etiquettes": etiq, "proformas": prof}
     for c in E.base.commandes_a_expedier():
-        if fausse(c["etsy_receipt_id"]) or c.get("suivi_envoye_le") or c["statut"] == "ignorée":
+        if c.get("suivi_envoye_le") or c["statut"] == "ignorée":   # fausses commandes comprises : imprimer ne part nulle part
             continue
         service = vue.effective(c)["service"]
         p = etiquettes.chemin(c["n_suivi"]) if c.get("n_suivi") and not c.get("etiquette_imprimee_le") else None
@@ -706,11 +720,17 @@ def tout_imprimer():
 
 def _simuler_essais(lot: list[dict], service: str) -> list[dict]:
     """Retire du lot les fausses commandes d'essai : elles passent a « Etiquette en cours » sans
-    qu'aucun fichier ne soit ecrit ni depose. Renvoie le lot des vraies commandes."""
+    qu'aucun fichier ne soit ecrit ni depose. Celles qui ont un numero de colis prevu (copie d'une
+    ancienne etiquette, outils/fausses_commandes.py douane) le recoivent tout de suite, comme si
+    l'etiquette venait d'arriver. Renvoie le lot des vraies commandes."""
     for f in lot:
         if fausse(f["etsy_receipt_id"]):
-            E.base.maj(f["etsy_receipt_id"], statut="préparée", exporte_le=dt.datetime.now().isoformat(timespec="seconds"))
-            E.base.journal("export", f"Commande d'essai fictive : rien n'a été envoyé à {service}", f["etsy_receipt_id"])
+            rid = f["etsy_receipt_id"]
+            E.base.maj(rid, statut="préparée", exporte_le=dt.datetime.now().isoformat(timespec="seconds"))
+            E.base.journal("export", f"Commande d'essai fictive : rien n'a été envoyé à {service}", rid)
+            if f.get("essai_suivi"):
+                E.base.maj(rid, n_suivi=f["essai_suivi"])
+                E.base.journal("suivi", f"Numéro de colis fictif : {f['essai_suivi']} (copie d'une ancienne étiquette)", rid)
     return [f for f in lot if not fausse(f["etsy_receipt_id"])]
 
 
