@@ -23,10 +23,10 @@ from app.base import FAUSSE_MAX, FAUSSE_MIN, Base  # noqa: E402
 
 PRODUITS = {
     "programmer": (1401242459, 8738932188, "Programmer Puzzle Cube – Coding 3x3 Geeky Decorative Puzzle", 2990, [("Stand / Socle", "Black / Noir")]),
-    "chimie": (1321798339, 7197415806, "Organic Chemistry Puzzle Cube – Science 3x3 Geeky Decorative Puzzle", 2990, [("Stand / Socle", "Black / Noir")]),
-    "physique": (1312509091, 7197407096, "Physics Puzzle Cube – Science 3x3 Decorative Puzzle with Formulas", 2990, [("Stand / Socle", "White / Blanc")]),
-    "mendeleiev": (1535018270, 7245376641, "Periodic Table Puzzle Cube – Science 3x3 Educational Decorative Puzzle", 2990, [("Stand / Socle", "White / Blanc")]),
-    "pi": (1298507900, 7197378576, "Pi Puzzle Cube – Math 3x3 Geeky Science Decorative Puzzle", 2990, [("Stand / Socle", "Black / Noir")]),
+    "chimie": (1321798339, 7197415806, "Organic Chemistry Puzzle Cube – Science 3x3 Geeky Decorative Puzzle", 2990, [("Stickers color / Couleur autocollants", "Black / Noir"), ("Stand / Socle", "Black / Noir")]),
+    "physique": (1312509091, 7197407096, "Physics Puzzle Cube – Science 3x3 Decorative Puzzle with Formulas", 2990, [("Stickers color / Couleur autocollants", "Black / Noir"), ("Stand / Socle", "White / Blanc")]),
+    "mendeleiev": (1535018270, 7245376641, "Periodic Table Puzzle Cube – Science 3x3 Educational Decorative Puzzle", 2990, [("Stickers color / Couleur autocollants", "Black"), ("Stand / Socle", "White / Blanc")]),
+    "pi": (1298507900, 7197378576, "Pi Puzzle Cube – Math 3x3 Geeky Science Decorative Puzzle", 2990, [("Stickers color / Couleur autocollants", "Black and white"), ("Stand / Socle", "Black / Noir")]),
     "monde": (1555886872, 7197351334, "World Map Puzzle Cube – 3x3 Decorative Globe Geography Puzzle", 3290, [("Colors / Couleurs", "Black")]),
 }
 
