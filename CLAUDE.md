@@ -1,0 +1,98 @@
+# Outil de gestion de la boutique Etsy Mindly Lab
+
+Fichier de passation écrit le 8 décembre 2026. Le projet a été construit jusqu'ici dans une conversation Claude en ligne, il continue maintenant dans Claude Code sur le PC. Ce fichier dit où on en est. À tenir à jour quand l'état change.
+
+Mehdi vend des cubes « scientifiques » sur Etsy (boutique Mindly Lab, Lyon, micro-entreprise). Il signe « Patrice » auprès des acheteurs. L'outil lui évite d'aller sur Etsy : expéditions, messages, annulations, factures.
+
+## Règles de Mehdi (à respecter sans exception)
+
+- **Ne jamais rien supprimer** dans `2-ENTREPRISE` sans son accord explicite préalable. Ce qui est à retirer va dans un dossier `archives/`. Le dossier est dans une Dropbox : une suppression ici supprime aussi la sauvegarde.
+- **Ne jamais ouvrir `config.toml` ni `tokens.json`** (dossier `~/.mindly-expeditions`, hors dépôt). Mehdi y place lui-même la clé et le secret Etsy. Ne jamais lui demander de les coller dans la conversation.
+- **Ne jamais saisir de mot de passe ni de code.** Si une session expire, s'arrêter et le dire.
+- **Ne jamais rien envoyer à sa place** : pas de clic sur « Envoyer » dans la fenêtre d'envoi du suivi, pas de message à un client, pas de création d'étiquette ni de paiement, pas de vraie proforma ni de vraie facture. Préparer, puis le laisser cliquer. Ne pas ouvrir la fenêtre d'envoi du suivi sur ses vraies commandes pour « vérifier ».
+- **Ne pas recopier les coordonnées de vrais clients** dans le code, les tests, les maquettes ou les messages. Données fictives uniquement.
+- Pas de service payant en plus (pas de MakeBox, pas de clé API Claude : l'IA passe par la commande `claude` de son abonnement). États-Unis hors périmètre : ces commandes sont annulées.
+- **Commits** : les faire de soi-même à chaque étape qui fonctionne, sans demander. Auteur `medkar` (déjà réglé dans le dépôt).
+- **Style de réponse** : français, direct, sans compliments. Répondre d'abord à la question posée. Ne pas implémenter quand il demande seulement un avis (« réponds juste »). Une objection seulement si elle change la conclusion. Dire franchement ce qui a été vérifié en réel et ce qui ne l'a pas été.
+
+## Lancer, redémarrer, tester
+
+- Lancement : `lancer.bat` (crée un venv dans `%LOCALAPPDATA%\mindly-expeditions\venv`, installe `requirements.txt`, lance `python -m app.main`). Interface : http://localhost:8764/
+- Après une modification du code ou d'un gabarit : ouvrir http://localhost:8764/redemarrer et attendre une dizaine de secondes.
+- Tests : `python tests\test_gestion.py`, etc., avec le Python du venv, un fichier à la fois. Chaque test copie l'outil dans un dossier temporaire avec une fausse configuration et de fausses commandes : rien ne touche le vrai dossier, la vraie base ni Etsy. Ils ont été écrits et passés sous Linux, **jamais encore lancés sous Windows**. `test_gestion.py` a une course rare sur le tri des messages (relancer une fois avant de conclure).
+- La base `mindly.db` est dans `~/.mindly-expeditions`. Les tables s'ajoutent toutes seules au démarrage (`Base.initialiser`, `Magasin.__init__`).
+
+## Architecture
+
+Python, FastAPI, Jinja2, SQLite, httpx. Formulaires lus avec `parse_qs` (pas de `python-multipart`).
+
+| Fichier | Rôle |
+|---|---|
+| `app/main.py` | Page « Commandes à expédier » (`/commandes`), proformas, lots Coliship / Colissimo Pro / Delivengo, « Tout traiter », envoi du suivi sur Etsy, diagnostic, redémarrage |
+| `app/gestion.py` | Tout le reste, branché par `gestion.installer(main)` : accueil « Aujourd'hui » (`/`), historique et recherche, annulation, messagerie, réponses types, produits, factures pro |
+| `app/facture_pro.py` | PDF des factures pro (fpdf2, police Inter et logo dans `app/static`), numérotation |
+| `app/proforma.py` | Proformas de douane : remplit `modele_proforma.pdf`, numéros simples dans `99-FACTURES` |
+| `app/etsy.py` | API Etsy v3 (OAuth, commandes, envoi du suivi, avis, fiches) |
+| `app/analyse.py` | Découpage des adresses par l'IA (`claude -p`) |
+| `app/fiche.py`, `vue.py`, `regles.py` | Fiche standard d'une commande, vue effective avec corrections, règles par pays et service |
+| `app/coliship.py`, `lots.py`, `xlsx.py` | Fichiers d'import et consignes pour les sites de La Poste |
+| `consignes-claude.md` | Mode d'emploi suivi par la fenêtre Claude qui pilote Chrome |
+
+### Ce que l'API Etsy ne fait pas
+
+Vérifié dans la spécification officielle (`https://www.etsy.com/openapi/generated/oas/3.0.0.json`) : aucune fonction pour la messagerie, ni pour annuler ou rembourser. Ces actions passent donc par une fenêtre Claude Code reliée à Chrome :
+
+1. l'app écrit `exports/<genre>-<id>.json` (genres : `releve`, `reponse`, `annulation`) ;
+2. elle lance `claude --chrome "<consigne en ASCII>"` dans une nouvelle console, dossier courant = dossier de l'outil ;
+3. Claude suit `consignes-claude.md` et dépose son résultat dans `messages/a-importer/<genre>-<id>.json` ;
+4. l'app l'importe au prochain affichage et le déplace dans `messages/a-importer/faits/`.
+
+Cette fenêtre Claude n'a accès qu'au dossier de l'outil. Une pièce jointe située ailleurs est copiée dans `exports/pieces/` avant l'envoi (`copie_piece` dans `gestion.py`).
+
+`exports/`, `messages/`, `coliship/` et `archives/` contiennent des données de clients : ils sont dans `.gitignore`.
+
+## État au 8 décembre 2026
+
+### Fait et vérifié en réel par Mehdi
+
+- Expéditions : étiquettes Coliship (dépôt dans le dossier surveillé par le Module Coliship, numéros de colis relus dans `coliship/suivi`), Colissimo Pro et Delivengo remplis par Claude jusqu'au panier, proformas.
+- Envoi du suivi sur Etsy avec date d'envoi et message à l'acheteur, en français pour une commande française, en anglais sinon (`NOTE_FR`, `NOTE_EN` dans `main.py`).
+- Historique complet (lu une seule fois, puis les 300 dernières commandes), recherche, avis, fiches produits en lecture seule.
+- Relève de la messagerie par Claude, analyse par l'IA, tri « appelle une réponse » (premier message d'un client : toujours ; ensuite seulement s'il y a une question, une demande ou un problème).
+- Factures pro : création (FP-2026-0001 existe), puis envoi au client par la messagerie Etsy avec le PDF en pièce jointe, pour une commande sans conversation préalable.
+
+### Fait mais jamais essayé en réel
+
+- Préparation d'une annulation de commande sur Etsy (Claude remplit la page et s'arrête avant « Annuler la commande »). Mehdi testera à la prochaine commande américaine.
+- Création d'un avoir (AV-AAAA-NNNN).
+- Valeur de transporteur `la-poste-colissimo` pour Delivengo auprès d'Etsy : pas de retour précis.
+- « Tout traiter » qui écarte les commandes déjà traitées : vérifié seulement avec de fausses commandes.
+
+### En cours : lien vers l'étiquette Coliship
+
+Demande de Mehdi : quand « Tout traiter » écarte une commande Coliship déjà traitée, afficher un lien vers le PDF de son étiquette pour pouvoir relancer l'impression.
+
+- Fait : l'encadré « commande(s) déjà traitée(s), ignorée(s) » (`E.deja_traitees` dans `main.py`, bloc dans `accueil.html`), avec service, date et numéro de colis.
+- Reste à faire : trouver si le Module Coliship garde les PDF d'étiquettes, et où. Pistes : `%APPDATA%\coliship\644760` (contenu non vu), `%APPDATA%\Module ColiShip` (semble être un dossier technique). Le fichier de suivi écrit par le module ne contient que les numéros de colis. `Téléchargements\Colissimo_07-12-2026.pdf` est peut-être un PDF d'étiquettes enregistré à la main.
+- Si un dossier de PDF existe : ajouter une route qui sert le PDF d'une commande (recherche par numéro de colis ou par numéro de commande dans le nom du fichier) et le lien dans l'encadré et dans la fiche. S'il n'existe pas : lien vers la page de réimpression de Coliship, à trouver avec Mehdi.
+
+### À faire ensuite, évoqué par Mehdi
+
+- Gestion des produits : créer et supprimer des fiches, brouillons de fiches générés par l'IA (API Etsy si possible, Chrome sinon). La page « Produits » est aujourd'hui en lecture seule.
+- Définir avec lui les cas de réponses types (trois de départ : papier cadeau, où est mon colis, remerciement).
+- À archiver par Mehdi : la conversation d'essai « ESSAI fictif (à archiver) » dans Messages.
+
+## Choix arrêtés avec Mehdi
+
+- **Annulation** : Claude prépare, le dernier clic est fait par Mehdi sur Etsy.
+- **Messages** : rien ne part sans son clic sur « Envoyer » dans la page Messages. Un bouton qui « prépare » ne doit jamais envoyer.
+- **Factures pro** : modèle à bandeau noir (logo à gauche, « FACTURE » ou « INVOICE » au centre, numéro et date à droite), un seul bloc client, pas d'adresse de livraison, pied de page avec « Mindly Lab », le nom légal suivi de « EI » sur la ligne suivante, SIRET, adresse, et une section « Contact ». Pas de coordonnées bancaires. Français pour un client français, anglais sinon. Mention « TVA non applicable, art. 293 B du CGI » toujours présente.
+- **Numérotation** : `FP-AAAA-NNNN`, continue, attribuée à la création seulement, fichiers dans `99-FACTURES\FACTURES_PROS`. Une facture créée ne se modifie pas, elle s'annule par un avoir. La série des proformas de douane reste à part.
+- **« Préparer le message au client »** (facture) : ouvre la conversation dans Messages avec le texte (`MESSAGES_FACTURE`) et le PDF en pièce jointe.
+- **Relève des messages** : à la demande, pas en tâche de fond.
+
+## Documents
+
+- Spécification détaillée et historique des décisions : https://claude.ai/artifact/Gny3pnwpCaaNvRcUnfrfu4
+- Maquettes de l'interface et des factures : https://claude.ai/artifact/2PEMWtYi6PPo3L1KUXNEzT
+- État du code avant la refonte du 8 décembre : `archives/avant-refonte-2026-12-08/` (non versionné).

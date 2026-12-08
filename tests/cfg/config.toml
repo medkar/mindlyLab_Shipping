@@ -1,0 +1,5 @@
+# Fausse configuration pour les tests. Aucune vraie clé ici.
+[etsy]
+keystring = "cle-de-test"
+shared_secret = "secret-de-test"
+redirect_uri = "https://localhost:8765/callback"
