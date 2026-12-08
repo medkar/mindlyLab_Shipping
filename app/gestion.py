@@ -539,14 +539,22 @@ def installer(M) -> None:
         return aid
 
     # ----- e-mails des acheteurs, lus par Claude sur Etsy (l'API ne les donne pas) -----
-    def relever_emails() -> None:
-        """Apres une lecture des commandes : une fenetre Claude lit sur Etsy l'e-mail des
-        commandes a expedier qui n'en ont pas. Une seule releve a la fois."""
-        if not E.base:
-            return
-        m = mg()
-        if any(a["genre"] == "emails" for a in m.actions_en_attente()):
-            return
+    ATTENTE_MAX = dt.timedelta(hours=2)
+
+    def en_cours(*genres: str) -> bool:
+        """Une fenetre Claude de ce genre tourne-t-elle encore ? Sans resultat au bout de 2 h,
+        elle est consideree comme abandonnee et ne bloque plus une nouvelle releve."""
+        limite = dt.datetime.now() - ATTENTE_MAX
+        for a in mg().actions_en_attente():
+            if a["genre"] in genres:
+                try:
+                    if dt.datetime.fromisoformat(a["cree_le"]) >= limite:
+                        return True
+                except (TypeError, ValueError):
+                    return True
+        return False
+
+    def emails_manquants() -> list[dict]:
         manquants = []
         for c in E.base.commandes_a_expedier():
             f = M.vue.effective(c)
@@ -554,12 +562,57 @@ def installer(M) -> None:
                 continue
             manquants.append({"commande": c["etsy_receipt_id"],
                               "page": lots.URL_COMMANDE_ETSY.format(c["etsy_receipt_id"])})
+        return manquants
+
+    def relever_emails() -> None:
+        """Apres une lecture des commandes : une fenetre Claude lit sur Etsy l'e-mail des
+        commandes a expedier qui n'en ont pas. Une seule releve a la fois."""
+        if not E.base or en_cours("emails", "releve"):
+            return
+        manquants = emails_manquants()
         if manquants:
             if confier("emails", "", {"commandes": manquants},
                        "Releve les e-mails des acheteurs sur Etsy, sans rien modifier ni envoyer."):
                 E.base.journal("emails", f"Relève des e-mails confiée à Claude : {len(manquants)} commande(s)")
 
+    def contenu_releve() -> dict:
+        return {"boite": "https://www.etsy.com/messages?ref=seller-platform-mcnav",
+                "a_relever": "les conversations non lues, plus les 15 plus récentes",
+                "deja_connues": [c["id"] for c in mg().conversations("toutes")][:200]}
+
+    def relever_messages() -> bool:
+        """Bouton « Actualiser » : une seule fenetre Claude releve la messagerie Etsy, puis les
+        e-mails des acheteurs manquants (meme resultat, voir consignes-claude.md)."""
+        if not E.base or en_cours("releve"):
+            return False
+        contenu = contenu_releve()
+        if not en_cours("emails"):
+            manquants = emails_manquants()
+            if manquants:
+                contenu["commandes"] = manquants
+        consigne = ("Releve la messagerie Etsy" + (", puis les e-mails des acheteurs listes dans commandes" if "commandes" in contenu else "")
+                    + ", sans rien envoyer ni modifier.")
+        if confier("releve", "", contenu, consigne):
+            E.base.journal("messages", "Relève des messages confiée à Claude" +
+                           (f", avec les e-mails de {len(contenu['commandes'])} commande(s)" if "commandes" in contenu else ""))
+            return True
+        return False
+
     M.relever_emails = relever_emails
+    M.relever_messages = relever_messages
+
+    def messages_commande(rid) -> list[dict]:
+        """Conversations reliees a une commande, avec leurs messages (fiches en surimpression)."""
+        try:
+            m = mg()
+            convs = m._tous("SELECT * FROM conversations WHERE receipt_id=? ORDER BY dernier_le", (int(rid),))
+            for c in convs:
+                c["messages"] = m.messages(c["id"])
+            return [c for c in convs if c["messages"]]
+        except Exception:  # noqa: BLE001  l'affichage de la fiche ne doit pas tomber pour ca
+            return []
+
+    M.gabarits.env.globals["messages_commande"] = messages_commande
 
     def importer_emails(donnees: dict) -> None:
         trouves = 0
@@ -896,9 +949,7 @@ def installer(M) -> None:
 
     @app.post("/messages/relever")
     async def relever_messages(request: Request):
-        contenu = {"boite": "https://www.etsy.com/messages?ref=seller-platform-mcnav",
-                   "a_relever": "les conversations non lues, plus les 15 plus récentes",
-                   "deja_connues": [c["id"] for c in mg().conversations("toutes")][:200]}
+        contenu = contenu_releve()
         if confier("releve", "", contenu, "Releve la messagerie Etsy sans rien envoyer ni modifier."):
             E.message = "Fenêtre Claude ouverte : il relève les messages sur Etsy. Ils apparaîtront ici dès qu'il aura fini."
         return retour("/messages")

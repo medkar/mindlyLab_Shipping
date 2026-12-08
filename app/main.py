@@ -68,7 +68,7 @@ def demarrer_etat() -> None:
 
 
 # ---------- recuperation Etsy ----------
-def recuperer() -> None:
+def recuperer(emails: bool = True) -> None:
     """Lit les commandes a expedier sur Etsy et met la base a jour."""
     assert E.etsy and E.base
     bruts = E.etsy.commandes_a_expedier()
@@ -79,11 +79,17 @@ def recuperer() -> None:
     E.message = f"{total} commande(s) à expédier sur Etsy, dont {nouvelles} nouvelle(s)."
     E.erreur = None
     lancer_analyse()
-    relever_emails()
+    if emails:
+        relever_emails()
 
 
 def relever_emails() -> None:
     """Remplacee par gestion.installer : confie a Claude la lecture des e-mails manquants."""
+
+
+def relever_messages() -> bool:
+    """Remplacee par gestion.installer : une fenetre Claude releve les messages et les e-mails manquants."""
+    return False
 
 
 # ---------- analyse des adresses ----------
@@ -219,11 +225,13 @@ def etat():
 def actualiser():
     if E.etsy and E.etsy.est_connecte():
         try:
-            recuperer()
+            recuperer(emails=False)  # la releve des messages ci-dessous lit aussi les e-mails manquants
         except NonConnecte as e:
             E.erreur = str(e)
         except (ErreurEtsy, Exception) as e:  # noqa: BLE001
             E.erreur = f"Récupération impossible : {e}"
+        if not E.erreur and relever_messages():
+            E.message = (E.message or "") + " Fenêtre Claude ouverte : il relève les messages sur Etsy."
     return RedirectResponse(URL_COMMANDES, status_code=303)
 
 

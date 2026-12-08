@@ -90,4 +90,21 @@ assert len(lancements) == 2
 c2 = json.loads(sorted((racine / "exports").glob("emails-*.json"))[-1].read_text(encoding="utf-8"))
 assert [x["commande"] for x in c2["commandes"]] == [105]
 print("5 ok : correction manuelle prioritaire, nouvelle commande relevée")
+
+# 6. « Actualiser » : une seule fenetre qui releve les messages puis les e-mails manquants
+from app import gestion
+from fastapi.testclient import TestClient
+mg = gestion.Magasin(main.E.base)
+mg._faire("UPDATE actions_chrome SET statut='fait' WHERE statut='en_attente'")
+COMMANDES.append(rec(106, "BE"))
+TestClient(main.app).post("/actualiser")
+assert len(lancements) == 3 and "releve-" in lancements[-1][2] and "e-mails" in lancements[-1][2], lancements[-1]
+cr = json.loads(sorted((racine / "exports").glob("releve-*.json"))[-1].read_text(encoding="utf-8"))
+assert [x["commande"] for x in cr["commandes"]] == [105, 106] and "boite" in cr, cr   # 105 : releve precedente sans resultat
+d = racine / cr["deposer_le_resultat_dans"]
+d.write_text(json.dumps({"action_id": cr["action_id"], "resultat": "fait", "conversations": [],
+                         "emails": [{"commande": 106, "email": "be@exemple.com"}]}), encoding="utf-8")
+main.compteurs_menu()
+assert vue.effective(main.E.base.commande(106))["email"] == "be@exemple.com"
+print("6 ok : Actualiser relève messages et e-mails dans la même fenêtre")
 print("TOUT OK")

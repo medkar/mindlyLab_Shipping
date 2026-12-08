@@ -37,6 +37,7 @@
       {% endfor %}
     </div>
     {% if c.message_acheteur %}<p class="pn-message">« {{ c.message_acheteur }} »</p>{% endif %}
+    {% include "_messages_commande.html" %}
 
     <section>
       <h3>Adresse

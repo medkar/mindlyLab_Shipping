@@ -334,3 +334,13 @@ body.vue-ouverte { overflow:hidden; }
 .vue-cmd .journal { margin:0; padding-left:18px; font-size:13px; }
 .vue-cmd .pn-btn:disabled { opacity:.35; cursor:default; }
 table.cliquable tr:has(a) { cursor:pointer; }
+
+/* ---------- Messages Etsy dans les fiches ---------- */
+.pn-messages .msg-fil { display:flex; flex-direction:column; gap:8px; }
+.pn-messages .msg-fil + .msg-fil { margin-top:14px; }
+.pn-messages .msg { max-width:88%; border-radius:12px; padding:8px 12px; font-size:13px; }
+.pn-messages .msg p { margin:4px 0 0; white-space:pre-wrap; }
+.pn-messages .msg.recu { align-self:flex-start; background:#F1F0EC; }
+.pn-messages .msg.envoye { align-self:flex-end; background:#E7F2EA; }
+.pn-messages .msg-trad { color:#5C5F66; font-style:italic; border-top:1px solid rgba(0,0,0,.08); padding-top:4px; }
+.pn-messages .msg-fil > a { align-self:flex-start; font-size:13px; }

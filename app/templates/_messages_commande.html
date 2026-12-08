@@ -1,0 +1,20 @@
+{# Messages Etsy relies a une commande. Variable : rid. Inclus dans _panneau.html et _vue_commande.html. #}
+{% set convs = messages_commande(rid) %}
+{% if convs %}
+<section class="pn-messages">
+  <h3>Messages</h3>
+  {% for conv in convs %}
+  <div class="msg-fil">
+    {% for m in conv.messages %}
+    <div class="msg {{ 'recu' if m.sens == 'recu' else 'envoye' }}">
+      <span class="discret">{{ conv.acheteur or "Client" if m.sens == "recu" else "Mindly Lab" }}{% if m.quand %} · {{ m.quand }}{% endif %}</span>
+      <p>{{ m.texte }}</p>
+      {% if m.traduction_fr and m.traduction_fr != m.texte %}<p class="msg-trad">{{ m.traduction_fr }}</p>{% endif %}
+      {% if m.pieces %}<p class="discret">{{ m.pieces|length }} pièce{{ "s" if m.pieces|length > 1 }} jointe{{ "s" if m.pieces|length > 1 }}</p>{% endif %}
+    </div>
+    {% endfor %}
+    <a href="/messages?c={{ conv.id|urlencode }}&filtre=toutes">Répondre dans Messages</a>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}

@@ -122,6 +122,14 @@ Lecture seule. Page : `boite` (https://www.etsy.com/messages, dossier « Boîte 
  ]}
 ```
 
+6. Si le fichier contient aussi `commandes` (lancé par le bouton « Actualiser ») : une fois la messagerie relevée, faire la relève des e-mails de ces commandes comme dans la section « Relève des e-mails des acheteurs », et mettre la liste `emails` dans le même fichier de résultat, à côté de `conversations` :
+
+```json
+{"action_id": 12, "resultat": "fait",
+ "conversations": [ … ],
+ "emails": [{"commande": 4270000000, "email": "adresse@exemple.com"}]}
+```
+
 `sens` vaut `recu` pour un message du client et `envoye` pour un message de la boutique. Recopier les textes sans les traduire ni les corriger. Les messages automatiques d'Etsy (« Commande envoyée », etc.) ne sont pas à recopier. Une pièce jointe se signale par `"pieces": ["nom ou description"]`. Si rien n'a pu être lu, déposer `{"action_id": …, "resultat": "echec", "detail": "raison"}`.
 
 ### Envoyer une réponse (`reponse-….json`)

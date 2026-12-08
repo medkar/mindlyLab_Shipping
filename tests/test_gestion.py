@@ -111,6 +111,19 @@ assert not list(depot.glob("*.json")) and list((depot/"faits").glob("*.json"))
 mg=gestion.Magasin(main.E.base)
 assert mg.conversation("556")["statut"]=="repondu" and mg.conversation("556")["receipt_id"]==12 and mg.nb_a_repondre()==1
 assert "<b>1</b>" in c.get("/").text
+# --- messages dans les fiches en surimpression
+v=c.get("/commande/12/vue").text; assert "Hello?" in v and "Hi, yes." in v and "Répondre dans Messages" in v and 'class="msg envoye"' in v
+assert "können Sie den Würfel" in c.get("/commande/2/vue").text      # 555 reliee a la commande 2 par le nom
+assert 'class="pn-messages"' not in c.get("/commande/10/vue").text   # pas de conversation : pas de section
+# --- « Actualiser » : une seule fenetre Claude pour les messages (et les e-mails manquants), une a la fois
+n=len(lances); c.post("/actualiser")
+assert len(lances)==n+1 and "releve-" in lances[-1][-1] and "sans rien envoyer" in lances[-1][-1], lances[n:]
+fr=json.load(open(main.DOSSIER_EXPORTS/lances[-1][-1].split("exports/")[1].split(" ")[0].rstrip(".")))
+assert fr["action"]=="releve" and "deja_connues" in fr
+c.post("/actualiser"); assert len(lances)==n+1, "pas de seconde fenetre pendant la releve"
+mg._faire("UPDATE actions_chrome SET cree_le='2000-01-01T00:00:00' WHERE statut='en_attente'")
+c.post("/actualiser"); assert len(lances)==n+2, "releve sans resultat depuis plus de 2 h : on peut relancer"
+mg._faire("UPDATE actions_chrome SET statut='fait' WHERE genre='releve' AND statut='en_attente'")
 # meme releve une seconde fois : pas de doublon, pas de nouvelle analyse
 k=len(ia); json.dump({"conversations":[{"id":"555","acheteur":"Anna Keller","messages":[{"sens":"recu","texte":"Guten Tag, können Sie den Würfel als Geschenk verpacken?"}]}]},open(depot/"releve-x.json","w"))
 c.get("/messages"); time.sleep(0.3); assert len(mg.messages("555"))==1 and len(ia)==k

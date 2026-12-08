@@ -28,6 +28,7 @@
     {% else %}<p><b>{{ choisie.articles }}</b></p>{% endif %}
     <p class="pn-ligne discret">{% if choisie.total %}{{ "%.2f"|format(choisie.total)|replace(".", ",") }} {{ choisie.devise }}{% if choisie.port %} + {{ "%.2f"|format(choisie.port)|replace(".", ",") }} de port{% endif %}{% endif %}{% if choisie.service_libelle %} · {{ choisie.service_libelle }}{% endif %}</p>
     {% if choisie.message %}<p class="pn-message">« {{ choisie.message }} »</p>{% endif %}
+    {% include "_messages_commande.html" %}
 
     <section>
       <h3>Adresse</h3>

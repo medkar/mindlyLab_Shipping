@@ -97,6 +97,8 @@ L'API Etsy ne donne pas `buyer_email` : la spécification dit « accès au cas p
 - Après chaque lecture des commandes (`recuperer`), `relever_emails` (dans `gestion.py`) confie à Claude une action `emails` : il lit l'e-mail sur la page Etsy de chaque commande à expédier qui n'en a pas (hors ignorées et non traitées), une seule relève à la fois. Consigne : section « Relève des e-mails » de `consignes-claude.md`.
 - Résultat stocké dans la colonne `email_etsy` (`-` = cherché, introuvable : pas de nouvelle recherche). `vue.effective` le prend quand Etsy ne donne rien. Une correction à la main reste prioritaire. Il passe ensuite dans Coliship, Delivengo et Colissimo Pro.
 - Limite : un « Tout traiter » lancé avant la fin de la relève part sans e-mail pour les colis Coliship UE.
+- Bouton « Actualiser » (depuis le 8 décembre au soir) : relit les commandes, puis ouvre **une seule** fenêtre Claude qui relève la messagerie et, dans la même action `releve`, les e-mails manquants (champ `commandes` du fichier, résultat `conversations` + `emails`). Une fenêtre sans résultat au bout de 2 h ne bloque plus une nouvelle relève (`en_cours` dans `gestion.py`).
+- Les messages relevés s'affichent dans la fiche de la commande (surimpression et panneau de Commandes, `_messages_commande.html`) quand la conversation est reliée à la commande (nom d'acheteur identique ; client à plusieurs commandes : seulement la plus récente).
 
 ### Refonte de la page Commandes (fait le 8 décembre 2026, à vérifier en réel par Mehdi)
 
@@ -115,7 +117,7 @@ Maquettes retenues : https://claude.ai/artifact/VAbjnzL6j2DhCEByRvFqBH. Quatre c
 - **Factures pro** : modèle à bandeau noir (logo à gauche, « FACTURE » ou « INVOICE » au centre, numéro et date à droite), un seul bloc client, pas d'adresse de livraison, pied de page avec « Mindly Lab », le nom légal suivi de « EI » sur la ligne suivante, SIRET, adresse, et une section « Contact ». Pas de coordonnées bancaires. Français pour un client français, anglais sinon. Mention « TVA non applicable, art. 293 B du CGI » toujours présente.
 - **Numérotation** : `FP-AAAA-NNNN`, continue, attribuée à la création seulement, fichiers dans `99-FACTURES\FACTURES_PROS`. Une facture créée ne se modifie pas, elle s'annule par un avoir. La série des proformas de douane reste à part.
 - **« Préparer le message au client »** (facture) : ouvre la conversation dans Messages avec le texte (`MESSAGES_FACTURE`) et le PDF en pièce jointe.
-- **Relève des messages** : à la demande, pas en tâche de fond.
+- **Relève des messages** : à la demande, pas en tâche de fond : bouton « Relever les messages » de la page Messages, ou « Actualiser » (choix de Mehdi le 8 décembre).
 
 ## Documents
 
