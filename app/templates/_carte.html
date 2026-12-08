@@ -1,0 +1,36 @@
+{# Carte d'une commande dans sa colonne. Variable : c (fiche effective avec etape, raisons, rappels). #}
+{% set rid = c.etsy_receipt_id %}
+{% set fige = c.statut in ["ignorée", "préparée"] %}
+<article class="carte-cmd e-{{ c.etape }}{% if c.suivi_envoye_le %} expediee{% endif %}" id="c{{ rid }}"
+         data-rid="{{ rid }}" data-pays="{{ c.pays_iso }}" data-service="{{ c.service }}"
+         data-proforma="{{ 1 if c.proforma_requise and not c.n_facture and c.statut != 'ignorée' else 0 }}"
+         data-coliship="{{ 1 if c.service == 'coliship' and not fige else 0 }}"
+         data-delivengo="{{ 1 if c.service == 'delivengo' and not fige else 0 }}"
+         data-colissimo="{{ 1 if c.service == 'colissimo_pro' and not fige else 0 }}"
+         data-etsy="{{ 1 if c.n_suivi and not c.suivi_envoye_le else 0 }}">
+  <div class="cc-tete">
+    {% if c.etape in ["preparer", "suivi"] and not c.suivi_envoye_le %}
+    <input type="checkbox" class="coche" aria-label="Cocher la commande n° {{ rid }}">
+    {% endif %}
+    <button type="button" class="cc-nom" data-ouvrir="{{ rid }}">{{ c.nom or c.etsy_nom }}</button>
+    <span class="cc-pays">{{ c.pays_iso }}</span>
+  </div>
+  <p class="cc-ligne">{{ c.nb_cubes }} cube{{ "s" if c.nb_cubes > 1 }} · {{ c.service_libelle }}</p>
+  <div class="cc-photos">
+    {% for a in c.articles %}{% if a.photo_presente %}
+    <span class="mini" title="{{ a.quantite }} × {{ a.intitule }}"><img src="/photo/{{ a.photo }}" alt="" loading="lazy"><b class="{{ 'plusieurs' if a.quantite > 1 }}">{{ a.quantite }}</b></span>
+    {% endif %}{% endfor %}
+  </div>
+  {% if c.etape == "verifier" and c.raisons %}
+  <p class="cc-alerte">{{ c.raisons[0] }}{% if c.raisons|length > 1 %} <span>(+{{ c.raisons|length - 1 }})</span>{% endif %}</p>
+  {% endif %}
+  {% for r in c.rappels if r.genre != "proforma" %}<p class="cc-rappel r-{{ r.genre }}">{{ r.texte }}</p>{% endfor %}
+  {% if c.proforma_requise %}<p class="cc-info">{% if c.n_facture %}Proforma n° {{ c.n_facture }}{% else %}Proforma à créer{% endif %}</p>{% endif %}
+  {% if c.etape == "en_cours" %}
+  <p class="cc-info">{{ "Étiquette demandée à Coliship" if c.service == "coliship" else "Claude remplit le panier dans Chrome" }}</p>
+  {% endif %}
+  {% if c.n_suivi %}
+  <p class="cc-suivi mono">{{ c.n_suivi }}</p>
+  {% if c.suivi_envoye_le %}<p class="cc-ok">expédiée sur Etsy</p>{% endif %}
+  {% endif %}
+</article>

@@ -1,0 +1,122 @@
+{# Fiche laterale d'une commande. Variable : c. Cachee par defaut, ouverte par le script de accueil.html. #}
+{% set rid = c.etsy_receipt_id %}
+{% set fige = c.statut in ["ignorée", "préparée"] %}
+{% set proforma_a_creer = c.proforma_requise and not c.n_facture and c.statut != "ignorée" %}
+<aside class="panneau" id="p{{ rid }}" data-rid="{{ rid }}" role="dialog" aria-label="Commande {{ c.nom or c.etsy_nom }}" hidden>
+  <form method="post" action="/commande/{{ rid }}" class="fiche" data-auto="/commande/{{ rid }}/auto">
+  <div class="pn-tete">
+    <div class="pn-titre">
+      <span class="discret">n° {{ rid }} · {{ c.date_commande }} · <a href="https://www.etsy.com/your/orders/sold?order_id={{ rid }}" target="_blank" rel="noopener">ouvrir sur Etsy</a></span>
+      <h2>{{ c.nom or c.etsy_nom }} <span class="discret">· {{ c.pays_iso }}</span></h2>
+      <span class="pn-etape e-{{ c.etape }}">{% for k, t in titres_colonnes if k == c.etape %}Étape {{ t }}{% else %}{{ "Ignorée" if c.etape == "ignoree" else "Expédiée sur Etsy" }}{% endfor %}</span>
+    </div>
+    <button type="button" class="pn-btn" data-precedent aria-label="Commande précédente">‹</button>
+    <button type="button" class="pn-btn" data-suivant aria-label="Commande suivante">›</button>
+    <button type="button" class="pn-btn pn-fermer" data-fermer aria-label="Fermer">×</button>
+  </div>
+
+  <div class="pn-corps">
+    {% if c.raisons %}
+    <div class="pn-alerte"><strong>À vérifier</strong><ul>{% for a in c.raisons %}<li>{{ a }}</li>{% endfor %}</ul></div>
+    {% endif %}
+    {% if c.a_message_cadeau %}
+    <div class="pn-cadeau"><strong>Message cadeau.</strong> Carte à télécharger sur <a href="https://www.etsy.com/your/orders/sold?order_id={{ rid }}" target="_blank" rel="noopener">Etsy</a> et à joindre.</div>
+    {% endif %}
+    {% if c.mention_boite %}
+    <div class="pn-boite"><strong>À écrire sur la boîte :</strong> {{ c.mention_boite }}</div>
+    {% endif %}
+
+    <div class="pn-articles">
+      {% for a in c.articles %}
+      <figure>
+        {% if a.photo_presente %}<a href="/photo/{{ a.photo }}" target="_blank" rel="noopener"><img src="/photo/{{ a.photo }}" alt=""></a>
+        {% else %}<a class="manquante" href="/photos#{{ a.photo }}">Photo à ajouter</a>{% endif %}
+        <b class="{{ 'plusieurs' if a.quantite > 1 }}">{{ a.quantite }}</b>
+        <figcaption>{{ a.intitule }}{% if a.variantes %}<br><span class="discret">{{ a.variantes }}</span>{% endif %}</figcaption>
+      </figure>
+      {% endfor %}
+    </div>
+    {% if c.message_acheteur %}<p class="pn-message">« {{ c.message_acheteur }} »</p>{% endif %}
+
+    <section>
+      <h3>Adresse
+        {% if c.adresse_source == "ia" %}<span class="discret">· découpée par l'IA</span>
+        {% elif c.adresse_source == "manuel" %}<span class="discret">· corrigée à la main</span>{% endif %}</h3>
+      <fieldset {% if fige %}disabled{% endif %}>
+      <div class="pn-grille">
+        {% if c.service == "colissimo_pro" %}
+        <label>Civilité<select name="civilite"><option {% if c.civilite != "Madame" %}selected{% endif %}>Monsieur</option><option {% if c.civilite == "Madame" %}selected{% endif %}>Madame</option></select></label>
+        {% endif %}
+        <label>Prénom<input name="prenom" value="{{ c.prenom }}"></label>
+        <label>Nom<input name="nom" value="{{ c.nom }}"></label>
+        <label class="large">Société<input name="societe" value="{{ c.societe }}"></label>
+        <label class="large">Numéro et rue<input name="numero_voie" value="{{ c.numero_voie }}"></label>
+        <label>Bâtiment, appartement<input name="batiment" value="{{ c.batiment }}"></label>
+        <label>Complément<input name="complement" value="{{ c.complement }}"></label>
+        <label>Code postal<input name="code_postal" value="{{ c.code_postal }}"></label>
+        <label>Commune<input name="commune" value="{{ c.commune }}"></label>
+        <label>État<input name="etat_province" value="{{ c.etat_province }}"></label>
+        <label class="case"><input type="checkbox" name="professionnel" {% if c.professionnel %}checked{% endif %}> Adresse professionnelle</label>
+        <label>E-mail<input name="email" value="{{ c.email }}"></label>
+        <label>Téléphone<input name="telephone" value="{{ c.telephone }}"></label>
+      </div>
+      </fieldset>
+      <details><summary>Adresse Etsy d'origine</summary><pre>{{ c.adresse_brute }}</pre></details>
+    </section>
+
+    <section>
+      <h3>Envoi{% if c.proforma_requise %} et douane{% endif %}</h3>
+      <fieldset {% if fige %}disabled{% endif %}>
+      <div class="pn-grille trois">
+        <label>Service<select name="service">{% for cle, lib in services.items() %}<option value="{{ cle }}" {% if cle == c.service %}selected{% endif %}>{{ lib }}</option>{% endfor %}</select></label>
+        <label>Poids colis (kg)<input name="poids_colis_kg" value="{{ c.poids_colis_kg if c.poids_colis_kg is not none else '' }}"></label>
+        <label class="case"><input type="checkbox" name="proforma_requise" {% if c.proforma_requise %}checked{% endif %}> Proforma et douane</label>
+        {% if c.proforma_requise %}
+        <label>Poids net (kg)<input name="poids_net_douane_kg" value="{{ c.poids_net_douane_kg if c.poids_net_douane_kg is not none else '' }}"></label>
+        <label>Valeur ({{ c.devise }})<input name="valeur_articles" value="{{ c.valeur_articles if c.valeur_articles is not none else '' }}"></label>
+        <label>Frais de port ({{ c.devise }})<input name="frais_port" value="{{ c.frais_port if c.frais_port is not none else '' }}"></label>
+        {% endif %}
+      </div>
+      </fieldset>
+      {% if c.proforma_requise %}
+      <p class="pn-ligne">{% if c.n_facture %}<strong>Proforma n° {{ c.n_facture }}</strong> : <a href="/facture/{{ rid }}" target="_blank">{{ c.fichier_facture }}</a>
+        {% else %}Proforma à créer · <a href="/apercu/{{ rid }}" target="_blank">aperçu</a>{% endif %}</p>
+      {% endif %}
+      {% if c.statut == "préparée" %}
+      <p class="pn-ligne">Préparée pour {{ c.service_libelle }} le {{ c.exporte_le|replace("T", " à ") }}.{% if c.n_suivi %} <strong>Numéro de colis : {{ c.n_suivi }}</strong>{% endif %}</p>
+      {% if c.proforma_requise and c.service == "coliship" %}
+      <p class="pn-ligne"><strong>Douane Coliship :</strong> Vente de marchandises · N° facture {{ c.n_facture }} · Montant transport {{ "%.2f"|format(c.frais_port or 0) }} · Puzzle cube × {{ c.nb_cubes }} · {{ c.poids_net_douane_kg }} kg · {{ "%.2f"|format(c.valeur_articles or 0) }} € · 95030069 · France · sans signature</p>
+      {% endif %}
+      {% endif %}
+      {% if c.champs_corriges %}<p class="discret">Corrigé à la main : {{ c.champs_corriges|join(", ") }}</p>{% endif %}
+    </section>
+
+    <section>
+      <h3>Suivi</h3>
+      <input name="n_suivi" value="{{ c.n_suivi or '' }}" aria-label="Numéro de suivi" placeholder="Rempli par Coliship, ou à saisir" {% if c.suivi_envoye_le %}readonly{% endif %} class="pn-suivi">
+      {% if c.suivi_envoye_le %}<p class="discret">Envoyé à Etsy le {{ c.suivi_envoye_le|replace("T", " à ") }}</p>{% endif %}
+      {% if c.service == "coliship" and c.n_suivi %}
+      <p class="pn-ligne">{% if etiquette_conservee(c.n_suivi) %}<a href="/etiquette/{{ c.n_suivi }}" target="_blank">Voir l'étiquette</a>
+        <button class="secondaire" formaction="/etiquette/{{ c.n_suivi }}/reimprimer" formnovalidate name="rid" value="{{ rid }}">Réimprimer l'étiquette</button>
+        {% else %}<span class="discret">Étiquette non conservée : imprimée avant la mise en route de la copie automatique, ou pendant que l'outil était fermé. Pour la réimprimer, passer par le site Coliship.</span>{% endif %}</p>
+      {% endif %}
+    </section>
+    <p class="pn-etat discret" aria-live="polite">Tout s'enregistre dès qu'on quitte un champ.</p>
+  </div>
+
+  <div class="pn-pied">
+    {% if c.etape == "preparer" %}
+      {% if c.service == "coliship" %}<button name="action" value="coliship" class="principal">{{ "Créer proforma et étiquette" if proforma_a_creer else "Créer l'étiquette Coliship" }}</button>
+      {% elif c.service == "delivengo" %}<button name="action" value="delivengo" class="principal">Préparer pour Delivengo</button>
+      {% elif c.service == "colissimo_pro" %}<button name="action" value="colissimo" class="principal">Préparer pour Colissimo Pro</button>{% endif %}
+    {% endif %}
+    {% if proforma_a_creer %}<button name="action" value="proforma" class="secondaire">Créer la proforma</button>{% endif %}
+    {% if c.n_suivi and not c.suivi_envoye_le %}<button name="action" value="etsy" class="etsy" formnovalidate data-envoi-etsy="1">Envoyer le suivi sur Etsy</button>{% endif %}
+    {% if fige %}<button name="action" value="rouvrir" class="secondaire">Rouvrir pour modifier</button>
+    {% else %}<button name="action" value="reanalyser" class="secondaire" formnovalidate>Relancer l'analyse</button>
+      <button name="action" value="ignorer" class="secondaire">Ignorer</button>{% endif %}
+    <span class="pousse"></span>
+    <a href="/commande/{{ rid }}/annuler">Préparer l'annulation</a>
+  </div>
+  </form>
+</aside>

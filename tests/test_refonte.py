@@ -83,4 +83,19 @@ r = auto(201, n_suivi="CB000000000FR")
 assert r.status_code == 409 and B.commande(201)["n_suivi"] == "CB999999999FR"
 assert cl.post("/commande/999/auto", content="", headers={"content-type": FORM}).status_code == 404
 print("5 ok : suivi envoyé protégé, commande inconnue refusée")
+# 6. Page en colonnes : quatre colonnes, chaque commande dans la sienne, une fiche laterale par commande
+B.maj(201, suivi_envoye_le=None, statut="préparée")
+t = cl.get("/commandes").text
+for titre in ("1 · À vérifier", "2 · À préparer", "3 · Étiquette en cours", "4 · Suivi à envoyer"):
+    assert titre in t, titre
+def colonne(html, cle):
+    m = re.search(r'<section class="colonne" data-etape="%s".*?</section>' % cle, html, re.S)
+    return m.group(0) if m else ""
+assert 'id="c203"' in colonne(t, "verifier")       # Eircode absent
+assert 'id="c201"' in colonne(t, "suivi") and 'id="c202"' in colonne(t, "suivi")
+assert t.count('class="panneau"') == 3 and 'id="p203"' in t
+assert "Enregistrer le suivi" not in t and 'value="enregistrer"' not in t
+assert "Joindre la carte cadeau" in t
+assert "téléphone" not in colonne(t, "verifier").lower()
+print("6 ok : page en colonnes")
 print("TOUT OK")

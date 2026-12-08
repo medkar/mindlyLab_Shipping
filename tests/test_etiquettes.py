@@ -129,7 +129,8 @@ html = g.get_template("accueil.html").render(vue="commandes", commandes=[], comp
     deja_traitees=[{"rid": 12, "nom": "TEST", "service_libelle": "Coliship", "quand": "08/12", "n_suivi": "CB999999999FR"},
                    {"rid": 13, "nom": "TEST2", "service_libelle": "Coliship", "quand": "08/12", "n_suivi": "CB000000001FR"}],
     lots_chrome=[], nb_cadeaux=0, nb_mentions=0, services={}, journal=[], dossier="", menu="commandes",
-    note_fr="", note_en="", version=0)
+    note_fr="", note_en="", version=0,
+    colonnes={"verifier": [], "preparer": [], "en_cours": [], "suivi": [], "ignoree": []}, titres_colonnes=[], nb_cubes=0)
 assert html.count("/etiquette/CB999999999FR/reimprimer") == 1 and "CB000000001FR/reimprimer" not in html
 print("8 ok : routes et encadré")
 print("TOUT OK")

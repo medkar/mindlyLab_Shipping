@@ -48,63 +48,26 @@
   </section>
 
 {% else %}
-  <section class="resume">
-    <div><strong>{{ commandes|length }}</strong> commande(s) à expédier</div>
-    {% for nom, n in compte.items() %}<div><strong>{{ n }}</strong> {{ nom }}</div>{% endfor %}
-    {% if nb_cadeaux %}<div class="evidence cadeau"><strong>{{ nb_cadeaux }}</strong> avec message cadeau</div>{% endif %}
-    {% if nb_mentions %}<div class="evidence boite"><strong>{{ nb_mentions }}</strong> avec mention sur la boîte</div>{% endif %}
-  </section>
-  {% if commandes %}
-  <section class="carte barre" id="barre">
-    <div class="ligne">
-      <span class="etiquette">Cocher</span>
-      <button type="button" class="puce" data-cocher="tout">Tout</button>
-      <button type="button" class="puce" data-cocher="rien">Rien</button>
-      {% for p in pays %}<button type="button" class="puce" data-cocher="pays" data-valeur="{{ p }}">{{ p }}</button>{% endfor %}
-      {% for cle, lib in services_presents %}<button type="button" class="puce" data-cocher="service" data-valeur="{{ cle }}">{{ lib }}</button>{% endfor %}
-      <span class="pousse"></span>
-      <label>Tri
-        <select id="tri">
-          <option value="recent">De la plus récente à la plus ancienne</option>
-          <option value="ancien">De la plus ancienne à la plus récente</option>
-          <option value="pays">Par pays</option>
-          <option value="service">Par service d'envoi</option>
-        </select></label>
-      <label class="case"><input type="checkbox" id="compact"> Vue compacte</label>
-    </div>
-    <form method="post" class="ligne" id="lot">
-      <input type="hidden" name="ids" id="ids">
-      <span><strong id="nb-coches">0</strong> commande(s) cochée(s)</span>
-      <span class="pousse"></span>
-      <button formaction="/proformas" id="lot-proformas" class="secondaire" disabled>Créer les proformas</button>
-      <button formaction="/coliship/exporter" id="lot-coliship" class="secondaire" disabled>Étiquettes Coliship</button>
-      <button formaction="/delivengo/preparer" id="lot-delivengo" class="secondaire" disabled>Étiquettes Delivengo</button>
-      <button formaction="/colissimo/preparer" id="lot-colissimo" class="secondaire" disabled>Étiquettes Colissimo Pro</button>
-      <button formaction="/tout/traiter" id="lot-tout" disabled>Tout traiter</button>
-      <button formaction="/etsy/suivi" id="lot-etsy" class="etsy" disabled>Envoyer le suivi sur Etsy</button>
-    </form>
-    <p class="discret" id="aide-lot">Les boutons agissent sur les commandes cochées. « Tout traiter » fait tout d'un coup : proformas manquantes, étiquettes Coliship, puis Claude remplit Delivengo, Colissimo Pro et Coliship hors UE dans Chrome jusqu'aux paniers. Les boutons par service font la même chose pour un seul service. « Envoyer le suivi sur Etsy » marque les commandes comme expédiées et prévient les acheteurs.</p>
-  </section>
-  {% endif %}
-  <section class="carte" id="recap-cubes" hidden>
-    <h2><span id="recap-total">0</span> cube(s) à préparer <span class="discret" id="recap-portee"></span></h2>
-    <div class="recap" id="recap-liste"></div>
-  </section>
+  <div class="barre-cmd">
+    <span><strong>{{ commandes|length }}</strong> à expédier · <strong>{{ nb_cubes }}</strong> cubes à emballer</span>
+    <span class="pousse"></span>
+    {% if nb_cubes %}<a class="bouton" href="/preparation">Mode préparation</a>{% endif %}
+  </div>
+
   {% if lots_chrome %}
   <section class="carte export">
     <h2>{{ lots_chrome|length }} lot(s) en cours dans Chrome</h2>
     <p>Claude remplit les sites jusqu'aux paniers, puis tu paies ou tu imprimes toi-même. Si sa fenêtre s'est fermée ou ne s'est pas ouverte, relance-le.</p>
-    <form method="post" action="/claude/main"><button class="secondaire">Relancer Claude</button></form>
     <p class="discret">Lots : {{ lots_chrome|join(", ") }}. L'encadré disparaît quand les numéros de suivi sont saisis.</p>
   </section>
   {% endif %}
   {% if deja_traitees %}
   <section class="carte note">
     <h2>{{ deja_traitees|length }} commande(s) déjà traitée(s), ignorée(s)</h2>
-    <p>Rien n'a été refait pour ces commandes. Pour en refaire une volontairement, clique sur « Rouvrir » dans sa fiche, puis sur le bouton d'étiquettes de son service.</p>
+    <p>Rien n'a été refait pour ces commandes. Pour en refaire une volontairement, ouvre sa fiche, « Rouvrir pour modifier », puis le bouton d'étiquette.</p>
     <ul>
     {% for d in deja_traitees %}
-      <li><a href="#c{{ d.rid }}">n° {{ d.rid }}</a>, {{ d.nom }} : {{ d.service_libelle }}{% if d.quand %}, traitée le {{ d.quand }}{% endif %}{% if d.n_suivi %}, colis <span class="mono">{{ d.n_suivi }}</span>{% endif %}
+      <li><button type="button" class="lien" data-ouvrir="{{ d.rid }}">n° {{ d.rid }}</button>, {{ d.nom }} : {{ d.service_libelle }}{% if d.quand %}, traitée le {{ d.quand }}{% endif %}{% if d.n_suivi %}, colis <span class="mono">{{ d.n_suivi }}</span>{% endif %}
         {% if d.n_suivi and etiquette_conservee(d.n_suivi) %}
         · <a href="/etiquette/{{ d.n_suivi }}" target="_blank">voir l'étiquette</a>
         <form method="post" action="/etiquette/{{ d.n_suivi }}/reimprimer" style="display:inline"><input type="hidden" name="rid" value="{{ d.rid }}"><button class="secondaire">Réimprimer l'étiquette</button></form>
@@ -117,176 +80,46 @@
   <section class="carte export">
     {% if dernier_export.auto %}
     <h2>{{ dernier_export.auto }} étiquette(s) demandée(s) à Coliship</h2>
-    <p>Le Module Coliship crée les étiquettes et les imprime sur la VEVOR. Les numéros de colis s'afficheront sur chaque commande dès que Coliship les aura écrits. Si rien ne sort, vérifie que le Module Coliship est lancé et connecté.</p>
-    <p class="discret">Fichier déposé : {{ dernier_export.fichier }}</p>
+    <p>Le Module Coliship crée les étiquettes et les imprime sur la VEVOR. Les numéros de colis arrivent tout seuls sur les commandes. Si rien ne sort, vérifie que le Module Coliship est lancé et connecté.</p>
     {% endif %}
     {% if dernier_export.douane %}
     <h2>{{ dernier_export.douane }} colis hors UE prêt(s) pour Claude</h2>
-    <p>La douane ne passe pas par le dépôt automatique. Donne la main à Claude : il saisit chaque colis dans Coliship avec sa déclaration de douane et l'ajoute au panier, puis tu cliques sur « Tout imprimer » dans le panier Coliship. Consignes : <a href="/exports/{{ dernier_export.fichier_douane }}">{{ dernier_export.fichier_douane }}</a>.</p>
+    <p>Claude saisit chaque colis dans Coliship avec sa déclaration de douane et l'ajoute au panier, puis tu cliques sur « Tout imprimer » dans le panier Coliship. Consignes : <a href="/exports/{{ dernier_export.fichier_douane }}">{{ dernier_export.fichier_douane }}</a>.</p>
     {% endif %}
   </section>
   {% endif %}
   <p id="bandeau-analyse" class="bandeau info" {% if not analyse_en_cours %}hidden{% endif %}>Analyse des adresses en cours par Claude. La page se mettra à jour toute seule.</p>
 
-  {% if not commandes %}
-    <p class="carte">Aucune commande à expédier sur Etsy pour le moment.</p>
-  {% endif %}
+  {% if not commandes %}<p class="carte">Aucune commande à expédier sur Etsy pour le moment.</p>{% endif %}
 
-  <div id="liste">
-  {% for c in commandes %}
-  {% set fige = c.statut in ["ignorée", "préparée"] %}
-  {% set proforma_a_creer = c.proforma_requise and not c.n_facture and c.statut != "ignorée" %}
-  {% set coliship_possible = c.service == "coliship" and not fige %}
-  {% set delivengo_possible = c.service == "delivengo" and not fige %}
-  {% set colissimo_possible = c.service == "colissimo_pro" and not fige %}
-  {% set etsy_possible = c.n_suivi and not c.suivi_envoye_le %}
-  <article class="carte commande {{ c.service }} {% if fige %}figee{% endif %}" id="c{{ c.etsy_receipt_id }}"
-           data-rid="{{ c.etsy_receipt_id }}" data-pays="{{ c.pays_iso }}" data-service="{{ c.service }}"
-           data-proforma="{{ 1 if proforma_a_creer else 0 }}" data-coliship="{{ 1 if coliship_possible else 0 }}"
-           data-delivengo="{{ 1 if delivengo_possible else 0 }}" data-colissimo="{{ 1 if colissimo_possible else 0 }}"
-           data-etsy="{{ 1 if etsy_possible else 0 }}" data-expediee="{{ 1 if c.suivi_envoye_le else 0 }}">
-    <script type="application/json" class="donnees-articles">{{ c.articles_prepa|tojson }}</script>
-    <div class="tete">
-      <div class="gauche">
-        <input type="checkbox" class="coche" title="Cocher cette commande" {% if c.statut == "ignorée" %}disabled{% endif %}>
-        <a class="num" href="https://www.etsy.com/your/orders/sold?order_id={{ c.etsy_receipt_id }}" target="_blank" rel="noopener" title="Ouvrir la commande sur Etsy">n° {{ c.etsy_receipt_id }}</a>
-        <span class="discret">{{ c.date_commande }} · {{ c.etsy_nom }} · {{ c.pays_iso }} · {{ c.nb_cubes }} cube(s)</span>
-        <span class="minis">{% for a in c.articles %}{% if a.photo_presente %}<img src="/photo/{{ a.photo }}" alt="" loading="lazy" title="{{ a.quantite }} × {{ a.intitule }}">{% endif %}{% endfor %}</span>
-      </div>
-      <div>
-        {% if c.a_message_cadeau %}<span class="pastille p-cadeau">Message cadeau</span>{% endif %}
-        {% if c.mention_boite %}<span class="pastille p-boite">Mention boîte</span>{% endif %}
-        {% if c.alertes %}<span class="pastille p-alerte">{{ c.alertes|length }} à vérifier</span>{% endif %}
-        <span class="pastille {{ c.service }}">{{ c.service_libelle }}</span>
-        {% if c.proforma_requise %}<span class="pastille proforma">Proforma{% if c.n_facture %} n° {{ c.n_facture }}{% endif %}</span>{% endif %}
-        {% if c.suivi_envoye_le %}<span class="pastille statut s-preparee">expédiée sur Etsy</span>
-        {% elif c.statut == "préparée" %}<span class="pastille statut s-preparee">{% if c.n_suivi %}étiquette créée{% else %}préparée{% endif %}</span>
-        {% elif c.statut == "ignorée" %}<span class="pastille statut s-ignoree">ignorée</span>
-        {% else %}<span class="pastille statut">à préparer</span>{% endif %}
-        <button type="button" class="deplier secondaire" title="Afficher ou masquer le détail">Détail</button>
-      </div>
-    </div>
-    {% if c.a_message_cadeau %}
-    <div class="evidence cadeau"><strong>Message cadeau</strong> Cette commande a un message cadeau : télécharge la gift card sur Etsy et joins-la au colis. <a class="lien-etsy" href="https://www.etsy.com/your/orders/sold?order_id={{ c.etsy_receipt_id }}" target="_blank" rel="noopener">Ouvrir la commande sur Etsy</a></div>
-    {% endif %}
-    {% if c.mention_boite %}
-    <div class="evidence boite"><strong>À écrire sur la boîte</strong> <span class="texte-boite">{{ c.mention_boite }}</span> <a class="lien-etsy" href="https://www.etsy.com/your/orders/sold?order_id={{ c.etsy_receipt_id }}" target="_blank" rel="noopener">Ouvrir la commande sur Etsy</a></div>
-    {% endif %}
-    <div class="corps">
-      <div>
-        <h3>Adresse Etsy (d'origine)</h3>
-        <pre>{{ c.adresse_brute }}</pre>
-        {% if c.email %}<p class="discret">{{ c.email }}</p>{% endif %}
-        <h3>Articles</h3>
-        <div class="articles">
-          {% for a in c.articles %}
-          <div class="article">
-            {% if a.photo_presente %}<a class="grande-photo" href="/photo/{{ a.photo }}" target="_blank" rel="noopener"><img src="/photo/{{ a.photo }}" alt="" loading="lazy"><span class="quantite{% if a.quantite > 1 %} plusieurs{% endif %}">{{ a.quantite }} ×</span></a>{% elif a.photo %}<a class="grande-photo manquante" href="/photos#{{ a.photo }}">Photo à ajouter<span class="quantite{% if a.quantite > 1 %} plusieurs{% endif %}">{{ a.quantite }} ×</span></a>{% else %}<span class="grande-photo manquante">Modèle non reconnu<span class="quantite{% if a.quantite > 1 %} plusieurs{% endif %}">{{ a.quantite }} ×</span></span>{% endif %}
-            <p class="legende"><strong>{{ a.quantite }} ×</strong> {{ a.intitule }}{% if a.variantes %}<br><span class="variantes">{{ a.variantes }}</span>{% endif %}{% if a.prix_unitaire is not none %}<br><span class="discret">{{ "%.2f"|format(a.prix_unitaire) }} {{ c.devise }} l'unité</span>{% endif %}</p>
-          </div>
-          {% endfor %}
-        </div>
-        <p class="total-cubes">Cubes à mettre dans le colis : <strong>{{ c.nb_cubes }}</strong></p>
-        {% if c.message_acheteur %}
-        <h3>Message de l'acheteur</h3>
-        <p class="message">{{ c.message_acheteur }}</p>
-        {% endif %}
-        {% if c.alertes %}
-        <h3>À vérifier</h3>
-        <ul class="alertes">{% for a in c.alertes %}<li>{{ a }}</li>{% endfor %}</ul>
-        {% endif %}
-      </div>
-      <form method="post" action="/commande/{{ c.etsy_receipt_id }}" class="fiche">
-        <h3>Fiche d'expédition
-          {% if c.adresse_source == "ia" %}<span class="origine">adresse découpée par l'IA</span>
-          {% elif c.adresse_source == "manuel" %}<span class="origine">adresse corrigée à la main</span>
-          {% elif c.service != "non_traite" %}<span class="origine">adresse pas encore analysée</span>{% endif %}
-        </h3>
-        <fieldset {% if fige %}disabled{% endif %}>
-        <div class="grille">
-          {% if c.service == "colissimo_pro" %}
-          <label class="c2">Civilité
-            <select name="civilite">
-              <option {% if c.civilite != "Madame" %}selected{% endif %}>Monsieur</option>
-              <option {% if c.civilite == "Madame" %}selected{% endif %}>Madame</option>
-            </select></label>
-          <label class="c2">Prénom <input name="prenom" value="{{ c.prenom }}"></label>
-          {% else %}
-          <label class="c3">Prénom <input name="prenom" value="{{ c.prenom }}"></label>
-          {% endif %}
-          <label class="{{ 'c2' if c.service == 'colissimo_pro' else 'c3' }}">Nom <input name="nom" value="{{ c.nom }}"></label>
-          <label class="c4">Société <input name="societe" value="{{ c.societe }}"></label>
-          <label class="c2 case"><input type="checkbox" name="professionnel" {% if c.professionnel %}checked{% endif %}> Adresse professionnelle</label>
-          <label class="c6">Numéro et rue <input name="numero_voie" value="{{ c.numero_voie }}"></label>
-          <label class="c3">Bâtiment, appartement, c/o <input name="batiment" value="{{ c.batiment }}"></label>
-          <label class="c3">Complément (lieu-dit, comté) <input name="complement" value="{{ c.complement }}"></label>
-          <label class="c2">Code postal <input name="code_postal" value="{{ c.code_postal }}"></label>
-          <label class="c3">Commune <input name="commune" value="{{ c.commune }}"></label>
-          <label class="c1">État <input name="etat_province" value="{{ c.etat_province }}"></label>
-          <label class="c3">E-mail <input name="email" value="{{ c.email }}"></label>
-          <label class="c3">Téléphone <input name="telephone" value="{{ c.telephone }}"></label>
-          <label class="c2">Service
-            <select name="service">
-              {% for cle, lib in services.items() %}<option value="{{ cle }}" {% if cle == c.service %}selected{% endif %}>{{ lib }}</option>{% endfor %}
-            </select></label>
-          <label class="c2">Poids colis (kg) <input name="poids_colis_kg" value="{{ c.poids_colis_kg if c.poids_colis_kg is not none else '' }}"></label>
-          <label class="c2 case"><input type="checkbox" name="proforma_requise" {% if c.proforma_requise %}checked{% endif %}> Proforma et douane</label>
-          <label class="c2">Poids net douane (kg) <input name="poids_net_douane_kg" value="{{ c.poids_net_douane_kg if c.poids_net_douane_kg is not none else '' }}"></label>
-          <label class="c2">Valeur articles ({{ c.devise }}) <input name="valeur_articles" value="{{ c.valeur_articles if c.valeur_articles is not none else '' }}"></label>
-          <label class="c2">Frais de port ({{ c.devise }}) <input name="frais_port" value="{{ c.frais_port if c.frais_port is not none else '' }}"></label>
-        </div>
-        </fieldset>
-        {% if c.champs_corriges %}<p class="discret">Corrigé à la main par rapport à Etsy et aux règles : {{ c.champs_corriges|join(", ") }}</p>{% endif %}
-        {% if c.proforma_requise %}
-        <p class="ligne-proforma">
-          {% if c.n_facture %}
-            <strong>Proforma n° {{ c.n_facture }}</strong> créée : <a href="/facture/{{ c.etsy_receipt_id }}" target="_blank">{{ c.fichier_facture }}</a>
-          {% else %}
-            Proforma à créer. <a href="/apercu/{{ c.etsy_receipt_id }}" target="_blank">Voir l'aperçu</a>
-          {% endif %}
-        </p>
-        {% endif %}
-        {% if c.statut == "préparée" %}
-        <p class="ligne-export">Préparée pour {{ c.service_libelle }} le {{ c.exporte_le|replace("T", " à ") }} ({{ c.fichier_export }}).{% if c.n_suivi %} <strong>Numéro de colis : {{ c.n_suivi }}</strong>{% endif %}</p>
-        {% if c.service == "coliship" and c.n_suivi %}
-        <p class="ligne-export">
-          {% if etiquette_conservee(c.n_suivi) %}
-          <a href="/etiquette/{{ c.n_suivi }}" target="_blank">Voir l'étiquette</a>
-          <button class="secondaire" formaction="/etiquette/{{ c.n_suivi }}/reimprimer" formnovalidate name="rid" value="{{ c.etsy_receipt_id }}">Réimprimer l'étiquette</button>
-          {% else %}
-          <span class="discret">Étiquette non conservée : imprimée avant la mise en route de la copie automatique, ou pendant que l'outil était fermé. Pour la réimprimer, passer par le site Coliship.</span>
-          {% endif %}
-        </p>
-        {% endif %}
-        {% if c.proforma_requise and c.service == "coliship" %}
-        <p class="ligne-export"><strong>Douane Coliship :</strong> Vente de marchandises · N° facture {{ c.n_facture }} · Montant transport {{ "%.2f"|format(c.frais_port or 0) }} · Puzzle cube × {{ c.nb_cubes }} · {{ c.poids_net_douane_kg }} kg · {{ "%.2f"|format(c.valeur_articles) }} € · 95030069 · France · sans signature</p>
-        {% endif %}
-        {% endif %}
-        <p class="ligne-suivi">
-          <label>N° de suivi <input name="n_suivi" value="{{ c.n_suivi or '' }}" {% if c.suivi_envoye_le %}readonly{% endif %} placeholder="rempli par Coliship, ou à saisir"></label>
-          {% if c.suivi_envoye_le %}<span class="discret">Envoyé à Etsy le {{ c.suivi_envoye_le|replace("T", " à ") }}</span>
-          {% else %}<button name="action" value="suivi" class="secondaire" formnovalidate>Enregistrer le suivi</button>
-          {% if etsy_possible %}<button name="action" value="etsy" class="etsy" formnovalidate data-envoi-etsy="1">Envoyer le suivi sur Etsy</button>{% endif %}{% endif %}
-        </p>
-        <div class="actions">
-          {% if fige %}
-            {% if proforma_a_creer %}<button name="action" value="proforma">Créer la proforma</button>{% endif %}
-            <button name="action" value="rouvrir" class="secondaire">Rouvrir pour modifier</button>
-          {% else %}
-            <button name="action" value="enregistrer">Enregistrer</button>
-            {% if proforma_a_creer %}<button name="action" value="proforma" class="secondaire">Créer la proforma</button>{% endif %}
-            {% if coliship_possible %}<button name="action" value="coliship" class="secondaire">Créer l'étiquette Coliship</button>{% endif %}
-            {% if delivengo_possible %}<button name="action" value="delivengo" class="secondaire">Préparer pour Delivengo</button>{% endif %}
-            {% if colissimo_possible %}<button name="action" value="colissimo" class="secondaire">Préparer pour Colissimo Pro</button>{% endif %}
-            <button name="action" value="reanalyser" class="secondaire" formnovalidate>Relancer l'analyse</button>
-          {% endif %}
-        </div>
-      </form>
-    </div>
-  </article>
-  {% endfor %}
+  <form method="post" id="lot"><input type="hidden" name="ids" id="ids"></form>
+  <div class="colonnes">
+    {% for cle, titre in titres_colonnes %}
+    {% set liste = colonnes[cle] %}
+    <section class="colonne" data-etape="{{ cle }}">
+      <div class="col-tete"><h2>{{ titre }}</h2><span class="col-nb">{{ liste|length }}</span></div>
+      {% if cle == "verifier" and liste %}<p class="col-aide">L'IA a un doute ou une information manque : ouvre la fiche, corrige, la commande passe à l'étape suivante.</p>{% endif %}
+      {% for c in liste %}{% include "_carte.html" %}{% endfor %}
+      {% if cle == "preparer" and liste %}
+        <button form="lot" formaction="/tout/traiter" class="principal col-action" data-colonne="preparer">Tout traiter ({{ liste|length }})</button>
+        <p class="col-aide">Proformas manquantes, étiquettes Coliship, puis Claude remplit Delivengo, Colissimo Pro et Coliship hors UE jusqu'aux paniers. Coche des cartes pour n'en traiter qu'une partie.</p>
+      {% elif cle == "en_cours" and lots_chrome %}
+        <form method="post" action="/claude/main"><button class="secondaire col-action">Relancer Claude</button></form>
+      {% elif cle == "suivi" and liste|selectattr("suivi_envoye_le", "none")|list %}
+        <button form="lot" formaction="/etsy/suivi" class="etsy col-action" data-colonne="suivi" id="lot-etsy">Envoyer le suivi sur Etsy ({{ liste|selectattr("suivi_envoye_le", "none")|list|length }})</button>
+      {% endif %}
+    </section>
+    {% endfor %}
   </div>
 
+  {% for c in commandes %}{% include "_panneau.html" %}{% endfor %}
+  <div class="voile" id="voile" hidden></div>
+
+  {% if colonnes.ignoree %}
+  <details class="carte"><summary>{{ colonnes.ignoree|length }} commande(s) ignorée(s)</summary>
+    <ul>{% for c in colonnes.ignoree %}<li><button type="button" class="lien" data-ouvrir="{{ c.etsy_receipt_id }}">n° {{ c.etsy_receipt_id }}</button> · {{ c.nom or c.etsy_nom }} · {{ c.pays_iso }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
   <details class="carte">
     <summary>Journal</summary>
     <table class="journal">
@@ -296,6 +129,7 @@
     </table>
     <p class="discret">Données locales : {{ dossier }}</p>
   </details>
+
   <dialog id="envoi-etsy">
   <h2>Envoyer le suivi sur Etsy</h2>
   <p id="envoi-resume"></p>
@@ -311,222 +145,165 @@
     <button type="button" class="secondaire" id="envoi-annuler">Annuler</button>
     <button type="button" class="etsy" id="envoi-valider">Envoyer</button>
   </div>
-</dialog>
+  </dialog>
 <script>
-    // Suivi de l'analyse en arrière-plan : recharge la page quand elle a avancé,
-    // sauf si une fiche est en cours de modification.
-    let version = {{ version }}, modifie = false;
-    document.querySelectorAll("form.fiche").forEach(f => f.addEventListener("input", () => { modifie = true; }));
-    async function suivre() {
-      try {
-        const e = await (await fetch("/etat")).json();
-        const b = document.getElementById("bandeau-analyse");
-        if (e.version !== version) {
-          if (!modifie) { location.reload(); return; }
-          b.hidden = false;
-          b.textContent = "L'analyse a avancé. Enregistre ta modification en cours, la page se mettra à jour.";
-        } else { b.hidden = !e.analyse_en_cours; }
-      } catch (err) {}
-      setTimeout(suivre, 3000);
-    }
-    setTimeout(suivre, 2000);
+  // ----- suivi de l'analyse en arriere-plan : recharge quand elle a avance, sauf panneau ouvert -----
+  let version = {{ version }};
+  const panneauOuvert = () => document.querySelector(".panneau:not([hidden])");
+  async function suivre() {
+    try {
+      const e = await (await fetch("/etat")).json();
+      const b = document.getElementById("bandeau-analyse");
+      if (e.version !== version) {
+        if (!panneauOuvert()) { location.reload(); return; }
+        b.hidden = false; b.textContent = "L'analyse a avancé : la page se mettra à jour quand tu fermeras la fiche.";
+      } else { b.hidden = !e.analyse_en_cours; }
+    } catch (err) {}
+    setTimeout(suivre, 3000);
+  }
+  setTimeout(suivre, 2000);
 
-    // ----- cases a cocher, tri, vue compacte (memorises dans le navigateur) -----
-    const cartes = [...document.querySelectorAll("article.commande")];
-    const liste = document.getElementById("liste");
-    const lire = (cle, defaut) => { try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch (e) { return defaut; } };
-    const ecrire = (cle, v) => localStorage.setItem(cle, JSON.stringify(v));
-    const coche = c => c.querySelector(".coche");
-    const cochees = () => cartes.filter(c => coche(c).checked);
+  // ----- fiche laterale : ouvrir, fermer, precedente / suivante, Echap, adresse #c<rid> -----
+  const panneaux = [...document.querySelectorAll(".panneau")];
+  const ordre = [...document.querySelectorAll(".carte-cmd")].map(c => c.dataset.rid);
+  const voile = document.getElementById("voile");
+  let aRecharger = false;
+  function ouvrir(rid) {
+    panneaux.forEach(p => { p.hidden = p.dataset.rid !== String(rid); });
+    const p = document.getElementById("p" + rid);
+    if (!p) return;
+    voile.hidden = false;
+    history.replaceState(null, "", "#c" + rid);
+    p.querySelector(".pn-fermer").focus();
+  }
+  function fermer() {
+    panneaux.forEach(p => { p.hidden = true; });
+    voile.hidden = true;
+    history.replaceState(null, "", location.pathname);
+    if (aRecharger) location.reload();
+  }
+  function voisin(rid, pas) {
+    const i = ordre.indexOf(String(rid));
+    if (i < 0 || !ordre.length) return;
+    ouvrir(ordre[(i + pas + ordre.length) % ordre.length]);
+  }
+  document.querySelectorAll("[data-ouvrir]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); ouvrir(b.dataset.ouvrir); }));
+  document.querySelectorAll(".carte-cmd").forEach(c => c.addEventListener("click", ev => {
+    if (ev.target.closest("input, a, button")) return;
+    ouvrir(c.dataset.rid);
+  }));
+  panneaux.forEach(p => {
+    p.querySelector("[data-fermer]").addEventListener("click", fermer);
+    p.querySelector("[data-precedent]").addEventListener("click", () => voisin(p.dataset.rid, -1));
+    p.querySelector("[data-suivant]").addEventListener("click", () => voisin(p.dataset.rid, 1));
+  });
+  voile.addEventListener("click", fermer);
+  document.addEventListener("keydown", ev => { if (ev.key === "Escape" && panneauOuvert() && !document.getElementById("envoi-etsy").open) fermer(); });
+  if (location.hash.startsWith("#c")) ouvrir(location.hash.slice(2));
 
-    // Compte des cubes a preparer, par modele et option : commandes cochees, ou toutes
-    // celles qui ne sont pas encore expediees sur Etsy si rien n'est coche.
-    function majRecap(sel) {
-      const zone = document.getElementById("recap-cubes");
-      if (!zone) return;
-      const source = sel.length ? sel : cartes.filter(c => c.dataset.expediee !== "1");
-      const compte = new Map();
-      for (const c of source) {
-        const brut = c.querySelector(".donnees-articles");
-        for (const a of JSON.parse(brut ? brut.textContent : "[]")) {
-          const e = compte.get(a.l) || {q: 0, photo: a.p};
-          e.q += a.q;
-          compte.set(a.l, e);
-        }
-      }
-      const lignes = [...compte.entries()].sort((a, b) => a[0].localeCompare(b[0], "fr"));
-      const total = lignes.reduce((t, [, e]) => t + e.q, 0);
-      zone.hidden = !total;
-      document.getElementById("recap-total").textContent = total;
-      document.getElementById("recap-portee").textContent =
-        sel.length ? "pour les " + sel.length + " commande(s) cochée(s)" : "pour les " + source.length + " commande(s) non expédiée(s)";
-      const liste = document.getElementById("recap-liste");
-      liste.textContent = "";
-      for (const [nom, e] of lignes) {
-        const d = document.createElement("div");
-        d.className = "recap-ligne";
-        if (e.photo) { const i = document.createElement("img"); i.src = "/photo/" + e.photo; i.alt = ""; d.appendChild(i); }
-        const q = document.createElement("strong"); q.textContent = e.q + " ×"; d.appendChild(q);
-        const t = document.createElement("span"); t.textContent = nom; d.appendChild(t);
-        liste.appendChild(d);
-      }
-    }
-
-    function majLot() {
-      const sel = cochees();
-      majRecap(sel);
-      ecrire("coches", sel.map(c => c.dataset.rid));
-      cartes.forEach(c => c.classList.toggle("cochee", coche(c).checked));
-      const nb = id => document.getElementById(id);
-      if (!nb("nb-coches")) return;
-      nb("nb-coches").textContent = sel.length;
-      nb("ids").value = sel.map(c => c.dataset.rid).join(" ");
-      const p = sel.filter(c => c.dataset.proforma === "1").length;
-      const k = sel.filter(c => c.dataset.coliship === "1").length;
-      nb("lot-proformas").disabled = !p;
-      nb("lot-proformas").textContent = "Créer les proformas" + (p ? " (" + p + ")" : "");
-      nb("lot-coliship").disabled = !k;
-      nb("lot-coliship").textContent = "Étiquettes Coliship" + (k ? " (" + k + ")" : "");
-      const tout = sel.filter(c => ["proforma", "coliship", "delivengo", "colissimo"].some(x => c.dataset[x] === "1")).length;
-      nb("lot-tout").disabled = !tout;
-      nb("lot-tout").textContent = "Tout traiter" + (tout ? " (" + tout + ")" : "");
-      for (const [id, cle, texte] of [["lot-delivengo", "delivengo", "Étiquettes Delivengo"],
-                                       ["lot-colissimo", "colissimo", "Étiquettes Colissimo Pro"],
-                                       ["lot-etsy", "etsy", "Envoyer le suivi sur Etsy"]]) {
-        const n = sel.filter(c => c.dataset[cle] === "1").length;
-        nb(id).disabled = !n;
-        nb(id).textContent = texte + (n ? " (" + n + ")" : "");
-        // N'encombre pas la barre avec les services absents de la liste.
-        nb(id).hidden = !cartes.some(c => c.dataset[cle] === "1");
-      }
-      document.querySelectorAll(".puce[data-valeur]").forEach(b => {
-        const groupe = cartes.filter(c => c.dataset[b.dataset.cocher] === b.dataset.valeur && !coche(c).disabled);
-        b.classList.toggle("active", groupe.length > 0 && groupe.every(c => coche(c).checked));
-      });
-    }
-    const memo = lire("coches", []);
-    cartes.forEach(c => {
-      coche(c).checked = memo.includes(c.dataset.rid) && !coche(c).disabled;
-      coche(c).addEventListener("change", majLot);
-      c.querySelector(".deplier").addEventListener("click", () => c.classList.toggle("ouverte"));
-    });
-    document.querySelectorAll(".puce").forEach(b => b.addEventListener("click", () => {
-      const mode = b.dataset.cocher;
-      if (mode === "tout" || mode === "rien") {
-        cartes.forEach(c => { if (!coche(c).disabled) coche(c).checked = mode === "tout"; });
+  // ----- enregistrement automatique : chaque champ quitte part tout seul -----
+  document.querySelectorAll("form.fiche").forEach(f => {
+    const etat = f.querySelector(".pn-etat");
+    f.addEventListener("change", async ev => {
+      const champ = ev.target;
+      if (!champ.name || champ.readOnly) return;
+      const corps = new URLSearchParams();
+      if (champ.name === "n_suivi") {
+        corps.set("n_suivi", champ.value);
       } else {
-        // Un clic coche tout le groupe ; un second clic le decoche.
-        const groupe = cartes.filter(c => c.dataset[mode] === b.dataset.valeur && !coche(c).disabled);
-        const tous = groupe.every(c => coche(c).checked);
-        groupe.forEach(c => { coche(c).checked = !tous; });
+        for (const [k, v] of new FormData(f)) if (k !== "n_suivi" && k !== "action") corps.append(k, v);
       }
-      majLot();
-    }));
+      etat.textContent = "Enregistrement…";
+      try {
+        const r = await fetch(f.dataset.auto, { method: "POST", body: corps });
+        const d = await r.json();
+        if (d.ok) {
+          etat.textContent = "Enregistré.";
+          const carte = document.getElementById("c" + f.closest(".panneau").dataset.rid);
+          if (carte && !carte.classList.contains("e-" + d.etape)) aRecharger = true;  // change de colonne a la fermeture
+        } else { etat.textContent = d.erreur; }
+      } catch (err) { etat.textContent = "Non enregistré : l'outil ne répond pas."; }
+    });
+  });
 
-    const tri = document.getElementById("tri");
-    function trier() {
-      const num = c => Number(c.dataset.rid);  // les numeros Etsy suivent l'ordre des commandes
-      const ordres = {
-        recent: (a, b) => num(b) - num(a),
-        ancien: (a, b) => num(a) - num(b),
-        pays: (a, b) => a.dataset.pays.localeCompare(b.dataset.pays) || num(b) - num(a),
-        service: (a, b) => a.dataset.service.localeCompare(b.dataset.service) || num(b) - num(a),
-      };
-      [...cartes].sort(ordres[tri.value] || ordres.recent).forEach(c => liste.appendChild(c));
-    }
-    const compact = document.getElementById("compact");
-    if (tri) {
-      tri.value = lire("tri", "recent");
-      tri.addEventListener("change", () => { ecrire("tri", tri.value); trier(); });
-      trier();
-      compact.checked = lire("compact", false);
-      const appliquer = () => liste.classList.toggle("compacte", compact.checked);
-      compact.addEventListener("change", () => { ecrire("compact", compact.checked); appliquer(); });
-      appliquer();
-      // Avant une action par lot, enregistre les fiches cochees en cours de modification.
-      document.getElementById("lot").addEventListener("submit", async ev => {
-        if (ev.submitter && ev.submitter.id === "lot-etsy" && !ev.target.dataset.envoiOk) {
-          ev.preventDefault();
-          demanderEnvoi(cochees().filter(c => c.dataset.etsy === "1"), ev.target, ev.submitter);
-          return;
-        }
-        const aSauver = cochees().map(c => c.querySelector("form.fiche")).filter(f => f && f.dataset.modifie);
-        if (!aSauver.length) return;
-        ev.preventDefault();
-        const bouton = ev.submitter;
-        for (const f of aSauver) {
-          const corps = new URLSearchParams(new FormData(f));
-          corps.set("action", "enregistrer");
-          await fetch(f.action, { method: "POST", body: corps, redirect: "manual" });
-          delete f.dataset.modifie;
-        }
-        ev.target.action = bouton.formAction;
-        ev.target.submit();
-      });
-    }
-    document.querySelectorAll("form.fiche").forEach(f => f.addEventListener("input", () => { f.dataset.modifie = "1"; }));
-    // Fenetre « Envoyer le suivi sur Etsy » : choix du jour de depot, rappel du transporteur.
-    const fenetre = document.getElementById("envoi-etsy");
-    let envoiEnCours = null;
-    function demanderEnvoi(cartesVisees, formulaire, bouton) {
-      const colissimo = cartesVisees.filter(c => c.dataset.service !== "delivengo").length;
-      const poste = cartesVisees.length - colissimo;
-      document.getElementById("envoi-resume").textContent =
-        cartesVisees.length + " commande(s) : " +
-        [colissimo ? colissimo + " en « Colissimo »" : "", poste ? poste + " en « La Poste »" : ""].filter(Boolean).join(", ") + ".";
-      const choix = document.getElementById("envoi-jours");
-      choix.textContent = "";
-      const noms = ["Aujourd'hui", "Demain", "Après-demain"];
-      for (let j = 0; j < 3; j++) {
-        const d = new Date(); d.setDate(d.getDate() + j);
-        const o = document.createElement("option");
-        o.value = j;
-        o.textContent = noms[j] + ", " + d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-        choix.appendChild(o);
-      }
-      const nbFr = cartesVisees.filter(c => c.dataset.pays === "FR").length;
-      for (const [l, n] of [["fr", nbFr], ["en", cartesVisees.length - nbFr]]) {
-        const zone = document.getElementById("envoi-note-" + l), garde = localStorage.getItem("noteAcheteur-" + l);
-        zone.value = garde === null ? zone.dataset.defaut : garde;
-        document.getElementById("nb-note-" + l).textContent = n + " commande(s)";
-        document.getElementById("bloc-note-" + l).style.display = n ? "" : "none";
-      }
-      envoiEnCours = { formulaire, bouton };
-      fenetre.showModal();
-    }
-    if (fenetre) {
-      document.getElementById("envoi-annuler").addEventListener("click", () => fenetre.close());
-      document.getElementById("note-defaut").addEventListener("click", ev => {
-        ev.preventDefault();
-        for (const l of ["fr", "en"]) { const z = document.getElementById("envoi-note-" + l); z.value = z.dataset.defaut; }
-      });
-      document.getElementById("envoi-valider").addEventListener("click", () => {
-        const { formulaire, bouton } = envoiEnCours;
-        let champ = formulaire.querySelector("input[name=jours]");
-        if (!champ) { champ = document.createElement("input"); champ.type = "hidden"; champ.name = "jours"; formulaire.appendChild(champ); }
-        champ.value = document.getElementById("envoi-jours").value;
-        for (const l of ["fr", "en"]) {
-          const zone = document.getElementById("envoi-note-" + l);
-          let note = formulaire.querySelector("input[name=note_" + l + "]");
-          if (!note) { note = document.createElement("input"); note.type = "hidden"; note.name = "note_" + l; formulaire.appendChild(note); }
-          note.value = zone.value.trim();
-          // On ne retient que ce qui differe du texte d'origine, pour suivre ses futures corrections.
-          if (note.value === zone.dataset.defaut.trim()) localStorage.removeItem("noteAcheteur-" + l);
-          else localStorage.setItem("noteAcheteur-" + l, note.value);
-        }
-        formulaire.dataset.envoiOk = "1";
-        fenetre.close();
-        formulaire.requestSubmit(bouton);
-      });
-    }
-    document.querySelectorAll("button[data-envoi-etsy]").forEach(b => b.addEventListener("click", ev => {
-      if (b.form.dataset.envoiOk) return;
+  // ----- actions de colonne : cartes cochees de la colonne, ou toutes -----
+  const lot = document.getElementById("lot");
+  document.querySelectorAll(".col-action[data-colonne]").forEach(b => b.addEventListener("click", ev => {
+    const col = document.querySelector(`.colonne[data-etape="${b.dataset.colonne}"]`);
+    let cartes = [...col.querySelectorAll(".carte-cmd")].filter(c => !c.classList.contains("expediee"));
+    const cochees = cartes.filter(c => c.querySelector(".coche")?.checked);
+    if (cochees.length) cartes = cochees;
+    document.getElementById("ids").value = cartes.map(c => c.dataset.rid).join(" ");
+    if (b.dataset.colonne === "suivi" && !lot.dataset.envoiOk) {
       ev.preventDefault();
-      demanderEnvoi([b.closest(".commande")], b.form, b);
-    }));
-    majLot();
-    if (location.hash) { const cible = document.querySelector(location.hash); if (cible) { cible.classList.add("ouverte"); cible.scrollIntoView(); } }
-  </script>
+      demanderEnvoi(cartes.filter(c => c.dataset.etsy === "1"), lot, b);
+    }
+  }));
+  document.querySelectorAll(".coche").forEach(c => c.addEventListener("change", () => {
+    c.closest(".carte-cmd").classList.toggle("cochee", c.checked);
+    const col = c.closest(".colonne"), b = col.querySelector(".col-action[data-colonne]");
+    if (!b) return;
+    const n = col.querySelectorAll(".coche:checked").length, tous = col.querySelectorAll(".carte-cmd:not(.expediee)").length;
+    b.textContent = b.textContent.replace(/\(\d+\)$/, "(" + (n || tous) + ")");
+  }));
+
+  // ----- fenetre « Envoyer le suivi sur Etsy » (inchangee) -----
+  const fenetre = document.getElementById("envoi-etsy");
+  let envoiEnCours = null;
+  function demanderEnvoi(cartesVisees, formulaire, bouton) {
+    const colissimo = cartesVisees.filter(c => c.dataset.service !== "delivengo").length;
+    const poste = cartesVisees.length - colissimo;
+    document.getElementById("envoi-resume").textContent =
+      cartesVisees.length + " commande(s) : " +
+      [colissimo ? colissimo + " en « Colissimo »" : "", poste ? poste + " en « La Poste »" : ""].filter(Boolean).join(", ") + ".";
+    const choix = document.getElementById("envoi-jours");
+    choix.textContent = "";
+    const noms = ["Aujourd'hui", "Demain", "Après-demain"];
+    for (let j = 0; j < 3; j++) {
+      const d = new Date(); d.setDate(d.getDate() + j);
+      const o = document.createElement("option");
+      o.value = j;
+      o.textContent = noms[j] + ", " + d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+      choix.appendChild(o);
+    }
+    const nbFr = cartesVisees.filter(c => c.dataset.pays === "FR").length;
+    for (const [l, n] of [["fr", nbFr], ["en", cartesVisees.length - nbFr]]) {
+      const zone = document.getElementById("envoi-note-" + l), garde = localStorage.getItem("noteAcheteur-" + l);
+      zone.value = garde === null ? zone.dataset.defaut : garde;
+      document.getElementById("nb-note-" + l).textContent = n + " commande(s)";
+      document.getElementById("bloc-note-" + l).style.display = n ? "" : "none";
+    }
+    envoiEnCours = { formulaire, bouton };
+    fenetre.showModal();
+  }
+  document.getElementById("envoi-annuler").addEventListener("click", () => fenetre.close());
+  document.getElementById("note-defaut").addEventListener("click", ev => {
+    ev.preventDefault();
+    for (const l of ["fr", "en"]) { const z = document.getElementById("envoi-note-" + l); z.value = z.dataset.defaut; }
+  });
+  document.getElementById("envoi-valider").addEventListener("click", () => {
+    const { formulaire, bouton } = envoiEnCours;
+    let champ = formulaire.querySelector("input[name=jours]");
+    if (!champ) { champ = document.createElement("input"); champ.type = "hidden"; champ.name = "jours"; formulaire.appendChild(champ); }
+    champ.value = document.getElementById("envoi-jours").value;
+    for (const l of ["fr", "en"]) {
+      const zone = document.getElementById("envoi-note-" + l);
+      let note = formulaire.querySelector("input[name=note_" + l + "]");
+      if (!note) { note = document.createElement("input"); note.type = "hidden"; note.name = "note_" + l; formulaire.appendChild(note); }
+      note.value = zone.value.trim();
+      if (note.value === zone.dataset.defaut.trim()) localStorage.removeItem("noteAcheteur-" + l);
+      else localStorage.setItem("noteAcheteur-" + l, note.value);
+    }
+    formulaire.dataset.envoiOk = "1";
+    fenetre.close();
+    formulaire.requestSubmit(bouton);
+  });
+  document.querySelectorAll("button[data-envoi-etsy]").forEach(b => b.addEventListener("click", ev => {
+    if (b.form.dataset.envoiOk) return;
+    ev.preventDefault();
+    demanderEnvoi([document.getElementById("c" + b.closest(".panneau").dataset.rid)], b.form, b);
+  }));
+</script>
 {% endif %}
 </main>
 <footer class="discret">L'outil lit les commandes et prépare les fiches, les proformas et les fichiers d'envoi. Il ne modifie rien sur la boutique Etsy.</footer>

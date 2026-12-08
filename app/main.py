@@ -166,23 +166,25 @@ def accueil(request: Request):
         except (ErreurEtsy, Exception) as e:  # noqa: BLE001
             E.erreur = f"Récupération impossible : {e}"
     relever_suivi()
-    commandes = [vue.effective(c) for c in E.base.commandes_a_expedier()]
-    compte: dict[str, int] = {}
-    for c in commandes:
-        compte[c["service_libelle"]] = compte.get(c["service_libelle"], 0) + 1
+    commandes = []
+    for c in E.base.commandes_a_expedier():
+        f = vue.effective(c)
+        f["etape"] = etapes.etape(f)
+        f["raisons"] = etapes.raisons(f) if f["etape"] == "verifier" else []
+        f["rappels"] = etapes.rappels(f)
+        commandes.append(f)
+    commandes.sort(key=lambda f: -int(f["etsy_receipt_id"]))  # plus recentes en haut de chaque colonne
     return _page(
         request,
         vue="commandes",
         commandes=commandes,
-        compte=compte,
-        pays=sorted({c["pays_iso"] for c in commandes if c["pays_iso"]}),
-        services_presents=[(k, v) for k, v in regles.SERVICES.items() if any(c["service"] == k for c in commandes)],
+        colonnes=etapes.colonnes(commandes),
+        titres_colonnes=etapes.COLONNES,
+        nb_cubes=etapes.total_cubes(etapes.a_preparer(commandes)),
         dernier_export=E.dernier_export,
         dernier_lot=E.dernier_lot,
         deja_traitees=_prendre_deja_traitees(),
         lots_chrome=_lots_chrome(),
-        nb_cadeaux=sum(1 for c in commandes if c["a_message_cadeau"]),
-        nb_mentions=sum(1 for c in commandes if c["mention_boite"]),
         services=regles.SERVICES,
         journal=E.base.dernier_journal(20),
         dossier=str(E.cfg.dossier),
@@ -293,6 +295,12 @@ async def action_commande(rid: int, request: Request):
         elif action == "colissimo":
             _lancer_claude([_preparer_lot("colissimo_pro", [rid])])
         elif action == "coliship":
+            f = vue.effective(E.base.commande(rid))
+            if f["proforma_requise"] and not f["n_facture"]:
+                numero, err = _creer_proforma(rid)
+                if not numero:
+                    E.erreur = f"Commande {rid} : {err}"
+                    return retour
             _lancer_claude([_exporter_coliship([rid])])
         elif action == "proforma":
             numero, err = _creer_proforma(rid)
