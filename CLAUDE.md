@@ -116,6 +116,11 @@ Maquettes retenues : https://claude.ai/artifact/VAbjnzL6j2DhCEByRvFqBH. Quatre c
 - `outils\fausses_commandes.py creer` / `retirer` (Python du venv) : 7 commandes fictives « ESSAI … » (n° 900000001 à 900000007) réparties dans les 4 colonnes, plus une fausse conversation sur 900000003. Créées dans la vraie base le 8 décembre pour ses essais, retirées le soir même (le script et les garde-fous restent).
 - Garde-fous (`base.fausse`) : « Actualiser » ne les retire pas ; « Tout traiter » les passe à « Étiquette en cours » sans fichier ni fenêtre Claude ; l'envoi du suivi les passe en expédiées sans appel à Etsy ; proforma, facture pro, annulation, message et relève d'e-mail refusés. Test : `tests\test_fausses.py`.
 
+### Réponses types : prompt et prompt négatif (8 décembre au soir)
+
+- Chaque type a un **prompt** (consigne en français que l'IA suit pour rédiger, colonne `texte_fr`) et un **prompt négatif** (ce que la réponse ne doit pas contenir ni faire, colonne `a_eviter`). En haut de la page, un prompt et un prompt négatif communs à toutes les réponses, réponses libres comprises (`reglages` : `messages_prompt`, `messages_a_eviter`). Les prompts négatifs priment sur tout le reste (`CONSIGNE_MESSAGE`).
+- Le choix « traduire tel quel / adapter » a disparu : les anciens textes modèles ont été convertis une fois en prompts équivalents (« Reprends ce texte mot pour mot… » ou « Inspire-toi de ce texte… »).
+
 ### À faire ensuite, évoqué par Mehdi
 
 - Gestion des produits : créer et supprimer des fiches, brouillons de fiches générés par l'IA (API Etsy si possible, Chrome sinon). La page « Produits » est aujourd'hui en lecture seule.

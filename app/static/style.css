@@ -387,3 +387,7 @@ table.cliquable tr:has(a) { cursor:pointer; }
 .pn-verifie span { font-size:12px; }
 .pn-passe { background:#E8F3EC; color:#1F6B3A; border-radius:10px; padding:10px 14px; font-size:13px; font-weight:600; margin:0; }
 .pn-vues { font-size:12px; margin:0; }
+
+form.consignes { margin-bottom:16px; }
+form.consignes h3 { margin:0 0 8px; font-size:14px; }
+.deux-champs { display:grid; grid-template-columns:1fr 1fr; gap:12px; }

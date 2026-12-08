@@ -176,11 +176,17 @@ c.get("/messages"); x=mg.conversation("555"); assert x["statut"]=="a_repondre" a
 c.post("/messages/555/action",data={"action":"archiver"}); assert mg.conversation("555")["statut"]=="archive" and "Anna Keller" in c.get("/messages?filtre=archive").text
 # --- reponses types
 t=c.get("/reponses").text; assert "Papier cadeau" in t and "Où est mon colis" in t and "[n° de suivi]" in t
-r=c.post("/reponses",data={"nom":"Facture","quand":"Le client demande une facture","texte_fr":"Bonjour [prénom], voici la facture.","fidelite":"adapter","action":"essayer","essai":"could you gift wrap it"})
+assert "Reprends ce texte mot pour mot" in mg.types()[0]["texte_fr"] or "Inspire-toi" in mg.types()[0]["texte_fr"]   # anciens textes devenus prompts
+c.post("/reponses/consignes",data={"prompt":"Ton chaleureux, tutoiement interdit","prompt_negatif":"Jamais de délai chiffré"})
+t=c.get("/reponses").text; assert "Ton chaleureux, tutoiement interdit" in t and "Jamais de délai chiffré" in t and "Prompt négatif" in t
+r=c.post("/reponses",data={"nom":"Facture","quand":"Le client demande une facture","prompt":"Dis-lui que la facture est en pièce jointe.","prompt_negatif":"Ne pas proposer de remboursement","action":"essayer","essai":"could you gift wrap it"})
 t=suivre(r).text; assert "Facture" in t and "type reconnu : Papier cadeau" in t and "Guten Tag, leider nein" in t
-tid=next(x["id"] for x in mg.types() if x["nom"]=="Facture"); assert mg.type(tid)["fidelite"]=="adapter"
+d=json.loads(ia[-1].split("Données :\n",1)[1])
+assert d["prompt_commun"]=="Ton chaleureux, tutoiement interdit" and d["prompt_negatif_commun"]=="Jamais de délai chiffré", d
+fa=next(x for x in d["reponses_types"] if x["nom"]=="Facture"); assert fa["prompt"]=="Dis-lui que la facture est en pièce jointe." and fa["prompt_negatif"]=="Ne pas proposer de remboursement", fa
+tid=next(x["id"] for x in mg.types() if x["nom"]=="Facture"); assert mg.type(tid)["a_eviter"]=="Ne pas proposer de remboursement"
 c.post("/reponses",data={"id":str(tid),"action":"archiver"}); assert not any(x["nom"]=="Facture" for x in mg.types()) and "archivé" in c.get("/reponses").text
-r=c.post("/reponses",data={"nom":"","quand":"","texte_fr":""}); assert "nouveau=1" in r.headers["location"]
+r=c.post("/reponses",data={"nom":"","quand":"","prompt":""}); assert "nouveau=1" in r.headers["location"]
 assert gestion.remplir_champs("Bonjour [prénom], suivi [n° de suivi]",{"prénom":"Anna","n° de suivi":""})=="Bonjour Anna, suivi [n° de suivi]"
 # --- produits
 t=c.get("/produits").text; assert "Cube Code" in t and "2, stock bas" in t and "29,90" in t

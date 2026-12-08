@@ -89,6 +89,16 @@ TYPES_DEPART = [
      "Si vous avez un instant, un avis sur Etsy m'aiderait beaucoup. Bien cordialement, Patrice", "exact"),
 ]
 
+
+def prompt_depuis_texte(texte: str, fidelite: str) -> str:
+    """Ancien texte modele d'un type (avant les prompts, 8 decembre) transforme en consigne equivalente."""
+    if fidelite == "adapter":
+        return f"Inspire-toi de ce texte et adapte-le au message du client : « {texte} »"
+    return f"Reprends ce texte mot pour mot, traduit dans la langue du client : « {texte} »"
+
+
+TYPES_DEPART = [(nom, quand, prompt_depuis_texte(texte, fid), fid) for nom, quand, texte, fid in TYPES_DEPART]
+
 # Message propose a l'acheteur lors d'une annulation : le texte par defaut d'Etsy, par langue.
 MESSAGES_ANNULATION = {
     "fr": "Bonjour ! Je vous confirme que votre commande a bien été annulée. Vous recevrez un email d'Etsy contenant davantage d'informations. Cependant, si vous avez besoin de quoi que ce soit d'ici là, n'hésitez pas à me contacter.",
@@ -119,7 +129,11 @@ Ce que tu fais :
 1. Tu détectes la langue du dernier message du client.
 2. Tu résumes sa demande en quelques mots, en français.
 3. Tu regardes si une réponse type correspond, en comparant la demande à la description « quand » de chaque type. Si « type_impose » est donné, tu prends ce type sans discuter. Si aucun type ne correspond, tu rédiges une réponse libre, courte, polie et honnête, sans rien promettre que le vendeur n'a pas écrit (pas de délai, pas de geste commercial, pas de remboursement).
-4. Tu écris la réponse dans la langue du client. Pour un type « exact », tu traduis fidèlement le texte du type sans rien ajouter. Pour un type « adapter », tu gardes le sens et tu l'adaptes à la demande. Tu remplaces les champs entre crochets ([prénom], [n° de commande], [n° de suivi], [lien de suivi], [date d'envoi], [produit]) par les valeurs fournies. Si une valeur manque, tu reformules la phrase pour t'en passer, sans laisser de crochets.
+4. Tu écris la réponse dans la langue du client en suivant les consignes du vendeur, écrites en français :
+   - « prompt » du type retenu : la consigne pour rédiger cette réponse. S'il demande de reprendre un texte mot pour mot, tu le traduis fidèlement sans rien ajouter.
+   - « prompt_commun » : la consigne qui vaut pour toutes les réponses, réponses libres comprises.
+   - « prompt_negatif » du type retenu et « prompt_negatif_commun » : ce que la réponse ne doit pas contenir ni faire. Ils priment sur tout le reste, y compris sur un texte à reprendre mot pour mot : tu retires ou reformules le passage concerné plutôt que d'enfreindre un interdit.
+   Tu remplaces les champs entre crochets ([prénom], [n° de commande], [n° de suivi], [lien de suivi], [date d'envoi], [produit]) par les valeurs fournies. Si une valeur manque, tu reformules la phrase pour t'en passer, sans laisser de crochets.
 5. Tu donnes la traduction française de ta réponse, et la traduction française de chaque message du client.
 6. Tu dis si le dernier message du client appelle une réponse du vendeur (« appelle_reponse »). Règles :
    - Si c'est le client qui a ouvert la conversation et que le vendeur n'y a encore jamais répondu, c'est toujours true : un premier message reçoit toujours une réponse. Un message du client qui fait suite à un message du vendeur (annonce d'annulation, confirmation d'envoi, réponse précédente) n'est pas un premier message.
@@ -170,6 +184,13 @@ class Magasin:
             for nom, typ in (("appelle_reponse", "INTEGER"), ("raison_classement", "TEXT"), ("piece", "TEXT")):
                 if nom not in presentes:
                     cx.execute(f"ALTER TABLE conversations ADD COLUMN {nom} {typ}")
+            if "a_eviter" not in {r["name"] for r in cx.execute("PRAGMA table_info(reponses_types)")}:
+                # 8 decembre : chaque type a un prompt (colonne texte_fr) et un prompt negatif (a_eviter).
+                # Les anciens textes modeles deviennent des prompts equivalents.
+                cx.execute("ALTER TABLE reponses_types ADD COLUMN a_eviter TEXT")
+                for r in cx.execute("SELECT id, texte_fr, fidelite FROM reponses_types").fetchall():
+                    cx.execute("UPDATE reponses_types SET texte_fr=? WHERE id=?",
+                               (prompt_depuis_texte(r["texte_fr"], r["fidelite"]), r["id"]))
             if "envoi" not in {r["name"] for r in cx.execute("PRAGMA table_info(factures_pro)")}:
                 cx.execute("ALTER TABLE factures_pro ADD COLUMN envoi TEXT")  # en cours, envoyée le…, échec : …
             if not cx.execute("SELECT 1 FROM reponses_types LIMIT 1").fetchone():
@@ -221,14 +242,27 @@ class Magasin:
     def type(self, tid) -> dict | None:
         return self._un("SELECT * FROM reponses_types WHERE id=?", (tid,))
 
-    def enregistrer_type(self, tid, nom: str, quand: str, texte: str, fidelite: str) -> int:
-        fidelite = "adapter" if fidelite == "adapter" else "exact"
+    def enregistrer_type(self, tid, nom: str, quand: str, prompt: str, prompt_negatif: str = "") -> int:
+        """Un type = une situation (quand), un prompt (colonne texte_fr), un prompt negatif (colonne a_eviter)."""
+        negatif = prompt_negatif.strip() or None
         if tid:
-            self._faire("UPDATE reponses_types SET nom=?, quand=?, texte_fr=?, fidelite=?, actif=1 WHERE id=?",
-                        (nom, quand, texte, fidelite, tid))
+            self._faire("UPDATE reponses_types SET nom=?, quand=?, texte_fr=?, a_eviter=?, actif=1 WHERE id=?",
+                        (nom, quand, prompt, negatif, tid))
             return int(tid)
-        return self._faire("INSERT INTO reponses_types (nom, quand, texte_fr, fidelite) VALUES (?,?,?,?)",
-                           (nom, quand, texte, fidelite))
+        return self._faire("INSERT INTO reponses_types (nom, quand, texte_fr, fidelite, a_eviter) VALUES (?,?,?,'adapter',?)",
+                           (nom, quand, prompt, negatif))
+
+    # Prompt et prompt negatif communs a toutes les reponses de l'IA, reponses libres comprises
+    def consignes(self) -> dict:
+        v = {r["cle"]: r["valeur"] or "" for r in self._tous(
+            "SELECT cle, valeur FROM reglages WHERE cle IN ('messages_prompt', 'messages_a_eviter')")}
+        return {"prompt": v.get("messages_prompt", ""), "prompt_negatif": v.get("messages_a_eviter", "")}
+
+    def enregistrer_consignes(self, prompt: str, prompt_negatif: str) -> None:
+        with self.base._cx() as cx:
+            for cle, val in (("messages_prompt", prompt), ("messages_a_eviter", prompt_negatif)):
+                cx.execute("INSERT INTO reglages (cle, valeur) VALUES (?,?) ON CONFLICT(cle) DO UPDATE SET valeur=excluded.valeur",
+                           (cle, val.strip()))
 
     # ----- conversations -----
     def conversations(self, filtre: str = "a_repondre", q: str = "") -> list[dict]:
@@ -456,15 +490,20 @@ def ia_json(invite: str, dossier: Path, modele: str = "opus") -> dict:
     return rep[0]
 
 
-def invite_message(conv: dict, messages: list[dict], commande: dict | None, types: list[dict], type_impose=None) -> str:
+def invite_message(conv: dict, messages: list[dict], commande: dict | None, types: list[dict], type_impose=None,
+                   consignes: dict | None = None) -> str:
     donnees = {
         "client": conv.get("acheteur") or "",
         "messages": [{"id": str(m["id"]), "de": "client" if m["sens"] == "recu" else "vendeur",
                       "quand": m["quand"], "texte": m["texte"]} for m in messages],
         "commande": commande,
-        "reponses_types": [{"id": t["id"], "nom": t["nom"], "quand": t["quand"], "texte": t["texte_fr"],
-                            "fidelite": t["fidelite"]} for t in types],
+        "reponses_types": [{"id": t["id"], "nom": t["nom"], "quand": t["quand"], "prompt": t["texte_fr"],
+                            **({"prompt_negatif": t["a_eviter"]} if t.get("a_eviter") else {})}
+                           for t in types],
     }
+    for cle in ("prompt", "prompt_negatif"):
+        if ((consignes or {}).get(cle) or "").strip():
+            donnees[cle + "_commun"] = consignes[cle].strip()
     if type_impose:
         donnees["type_impose"] = int(type_impose)
     return CONSIGNE_MESSAGE + "\n\nDonnées :\n" + json.dumps(donnees, ensure_ascii=False, indent=1)
@@ -739,7 +778,7 @@ def installer(M) -> None:
             rattacher_commande(m, conv)
             conv = m.conversation(cid)
             messages = m.messages(cid)[-12:]
-            rep = ia_json(invite_message(conv, messages, contexte_commande(conv.get("receipt_id")), m.types(), type_impose),
+            rep = ia_json(invite_message(conv, messages, contexte_commande(conv.get("receipt_id")), m.types(), type_impose, m.consignes()),
                           E.cfg.dossier, E.cfg.modele_ia)
             for mid, trad in (rep.get("traductions") or {}).items():
                 if str(mid).isdigit() and trad:
@@ -1098,7 +1137,15 @@ def installer(M) -> None:
         m = mg()
         types = m.types(actifs=False)
         choisi = None if nouveau else (m.type(t) if t else (types[0] if types else None))
-        return page(request, "reponses.html", "reponses", types=types, t=choisi, essai=E.__dict__.pop("essai_type", None))
+        return page(request, "reponses.html", "reponses", types=types, t=choisi, essai=E.__dict__.pop("essai_type", None),
+                    consignes=m.consignes())
+
+    @app.post("/reponses/consignes")
+    async def enregistrer_consignes(request: Request):
+        f = await formulaire(request)
+        mg().enregistrer_consignes(f.get("prompt", ""), f.get("prompt_negatif", ""))
+        E.message = "Prompts communs enregistrés : ils valent pour toutes les réponses proposées par l'IA."
+        return retour(f"/reponses?t={f['t']}" if f.get("t", "").isdigit() else "/reponses")
 
     @app.post("/reponses")
     async def enregistrer_reponse(request: Request):
@@ -1110,17 +1157,17 @@ def installer(M) -> None:
             m._faire("UPDATE reponses_types SET actif=0 WHERE id=?", (tid,))
             E.message = "Type archivé : il n'est plus proposé. Il se réactive en l'enregistrant de nouveau."
             return retour("/reponses")
-        nom, quand, texte = f.get("nom", "").strip(), f.get("quand", "").strip(), f.get("texte_fr", "").strip()
-        if not (nom and quand and texte):
-            E.erreur = "Le nom, la situation et le texte sont tous les trois nécessaires."
+        nom, quand, prompt = f.get("nom", "").strip(), f.get("quand", "").strip(), f.get("prompt", "").strip()
+        if not (nom and quand and prompt):
+            E.erreur = "Le nom, la situation et le prompt sont tous les trois nécessaires."
             return retour(f"/reponses?t={tid}" if tid else "/reponses?nouveau=1")
-        tid = m.enregistrer_type(tid, nom, quand, texte, f.get("fidelite", "exact"))
+        tid = m.enregistrer_type(tid, nom, quand, prompt, f.get("prompt_negatif", ""))
         E.message = f"Type « {nom} » enregistré."
         if action == "essayer" and f.get("essai", "").strip():
             conv = {"acheteur": "Client d'essai"}
             messages = [{"id": 1, "sens": "recu", "quand": "", "texte": f["essai"].strip()}]
             try:
-                rep = ia_json(invite_message(conv, messages, None, m.types()), E.cfg.dossier, E.cfg.modele_ia)
+                rep = ia_json(invite_message(conv, messages, None, m.types(), consignes=m.consignes()), E.cfg.dossier, E.cfg.modele_ia)
                 reconnu = m.type(rep.get("type_id")) if rep.get("type_id") else None
                 E.essai_type = {"message": f["essai"].strip(), "type": reconnu["nom"] if reconnu else None,
                                 "langue": rep.get("langue"), "reponse": rep.get("reponse"), "reponse_fr": rep.get("reponse_fr")}

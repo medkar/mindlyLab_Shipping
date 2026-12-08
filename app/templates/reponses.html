@@ -2,7 +2,16 @@
 {% block titre %}Réponses types{% endblock %}
 {% block outils %}<a class="bouton" href="/reponses?nouveau=1">Nouveau type</a>{% endblock %}
 {% block corps %}
-<p class="discret">Chaque type associe une situation à reconnaître et la réponse à préremplir. L'IA lit le message du client, choisit le type qui correspond, traduit la réponse dans la langue du message et remplit les champs entre crochets. Si aucun type ne correspond, elle rédige une réponse libre.</p>
+<p class="discret">Chaque type associe une situation à reconnaître et un prompt : la consigne, en français, que l'IA suit pour rédiger la réponse dans la langue du client. Le prompt négatif dit ce que la réponse ne doit pas contenir ni faire ; il passe avant tout le reste. Si aucun type ne correspond, l'IA rédige une réponse libre avec les seuls prompts communs.</p>
+<form class="carte formulaire consignes" method="post" action="/reponses/consignes">
+  <input type="hidden" name="t" value="{{ t.id if t else '' }}">
+  <h3>Pour toutes les réponses <span class="discret">(réponses types et réponses libres)</span></h3>
+  <div class="deux-champs">
+    <label>Prompt<textarea name="prompt" rows="4">{{ consignes.prompt }}</textarea></label>
+    <label>Prompt négatif<textarea name="prompt_negatif" rows="4">{{ consignes.prompt_negatif }}</textarea></label>
+  </div>
+  <div class="actions droite"><button class="secondaire">Enregistrer les prompts communs</button></div>
+</form>
 <div class="deux-colonnes large-droite">
   <section aria-label="Types de réponses">
     {% for x in types %}
@@ -15,11 +24,9 @@
     <input type="hidden" name="id" value="{{ t.id if t else '' }}">
     <label>Nom du type<input type="text" name="nom" value="{{ t.nom if t else '' }}" required></label>
     <label>Quand l'utiliser, décrit en français<textarea name="quand" rows="2" required>{{ t.quand if t else "" }}</textarea></label>
-    <label>Ce que la réponse doit dire, en français<textarea name="texte_fr" rows="6" required>{{ t.texte_fr if t else "" }}</textarea></label>
+    <label>Prompt<textarea name="prompt" rows="6" required>{{ t.texte_fr if t else "" }}</textarea></label>
+    <label>Prompt négatif<textarea name="prompt_negatif" rows="3">{{ (t.a_eviter or "") if t else "" }}</textarea></label>
     <p class="discret">Champs remplis automatiquement : <code>[prénom]</code> <code>[n° de commande]</code> <code>[n° de suivi]</code> <code>[lien de suivi]</code> <code>[date d'envoi]</code> <code>[produit]</code></p>
-    <fieldset><legend>Fidélité au texte</legend>
-      <label class="ligne"><input type="radio" name="fidelite" value="exact" {{ "checked" if not t or t.fidelite == "exact" }}> Traduire tel quel, sans rien ajouter</label>
-      <label class="ligne"><input type="radio" name="fidelite" value="adapter" {{ "checked" if t and t.fidelite == "adapter" }}> S'en inspirer et adapter au message reçu</label></fieldset>
     <div class="essai">
       <h3>Essayer sur un message</h3>
       <input type="text" name="essai" aria-label="Message d'essai" placeholder="Colle ici un message de client, dans n'importe quelle langue" value="{{ essai.message if essai else '' }}">
