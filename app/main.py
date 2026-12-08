@@ -47,6 +47,7 @@ class Etat:
     derniere_recup: str | None = None
     dernier_export: dict | None = None  # dernier fichier Coliship genere pendant cette session
     dernier_lot: dict | None = None     # dernier lot Delivengo ou Colissimo Pro prepare
+    deja_traitees: list | None = None   # commandes cochees ignorees par « Tout traiter » car deja faites
     analyse_en_cours = False
     version = 0  # augmente quand l'analyse a change des donnees
     verrou = threading.Lock()
@@ -137,6 +138,12 @@ def _page(request: Request, **ctx) -> HTMLResponse:
     return gabarits.TemplateResponse(request, "accueil.html", base)
 
 
+def _prendre_deja_traitees() -> list | None:
+    """La liste ne s'affiche qu'une fois, juste apres le clic sur « Tout traiter »."""
+    liste, E.deja_traitees = E.deja_traitees, None
+    return liste
+
+
 @app.get("/commandes", response_class=HTMLResponse)
 def accueil(request: Request):
     if E.erreur_config:
@@ -167,6 +174,7 @@ def accueil(request: Request):
         services_presents=[(k, v) for k, v in regles.SERVICES.items() if any(c["service"] == k for c in commandes)],
         dernier_export=E.dernier_export,
         dernier_lot=E.dernier_lot,
+        deja_traitees=_prendre_deja_traitees(),
         lots_chrome=_lots_chrome(),
         nb_cadeaux=sum(1 for c in commandes if c["a_message_cadeau"]),
         nb_mentions=sum(1 for c in commandes if c["mention_boite"]),
@@ -619,11 +627,30 @@ async def tout_traiter(request: Request):
             problemes.append(E.erreur)
             E.erreur = None
 
+    # Avant tout : les commandes cochees deja traitees (etiquette demandee, lot prepare, ou numero
+    # de colis deja connu) sont ecartees et signalees. Rien n'est refait pour elles.
+    relever_suivi()
+    deja, restantes = [], []
+    for c in E.base.commandes_a_expedier():
+        rid = c["etsy_receipt_id"]
+        if ids is not None and rid not in ids:
+            continue
+        f = vue.effective(c)
+        if f["statut"] == "préparée" or f.get("n_suivi"):
+            quand = f.get("exporte_le") or ""
+            deja.append({"rid": rid, "nom": " ".join(x for x in (f.get("prenom"), f.get("nom")) if x) or f.get("etsy_nom", ""),
+                         "service": f["service"], "service_libelle": f["service_libelle"], "n_suivi": f.get("n_suivi") or "",
+                         "quand": f"{quand[8:10]}/{quand[5:7]} à {quand[11:16]}" if len(quand) >= 16 else ""})
+        else:
+            restantes.append(rid)
+    ids = restantes
+    E.deja_traitees = deja or None
+
     faits = []
     for c in E.base.commandes_a_expedier():
         rid = c["etsy_receipt_id"]
         f = vue.effective(c)
-        if (ids is not None and rid not in ids) or f["statut"] in vue.STATUTS_FIGES:
+        if rid not in ids or f["statut"] in vue.STATUTS_FIGES:
             continue
         if f["proforma_requise"] and not f["n_facture"] and not vue.bloquants(f):
             numero, err = _creer_proforma(rid)
@@ -643,7 +670,7 @@ async def tout_traiter(request: Request):
     _retenir()
     if problemes:
         E.erreur = " ".join(problemes)
-    elif not any(fichiers) and not faits and not coliship_fait:
+    elif not any(fichiers) and not faits and not coliship_fait and not deja:
         E.erreur = "Rien à traiter parmi les commandes cochées."
     return RedirectResponse(URL_COMMANDES, status_code=303)
 

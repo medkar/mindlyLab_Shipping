@@ -98,6 +98,17 @@
     <p class="discret">Lots : {{ lots_chrome|join(", ") }}. L'encadré disparaît quand les numéros de suivi sont saisis.</p>
   </section>
   {% endif %}
+  {% if deja_traitees %}
+  <section class="carte note">
+    <h2>{{ deja_traitees|length }} commande(s) déjà traitée(s), ignorée(s)</h2>
+    <p>Rien n'a été refait pour ces commandes. Pour en refaire une volontairement, clique sur « Rouvrir » dans sa fiche, puis sur le bouton d'étiquettes de son service.</p>
+    <ul>
+    {% for d in deja_traitees %}
+      <li><a href="#c{{ d.rid }}">n° {{ d.rid }}</a>, {{ d.nom }} : {{ d.service_libelle }}{% if d.quand %}, traitée le {{ d.quand }}{% endif %}{% if d.n_suivi %}, colis <span class="mono">{{ d.n_suivi }}</span>{% endif %}</li>
+    {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
   {% if dernier_export %}
   <section class="carte export">
     {% if dernier_export.auto %}
