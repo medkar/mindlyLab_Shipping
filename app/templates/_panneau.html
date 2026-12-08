@@ -121,7 +121,7 @@
       {% if c.suivi_envoye_le %}<p class="discret">Envoyé à Etsy le {{ c.suivi_envoye_le|replace("T", " à ") }}</p>{% endif %}
       {% if c.n_suivi and (c.service == "coliship" or etiquette_conservee(c.n_suivi)) %}
       <p class="pn-ligne">{% if etiquette_conservee(c.n_suivi) %}<a href="/etiquette/{{ c.n_suivi }}" target="_blank">Voir l'étiquette</a>
-        <button class="secondaire" formaction="/etiquette/{{ c.n_suivi }}/reimprimer" formnovalidate name="rid" value="{{ rid }}">{{ "Réimprimer" if c.service == "coliship" or c.etiquette_imprimee_le else "Imprimer" }} l'étiquette (10 × 15)</button>
+        {% set nd = etiquette_documents(c.n_suivi) %}<button class="secondaire" formaction="/etiquette/{{ c.n_suivi }}/reimprimer" formnovalidate name="rid" value="{{ rid }}">{{ "Réimprimer" if (c.service == "coliship" and not nd) or c.etiquette_imprimee_le else "Imprimer" }} l'étiquette (10 × 15){% if nd %} et la déclaration en douane ({{ nd }} A4){% endif %}</button>
         {% if c.etiquette_imprimee_le %}<span class="discret">imprimée le {{ c.etiquette_imprimee_le|replace("T", " à ") }}</span>{% endif %}
         {% else %}<span class="discret">Étiquette non conservée : imprimée avant la mise en route de la copie automatique, ou pendant que l'outil était fermé. Pour la réimprimer, passer par le site Coliship.</span>{% endif %}</p>
       {% endif %}

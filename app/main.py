@@ -580,6 +580,17 @@ def relever_telechargements() -> int:
 gabarits.env.globals["etiquette_conservee"] = lambda n: etiquettes.chemin(n) is not None
 
 
+def _nb_documents(n) -> int:
+    p = etiquettes.chemin(n)
+    try:
+        return len(etiquettes.pages_documents(p)) if p else 0
+    except Exception:  # noqa: BLE001  fichier illisible : la fiche s'affiche quand meme
+        return 0
+
+
+gabarits.env.globals["etiquette_documents"] = _nb_documents
+
+
 @app.get("/etiquette/{numero}")
 def voir_etiquette(numero: str):
     p = etiquettes.chemin(numero)
@@ -598,8 +609,10 @@ async def reimprimer_etiquette(numero: str, request: Request):
         E.erreur = f"Étiquette du colis {numero} non conservée : réimpression impossible depuis l'outil."
     else:
         try:
-            etiquettes.imprimer_etiquette(p, imprimante)   # en 10 x 15 (Colissimo Pro : cadre de l'etiquette seul)
-            E.message = f"Étiquette du colis {numero} envoyée à l'imprimante {imprimante}."
+            # en 10 x 15 (Colissimo Pro : cadre de l'etiquette seul) ; CN23 eventuelle en A4 sur l'Epson
+            docs = etiquettes.imprimer_etiquette(p, imprimante, E.cfg.imprimante_documents if E.cfg else config.IMPRIMANTE_DOCUMENTS)
+            E.message = f"Étiquette du colis {numero} envoyée à l'imprimante {imprimante}." + (
+                f" Déclaration en douane ({docs} exemplaire{'s' if docs > 1 else ''} A4) envoyée à {E.cfg.imprimante_documents}." if docs else "")
             if E.base:
                 E.base.journal("etiquette", f"Étiquette {numero} imprimée sur {imprimante}",
                                int(rid) if rid.isdigit() else None)
@@ -618,8 +631,9 @@ def _proforma_fichier(c: dict) -> Path | None:
 
 
 def a_imprimer() -> dict:
-    """Etiquettes Colissimo Pro / Delivengo conservees et proformas pas encore imprimees depuis l'outil.
-    Les etiquettes Coliship sont imprimees par le Module Coliship lui-meme."""
+    """Etiquettes conservees et proformas pas encore imprimees depuis l'outil : Colissimo Pro, Delivengo,
+    et Coliship hors UE (telechargee du site, avec sa CN23). Les etiquettes Coliship UE sont
+    imprimees par le Module Coliship lui-meme."""
     etiq, prof = [], []
     if not E.base:
         return {"etiquettes": etiq, "proformas": prof}
@@ -627,8 +641,8 @@ def a_imprimer() -> dict:
         if fausse(c["etsy_receipt_id"]) or c.get("suivi_envoye_le") or c["statut"] == "ignorée":
             continue
         service = vue.effective(c)["service"]
-        if (service in ("colissimo_pro", "delivengo") and c.get("n_suivi") and not c.get("etiquette_imprimee_le")
-                and etiquettes.chemin(c["n_suivi"])):
+        p = etiquettes.chemin(c["n_suivi"]) if c.get("n_suivi") and not c.get("etiquette_imprimee_le") else None
+        if p and (service in ("colissimo_pro", "delivengo") or (service == "coliship" and etiquettes.pages_documents(p))):
             etiq.append(c)
         if c.get("n_facture") and not c.get("proforma_imprimee_le") and _proforma_fichier(c):
             prof.append(c)
@@ -665,10 +679,13 @@ def tout_imprimer():
     faits, erreurs = [], []
     for c in lot["etiquettes"]:
         try:
-            etiquettes.imprimer_etiquette(etiquettes.chemin(c["n_suivi"]), E.cfg.imprimante_etiquettes)
+            docs = etiquettes.imprimer_etiquette(etiquettes.chemin(c["n_suivi"]), E.cfg.imprimante_etiquettes,
+                                                 E.cfg.imprimante_documents)
             E.base.maj(c["etsy_receipt_id"], etiquette_imprimee_le=dt.datetime.now().isoformat(timespec="seconds"))
-            E.base.journal("etiquette", f"Étiquette {c['n_suivi']} imprimée sur {E.cfg.imprimante_etiquettes}", c["etsy_receipt_id"])
-            faits.append(f"étiquette {c['n_suivi']}")
+            E.base.journal("etiquette", f"Étiquette {c['n_suivi']} imprimée sur {E.cfg.imprimante_etiquettes}"
+                           + (f", déclaration en douane ({docs} exemplaires A4) sur {E.cfg.imprimante_documents}" if docs else ""),
+                           c["etsy_receipt_id"])
+            faits.append(f"étiquette {c['n_suivi']}" + (f" et sa déclaration en douane ({docs} A4)" if docs else ""))
         except Exception as e:  # noqa: BLE001
             erreurs.append(f"étiquette {c['n_suivi']} : {e}")
     for c in lot["proformas"]:

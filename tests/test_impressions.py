@@ -94,4 +94,30 @@ r = cl.post("/impressions"); assert "Rien à imprimer" in r.text
 cl.post("/proforma/303/imprimer"); assert imprimes[-1] == ("7 - TEST.pdf", "EPSON ET-8500 Series (Copie 2)")
 assert "Réimprimer la proforma" in cl.get("/commandes").text
 print("3 ok : boutons d'impression")
+
+# 4. Coliship hors UE telechargee du site : etiquette 10 x 15 + 4 CN23 A4 -> VEVOR et Epson (A4 tel quel)
+envois = []
+def imprimer_simule(fichier, imprimante):
+    r = PdfReader(str(fichier))
+    envois.append((imprimante, len(r.pages), [round(float(x.mediabox.width) / MM) for x in r.pages]))
+ET.imprimer = imprimer_simule
+cs = FPDF(unit="mm", format=(100, 150)); cs.set_font("helvetica", size=10)
+cs.add_page(); cs.text(10, 10, "CB000000304FR")
+for k in range(4):
+    cs.add_page(format="A4"); cs.text(20, 20, "CN23 exemplaire %d CB000000304FR" % (k + 1))
+f304 = ET.dossier("coliship") / "CB000000304FR.pdf"; f304.write_bytes(bytes(cs.output()))
+assert ET.pages_documents(f304) == [1, 2, 3, 4] and ET.pages_documents(ET.dossier("coliship") / "CB000000303FR.pdf") == []
+B.maj(303, n_suivi="CB000000304FR")   # la commande 303 (Coliship) a maintenant une etiquette avec douane
+t = cl.get("/commandes").text
+assert "Imprimer 1 étiquette" in t and "et la déclaration en douane (4 A4)" in t, t[t.find("barre-cmd"):t.find("barre-cmd") + 600]
+cl.post("/impressions")
+assert envois == [("VEVOR Y468BT", 1, [100]), ("EPSON ET-8500 Series (Copie 2)", 4, [210, 210, 210, 210])], envois
+assert B.commande(303)["etiquette_imprimee_le"] and "Imprimer 1 étiquette" not in cl.get("/commandes").text
+envois.clear()
+r = cl.post("/etiquette/CB000000304FR/reimprimer", content="rid=303", headers={"content-type": "application/x-www-form-urlencoded"})
+assert [e[0] for e in envois] == ["VEVOR Y468BT", "EPSON ET-8500 Series (Copie 2)"] and "Déclaration en douane (4 exemplaires A4)" in r.text, (envois, r.text[:1500])
+# Coliship UE (sans CN23) : jamais dans le bouton « Imprimer », le Module Coliship l'imprime
+B.maj(303, n_suivi="CB000000303FR", etiquette_imprimee_le=None, proforma_imprimee_le="x")
+assert "Imprimer 1 étiquette" not in cl.get("/commandes").text
+print("4 ok : déclaration en douane en A4 sur l'Epson")
 print("TOUT OK")

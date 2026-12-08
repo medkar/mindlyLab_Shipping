@@ -52,7 +52,7 @@
     <span><strong>{{ commandes|length }}</strong> à expédier · <strong>{{ nb_cubes }}</strong> cubes à emballer</span>
     <span class="pousse"></span>
     {% set imp = impressions or {} %}{% set ne, np = (imp.etiquettes or [])|length, (imp.proformas or [])|length %}
-    {% if ne or np %}<form method="post" action="/impressions" style="display:inline"><button class="secondaire" title="Étiquettes Colissimo Pro et Delivengo sur la VEVOR (10 × 15), proformas sur l'Epson">Imprimer{% if ne %} {{ ne }} étiquette{{ "s" if ne > 1 }}{% endif %}{% if ne and np %} et{% endif %}{% if np %} {{ np }} proforma{{ "s" if np > 1 }}{% endif %}</button></form>{% endif %}
+    {% if ne or np %}<form method="post" action="/impressions" style="display:inline"><button class="secondaire" title="Étiquettes Colissimo Pro, Delivengo et Coliship hors UE sur la VEVOR (10 × 15) ; déclarations en douane CN23 et proformas sur l'Epson (A4)">Imprimer{% if ne %} {{ ne }} étiquette{{ "s" if ne > 1 }}{% endif %}{% if ne and np %} et{% endif %}{% if np %} {{ np }} proforma{{ "s" if np > 1 }}{% endif %}</button></form>{% endif %}
     {% if nb_cubes %}<a class="bouton" href="/preparation">Mode préparation</a>{% endif %}
   </div>
 

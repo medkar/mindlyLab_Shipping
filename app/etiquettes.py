@@ -230,8 +230,26 @@ def _proche(a: float, b: float, tol: float = 4.0) -> bool:
     return abs(a - b) <= tol
 
 
-def en_10x15(source: Path, cible: Path) -> int:
-    """Ecrit dans cible une page de 100 x 150 mm par etiquette de source. Renvoie le nombre de pages.
+def _taille_affichee_mm(page) -> tuple[float, float]:
+    l, h = float(page.mediabox.width) / MM, float(page.mediabox.height) / MM
+    return (h, l) if int(page.get("/Rotate") or 0) % 180 else (l, h)
+
+
+def pages_documents(source: Path) -> list[int]:
+    """Pages A4 en portrait du fichier : declaration en douane CN23 (Coliship hors UE, 4 exemplaires),
+    a imprimer telles quelles sur l'imprimante A4. Les autres pages sont des etiquettes."""
+    from pypdf import PdfReader
+    sortie = []
+    for i, page in enumerate(PdfReader(source).pages):
+        l, h = _taille_affichee_mm(page)
+        if _proche(l, 210) and _proche(h, 297):
+            sortie.append(i)
+    return sortie
+
+
+def en_10x15(source: Path, cible: Path, pages: list[int] | None = None) -> int:
+    """Ecrit dans cible une page de 100 x 150 mm par etiquette de source (pages : indices a garder,
+    toutes par defaut). Renvoie le nombre de pages.
     A4 a l'italienne (Colissimo Pro) : seul le cadre de l'etiquette, a la largeur du papier.
     Autre format (Delivengo, Coliship) : page redressee, centree, reduite seulement si elle depasse."""
     from pypdf import PdfWriter, Transformation
@@ -239,7 +257,9 @@ def en_10x15(source: Path, cible: Path) -> int:
 
     lecteur, w = PdfWriter(clone_from=str(source)), PdfWriter()   # pypdf 7 : pages rattachees a un document
     largeur, hauteur = FORMAT_MM[0] * MM, FORMAT_MM[1] * MM
-    for page in lecteur.pages:
+    for i, page in enumerate(lecteur.pages):
+        if pages is not None and i not in pages:
+            continue
         page.transfer_rotation_to_content()   # /Rotate 90 (Delivengo) : on travaille sur la page telle qu'affichee
         boite = page.mediabox
         l_mm, h_mm = float(boite.width) / MM, float(boite.height) / MM
@@ -264,17 +284,38 @@ def en_10x15(source: Path, cible: Path) -> int:
     return len(w.pages)
 
 
-def imprimer_etiquette(fichier: Path, imprimante: str) -> None:
-    """Etiquette de n'importe quel service sur l'imprimante thermique, en 10 x 15."""
+def imprimer_etiquette(fichier: Path, imprimante: str, imprimante_documents: str | None = None) -> int:
+    """Etiquette de n'importe quel service sur l'imprimante thermique, en 10 x 15. Les pages A4 en
+    portrait du meme fichier (CN23 de Coliship hors UE) partent telles quelles sur imprimante_documents.
+    Renvoie le nombre de pages de documents imprimees."""
     import tempfile
-    fd, nom = tempfile.mkstemp(prefix="etiquette-10x15-", suffix=".pdf")
-    os.close(fd)
-    tmp = Path(nom)
+    from pypdf import PdfReader, PdfWriter
+
+    docs = pages_documents(fichier)
+    if docs and not imprimante_documents:
+        raise RuntimeError("déclaration en douane présente, mais pas d'imprimante A4 indiquée")
+    tous = range(len(PdfReader(fichier).pages))
+    etiq = [i for i in tous if i not in docs]
+    temporaires = []
     try:
-        en_10x15(fichier, tmp)
-        imprimer(tmp, imprimante)
+        if etiq:
+            fd, nom = tempfile.mkstemp(prefix="etiquette-10x15-", suffix=".pdf"); os.close(fd)
+            temporaires.append(Path(nom))
+            en_10x15(fichier, temporaires[-1], etiq)
+            imprimer(temporaires[-1], imprimante)
+        if docs:
+            fd, nom = tempfile.mkstemp(prefix="douane-a4-", suffix=".pdf"); os.close(fd)
+            temporaires.append(Path(nom))
+            w = PdfWriter(clone_from=str(fichier))
+            for i in sorted(set(tous) - set(docs), reverse=True):
+                w.remove_page(i)
+            with open(temporaires[-1], "wb") as fh:
+                w.write(fh)
+            imprimer(temporaires[-1], imprimante_documents)
+        return len(docs)
     finally:
-        tmp.unlink(missing_ok=True)
+        for t in temporaires:
+            t.unlink(missing_ok=True)
 
 
 def imprimer(fichier: Path, imprimante: str) -> None:
