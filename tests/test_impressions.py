@@ -87,11 +87,11 @@ assert "Imprimer 1 étiquette et 1 proforma" in t, t[t.find("barre-cmd"):t.find(
 assert "Imprimer la proforma" in t and "Imprimer l&#39;étiquette (10 × 15)" in t or "Imprimer l'étiquette (10 × 15)" in t
 r = cl.post("/impressions"); assert "Envoyé à l&#39;impression" in r.text or "Envoyé à l'impression" in r.text, r.text[:2000]
 assert [i[1] for i in imprimes] == ["VEVOR Y468BT", "EPSON ET-8500 Series (Copie 2)"], imprimes
-assert imprimes[0][0].startswith("etiquette-10x15-") and imprimes[1][0] == "7 - TEST.pdf"   # Coliship : imprimee par le module
+assert imprimes[0][0].startswith("etiquette-10x15-") and imprimes[1][0].startswith("proforma-")   # Coliship : imprimee par le module
 assert B.commande(301)["etiquette_imprimee_le"] and B.commande(303)["proforma_imprimee_le"]
 assert "Imprimer 1 étiquette" not in cl.get("/commandes").text, "rien deux fois"
 r = cl.post("/impressions"); assert "Rien à imprimer" in r.text
-cl.post("/proforma/303/imprimer"); assert imprimes[-1] == ("7 - TEST.pdf", "EPSON ET-8500 Series (Copie 2)")
+cl.post("/proforma/303/imprimer"); assert imprimes[-1][0].startswith("proforma-") and imprimes[-1][1] == "EPSON ET-8500 Series (Copie 2)"
 assert "Réimprimer la proforma" in cl.get("/commandes").text
 print("3 ok : boutons d'impression")
 
@@ -109,13 +109,13 @@ f304 = ET.dossier("coliship") / "CB000000304FR.pdf"; f304.write_bytes(bytes(cs.o
 assert ET.pages_documents(f304) == [1, 2, 3, 4] and ET.pages_documents(ET.dossier("coliship") / "CB000000303FR.pdf") == []
 B.maj(303, n_suivi="CB000000304FR")   # la commande 303 (Coliship) a maintenant une etiquette avec douane
 t = cl.get("/commandes").text
-assert "Imprimer 1 étiquette" in t and "et la déclaration en douane (4 A4)" in t, t[t.find("barre-cmd"):t.find("barre-cmd") + 600]
+assert "Imprimer 1 étiquette" in t and "et la déclaration en douane (3 A4)" in t, t[t.find("barre-cmd"):t.find("barre-cmd") + 600]
 cl.post("/impressions")
-assert envois == [("VEVOR Y468BT", 1, [100]), ("EPSON ET-8500 Series (Copie 2)", 4, [210, 210, 210, 210])], envois
+assert envois == [("VEVOR Y468BT", 1, [100]), ("EPSON ET-8500 Series (Copie 2)", 3, [210, 210, 210])], envois   # 3 CN23 sur 4
 assert B.commande(303)["etiquette_imprimee_le"] and "Imprimer 1 étiquette" not in cl.get("/commandes").text
 envois.clear()
 r = cl.post("/etiquette/CB000000304FR/reimprimer", content="rid=303", headers={"content-type": "application/x-www-form-urlencoded"})
-assert [e[0] for e in envois] == ["VEVOR Y468BT", "EPSON ET-8500 Series (Copie 2)"] and "Déclaration en douane (4 exemplaires A4)" in r.text, (envois, r.text[:1500])
+assert [e[0] for e in envois] == ["VEVOR Y468BT", "EPSON ET-8500 Series (Copie 2)"] and "Déclaration en douane (3 exemplaires A4)" in r.text, (envois, r.text[:1500])
 # Coliship UE (sans CN23) : jamais dans le bouton « Imprimer », le Module Coliship l'imprime
 B.maj(303, n_suivi="CB000000303FR", etiquette_imprimee_le=None, proforma_imprimee_le="x")
 assert "Imprimer 1 étiquette" not in cl.get("/commandes").text

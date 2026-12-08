@@ -158,7 +158,7 @@ ET.imprimer = imprimer_simule
 r = cl.post("/impressions"); assert "Envoyé à l" in r.text and "bandeau ko" not in r.text, r.text[:2000]
 vevor = [e for e in envois if e[1] == "VEVOR Y468BT"]; epson = [e for e in envois if e[1] != "VEVOR Y468BT"]
 assert len(vevor) == 3 and all(e[2] == 1 for e in vevor), envois
-assert sorted(e[2] for e in epson) == [3, 3, 3, 4], envois   # 3 proformas (3 exemplaires) et les 4 CN23 en A4
+assert sorted(e[2] for e in epson) == [2, 2, 2, 3], envois   # 3 proformas (2 exemplaires sur 3) et 3 CN23 sur 4 en A4
 assert "Imprimer 3" not in cl.get("/commandes").text
 cl.post("/etsy/suivi", content="ids=900000011,900000012,900000013", headers={"content-type": "application/x-www-form-urlencoded"})
 assert envois_etsy == [] and all(etape(r) == "expediee" for r in fs)

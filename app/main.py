@@ -591,7 +591,7 @@ gabarits.env.globals["etiquette_conservee"] = lambda n: etiquettes.chemin(n) is 
 def _nb_documents(n) -> int:
     p = etiquettes.chemin(n)
     try:
-        return len(etiquettes.pages_documents(p)) if p else 0
+        return len(etiquettes.pages_documents(p)[:etiquettes.EXEMPLAIRES_DOUANE]) if p else 0
     except Exception:  # noqa: BLE001  fichier illisible : la fiche s'affiche quand meme
         return 0
 
@@ -667,10 +667,10 @@ def _imprimer_proforma(c: dict) -> None:
     p = _proforma_fichier(c)
     if not p:
         raise RuntimeError("fichier de la proforma introuvable")
-    etiquettes.imprimer(p, E.cfg.imprimante_documents)
+    n = etiquettes.imprimer_proforma(p, E.cfg.imprimante_documents)
     rid = c["etsy_receipt_id"]
     E.base.maj(rid, proforma_imprimee_le=dt.datetime.now().isoformat(timespec="seconds"))
-    E.base.journal("facture", f"Proforma n° {c['n_facture']} imprimée sur {E.cfg.imprimante_documents}", rid)
+    E.base.journal("facture", f"Proforma n° {c['n_facture']} imprimée sur {E.cfg.imprimante_documents} ({n} exemplaires)", rid)
 
 
 @app.post("/proforma/{rid}/imprimer")

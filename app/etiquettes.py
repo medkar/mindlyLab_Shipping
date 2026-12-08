@@ -29,6 +29,10 @@ from typing import Callable
 ICI = Path(__file__).parent
 DOSSIER_ETIQUETTES = ICI.parent / "etiquettes"   # un sous-dossier par service
 SOUS_DOSSIERS = {"coliship": "coliship", "colissimo_pro": "colissimo-pro", "delivengo": "delivengo"}
+# Exemplaires imprimes (choix de Mehdi) : les fichiers gardent tous leurs feuillets, identiques,
+# seuls les premiers partent a l'imprimante.
+EXEMPLAIRES_DOUANE = 3     # CN23 : Coliship en donne 4
+EXEMPLAIRES_PROFORMA = 2   # proforma : le modele en a 3
 
 
 def dossier(service: str) -> Path:
@@ -291,11 +295,12 @@ def imprimer_etiquette(fichier: Path, imprimante: str, imprimante_documents: str
     import tempfile
     from pypdf import PdfReader, PdfWriter
 
-    docs = pages_documents(fichier)
+    docs_fichier = pages_documents(fichier)
+    docs = docs_fichier[:EXEMPLAIRES_DOUANE]
     if docs and not imprimante_documents:
         raise RuntimeError("déclaration en douane présente, mais pas d'imprimante A4 indiquée")
     tous = range(len(PdfReader(fichier).pages))
-    etiq = [i for i in tous if i not in docs]
+    etiq = [i for i in tous if i not in docs_fichier]
     temporaires = []
     try:
         if etiq:
@@ -306,16 +311,37 @@ def imprimer_etiquette(fichier: Path, imprimante: str, imprimante_documents: str
         if docs:
             fd, nom = tempfile.mkstemp(prefix="douane-a4-", suffix=".pdf"); os.close(fd)
             temporaires.append(Path(nom))
-            w = PdfWriter(clone_from=str(fichier))
-            for i in sorted(set(tous) - set(docs), reverse=True):
-                w.remove_page(i)
-            with open(temporaires[-1], "wb") as fh:
-                w.write(fh)
+            extraire(fichier, docs, temporaires[-1])
             imprimer(temporaires[-1], imprimante_documents)
         return len(docs)
     finally:
         for t in temporaires:
             t.unlink(missing_ok=True)
+
+
+def extraire(fichier: Path, pages: list[int], cible: Path) -> None:
+    """Copie du PDF reduite aux pages donnees (formulaire et rotation conserves)."""
+    from pypdf import PdfWriter
+    w = PdfWriter(clone_from=str(fichier))
+    for i in sorted(set(range(len(w.pages))) - set(pages), reverse=True):
+        w.remove_page(i)
+    with open(cible, "wb") as fh:
+        w.write(fh)
+
+
+def imprimer_proforma(fichier: Path, imprimante: str) -> int:
+    """Les EXEMPLAIRES_PROFORMA premiers feuillets de la proforma. Renvoie le nombre imprime."""
+    import tempfile
+    from pypdf import PdfReader
+    n = min(EXEMPLAIRES_PROFORMA, len(PdfReader(str(fichier)).pages))
+    fd, nom = tempfile.mkstemp(prefix="proforma-", suffix=".pdf"); os.close(fd)
+    tmp = Path(nom)
+    try:
+        extraire(fichier, list(range(n)), tmp)
+        imprimer(tmp, imprimante)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return n
 
 
 def imprimer(fichier: Path, imprimante: str) -> None:
