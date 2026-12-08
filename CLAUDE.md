@@ -77,7 +77,15 @@ Le Module Coliship ne garde aucune étiquette : il écrit `%TEMP%\coliship-<n>.p
 - Les étiquettes imprimées avant, ou pendant que l'outil est fermé, ne sont pas récupérables (SSD avec TRIM) : site Coliship.
 - À vérifier à la prochaine étiquette Coliship : copie rangée sous le bon numéro, puis une réimpression.
 
-Tests sous Windows (8 décembre) : tous passent avec `PYTHONUTF8=1` (comme `lancer.bat`), sauf `test_expeditions.py` qui s'arrête à la relecture XLSX : `openpyxl` absent du venv.
+Tests sous Windows (8 décembre) : tous passent avec `PYTHONUTF8=1` (comme `lancer.bat`). `test_expeditions.py` a besoin d'`openpyxl`, absent du venv (outil de test seulement) : l'installer à part et le passer par `PYTHONPATH`.
+
+### E-mails des acheteurs (fait le 8 décembre, pas encore vu en réel)
+
+L'API Etsy ne donne pas `buyer_email` : la spécification dit « accès au cas par cas, soumis à approbation », et les 3 097 commandes en base l'ont vide. Choix de Mehdi : passer par Chrome.
+
+- Après chaque lecture des commandes (`recuperer`), `relever_emails` (dans `gestion.py`) confie à Claude une action `emails` : il lit l'e-mail sur la page Etsy de chaque commande à expédier qui n'en a pas (hors ignorées et non traitées), une seule relève à la fois. Consigne : section « Relève des e-mails » de `consignes-claude.md`.
+- Résultat stocké dans la colonne `email_etsy` (`-` = cherché, introuvable : pas de nouvelle recherche). `vue.effective` le prend quand Etsy ne donne rien. Une correction à la main reste prioritaire. Il passe ensuite dans Coliship, Delivengo et Colissimo Pro.
+- Limite : un « Tout traiter » lancé avant la fin de la relève part sans e-mail pour les colis Coliship UE.
 
 ### À faire ensuite, évoqué par Mehdi
 

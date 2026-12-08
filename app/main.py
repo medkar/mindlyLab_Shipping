@@ -79,6 +79,11 @@ def recuperer() -> None:
     E.message = f"{total} commande(s) à expédier sur Etsy, dont {nouvelles} nouvelle(s)."
     E.erreur = None
     lancer_analyse()
+    relever_emails()
+
+
+def relever_emails() -> None:
+    """Remplacee par gestion.installer : confie a Claude la lecture des e-mails manquants."""
 
 
 # ---------- analyse des adresses ----------

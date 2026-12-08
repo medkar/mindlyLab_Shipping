@@ -71,6 +71,24 @@ Ne pas toucher aux bordereaux présents dans « Affranchir en lot ».
 
 Pour retirer un bordereau du panier : icône corbeille, puis « Valider ».
 
+## Relève des e-mails des acheteurs (`emails-….json`)
+
+Lancée par l'app juste après la lecture des commandes, pour les commandes dont Etsy ne donne pas l'e-mail à l'app. Lecture seule.
+
+1. Pour chaque entrée de `commandes`, ouvrir `page` (page de la commande sur Etsy, Mehdi y est connecté) et y lire l'e-mail de l'acheteur.
+2. Ne rien modifier sur Etsy, ne cliquer sur aucun bouton d'action (expédier, rembourser, annuler, message), n'écrire à personne.
+3. E-mail introuvable sur la page : laisser `email` vide pour cette commande et continuer.
+4. Si Etsy demande une connexion, s'arrêter et le dire à Mehdi.
+5. Déposer le résultat à l'endroit indiqué par `deposer_le_resultat_dans` (UTF-8, une seule écriture, JSON valide) :
+
+```json
+{"action_id": 12, "resultat": "fait",
+ "emails": [
+  {"commande": 4270000000, "email": "adresse@exemple.com"},
+  {"commande": 4270000001, "email": ""}
+ ]}
+```
+
 ## Messagerie Etsy et annulations (`releve-….json`, `reponse-….json`, `annulation-….json`)
 
 Ces trois actions sont lancées depuis l'app (pages « Messages » et « Commandes »). Le fichier de consignes est dans `exports/`. Dans les trois cas, écrire à la fin un fichier de résultat à l'endroit indiqué par `deposer_le_resultat_dans` (dossier `messages/a-importer/` à la racine de l'outil, à créer s'il manque) : l'app le lit toute seule. Écrire ce fichier en UTF-8, en une seule fois, avec un JSON valide.

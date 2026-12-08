@@ -20,6 +20,7 @@ CHAMPS_CORRIGEABLES = {
 }
 # Une commande exportee (ou une ancienne commande ignoree) ne se modifie plus sans la rouvrir.
 STATUTS_FIGES = {"ignorée", "préparée"}
+EMAIL_INTROUVABLE = "-"  # valeur de email_etsy quand Claude n'a pas trouve l'e-mail sur Etsy
 FICHIER_MENTIONS = Path(__file__).parent.parent / "mentions_boite.toml"
 
 
@@ -75,6 +76,8 @@ def effective(c: dict) -> dict:
         f[champ] = (a or {}).get(champ, False if champ == "professionnel" else "")
     if a:
         alertes += a.get("alertes_ia") or []
+    if not f.get("email") and c.get("email_etsy") not in (None, "", EMAIL_INTROUVABLE):
+        f["email"] = c["email_etsy"]
     corr = c.get("corrections") or {}
     for k, v in corr.items():
         f[k] = v

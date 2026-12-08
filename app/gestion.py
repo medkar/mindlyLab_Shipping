@@ -538,6 +538,49 @@ def installer(M) -> None:
             return None
         return aid
 
+    # ----- e-mails des acheteurs, lus par Claude sur Etsy (l'API ne les donne pas) -----
+    def relever_emails() -> None:
+        """Apres une lecture des commandes : une fenetre Claude lit sur Etsy l'e-mail des
+        commandes a expedier qui n'en ont pas. Une seule releve a la fois."""
+        if not E.base:
+            return
+        m = mg()
+        if any(a["genre"] == "emails" for a in m.actions_en_attente()):
+            return
+        manquants = []
+        for c in E.base.commandes_a_expedier():
+            f = M.vue.effective(c)
+            if f.get("email") or c.get("email_etsy") or c["statut"] == "ignorée" or f.get("service") == "non_traite":
+                continue
+            manquants.append({"commande": c["etsy_receipt_id"],
+                              "page": lots.URL_COMMANDE_ETSY.format(c["etsy_receipt_id"])})
+        if manquants:
+            if confier("emails", "", {"commandes": manquants},
+                       "Releve les e-mails des acheteurs sur Etsy, sans rien modifier ni envoyer."):
+                E.base.journal("emails", f"Relève des e-mails confiée à Claude : {len(manquants)} commande(s)")
+
+    M.relever_emails = relever_emails
+
+    def importer_emails(donnees: dict) -> None:
+        trouves = 0
+        for e in donnees.get("emails") or []:
+            try:
+                rid = int(str(e.get("commande", "")).strip())
+            except ValueError:
+                continue
+            email = str(e.get("email") or "").strip()
+            if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+                email = ""
+            if not E.base.commande(rid):
+                continue
+            E.base.maj(rid, email_etsy=email or M.vue.EMAIL_INTROUVABLE)
+            if email:
+                trouves += 1
+                E.base.journal("emails", "E-mail de l'acheteur lu sur Etsy", rid)
+            else:
+                E.base.journal("emails", "E-mail de l'acheteur introuvable sur Etsy", rid)
+        E.base.journal("emails", f"Relève des e-mails : {trouves} trouvé(s)")
+
     # ----- depot des resultats de Claude -----
     def importer_depot() -> None:
         dossier = racine / DEPOT
@@ -563,6 +606,8 @@ def installer(M) -> None:
             E.base.journal("messages", f"Relève : {len(donnees['conversations'])} conversation(s), {len(nouvelles)} à traiter")
             for cid in nouvelles:
                 lancer_analyse_message(cid)
+        if donnees.get("emails") is not None:
+            importer_emails(donnees)
         if not a:
             return
         reussi = str(donnees.get("resultat") or "fait").lower() not in ("echec", "échec", "erreur")

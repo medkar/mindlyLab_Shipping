@@ -1,0 +1,93 @@
+# Prelude commun : les tests tournent sur une COPIE de l'outil dans un dossier temporaire,
+# avec une fausse configuration et de fausses commandes. Ils ne touchent ni au vrai dossier,
+# ni a la vraie base, ni a Etsy, et ne lancent aucune vraie fenetre Claude.
+import os, sys, shutil, tempfile, json
+from pathlib import Path
+_ICI = os.path.dirname(os.path.abspath(__file__))
+T = tempfile.mkdtemp(prefix="mindly-test-")
+P = os.path.join(T, "proj")
+shutil.copytree(os.path.dirname(_ICI), P, ignore=shutil.ignore_patterns(
+    ".git", "exports", "messages", "coliship", "archives", "tests", "__pycache__", "photos"))
+shutil.copytree(os.path.join(_ICI, "cfg"), os.path.join(T, "cfg"))
+os.environ["MINDLY_CONFIG_DIR"] = os.path.join(T, "cfg")
+sys.path.insert(0, P)
+from app import main, etsy, analyse, vue, coliship
+from app import lots as L
+
+lancements = []
+L.shutil.which = lambda n: "/x/claude"
+L.subprocess.Popen = lambda cmd, **k: lancements.append(cmd)
+
+def M(a): return {"amount": a, "divisor": 100, "currency_code": "EUR"}
+def rec(i, pays, email=None):
+    return {"receipt_id": i, "name": "TEST JANE DOE", "first_line": "1 Test St", "second_line": "", "city": "Testville",
+            "state": "", "zip": "12345", "country_iso": pays, "formatted_address": "TEST JANE DOE\n1 Test St\n12345 Testville\n" + pays,
+            "buyer_email": email, "created_timestamp": 1796000000, "subtotal": M(2500), "total_shipping_cost": M(600),
+            "message_from_buyer": None, "is_gift": False,
+            "transactions": [{"title": "Cube test", "quantity": 1, "price": M(2500), "variations": []}]}
+COMMANDES = [rec(101, "FR"), rec(102, "DE"), rec(103, "FR", email="deja@exemple.com"), rec(104, "US")]
+def fake_get(self, chemin, params=None):
+    if chemin == "/users/me": return {"user_id": 1, "shop_id": 42}
+    return {"count": len(COMMANDES), "results": COMMANDES}
+etsy.Etsy._get = fake_get
+def fake_claude(entrees, dossier, modele=""):
+    return [{"id": e["id"], "civilite": "Madame", "prenom": "Jane", "nom": "Doe", "societe": "", "professionnel": False,
+             "numero_voie": e["ligne1"], "batiment": "", "complement": "", "code_postal": e["code_postal"],
+             "commune": e["ville"], "etat_province": "", "alertes": []} for e in entrees]
+analyse.appeler_claude = fake_claude
+
+main.demarrer_etat(); assert main.E.cfg, main.E.erreur_config
+main.E.etsy._ecrire_jetons({"access_token": "1.x", "refresh_token": "r", "expires_in": 3600})
+racine = Path(P)
+
+# 1. Lecture des commandes : une releve confiee a Claude pour les commandes sans e-mail (pas les US, pas 103)
+main.recuperer()
+assert len(lancements) == 1 and lancements[0][1] == "--chrome", lancements
+consignes = sorted((racine / "exports").glob("emails-*.json"))
+assert len(consignes) == 1
+c = json.loads(consignes[0].read_text(encoding="utf-8"))
+assert [x["commande"] for x in c["commandes"]] == [101, 102], c["commandes"]
+assert c["commandes"][0]["page"].endswith("order_id=101")
+assert c["deposer_le_resultat_dans"].startswith("messages/a-importer/emails-")
+assert "exports/" + consignes[0].name in lancements[0][2]
+print("1 ok : relève confiée pour 101 et 102 seulement")
+
+# 2. Deuxieme lecture pendant que la releve tourne : pas de seconde fenetre
+main.recuperer()
+assert len(lancements) == 1
+print("2 ok : une seule relève à la fois")
+
+# 3. Claude depose son resultat : l'app l'importe au prochain affichage
+depot = racine / c["deposer_le_resultat_dans"]
+depot.parent.mkdir(parents=True, exist_ok=True)
+depot.write_text(json.dumps({"action_id": c["action_id"], "resultat": "fait", "emails": [
+    {"commande": 101, "email": "jane@exemple.com"}, {"commande": 102, "email": ""},
+    {"commande": 999, "email": "inconnu@exemple.com"}, {"commande": "abc", "email": "x@y.z"}]}), encoding="utf-8")
+main.compteurs_menu()
+assert not depot.exists() and list((depot.parent / "faits").glob("*emails-*.json"))
+f101 = vue.effective(main.E.base.commande(101))
+f102 = vue.effective(main.E.base.commande(102))
+f103 = vue.effective(main.E.base.commande(103))
+assert f101["email"] == "jane@exemple.com" and f102["email"] == "" and f103["email"] == "deja@exemple.com"
+assert main.E.base.commande(102)["email_etsy"] == "-"
+assert main.E.base.commande(999) is None
+assert "jane@exemple.com" in coliship.ligne(f101)
+from app import lots
+assert lots._consigne(f101)["email_a_lire_sur"] == ""
+print("3 ok : e-mails importés, présents dans la fiche et le fichier Coliship")
+
+# 4. Lecture suivante : rien a relever (101 trouve, 102 deja cherche)
+main.recuperer()
+assert len(lancements) == 1, lancements
+print("4 ok : pas de nouvelle relève pour des commandes déjà cherchées")
+
+# 5. Une correction a la main reste prioritaire, et une nouvelle commande relance une releve
+main.E.base.maj(101, corrections={"email": "corrige@exemple.com"})
+assert vue.effective(main.E.base.commande(101))["email"] == "corrige@exemple.com"
+COMMANDES.append(rec(105, "IT"))
+main.recuperer()
+assert len(lancements) == 2
+c2 = json.loads(sorted((racine / "exports").glob("emails-*.json"))[-1].read_text(encoding="utf-8"))
+assert [x["commande"] for x in c2["commandes"]] == [105]
+print("5 ok : correction manuelle prioritaire, nouvelle commande relevée")
+print("TOUT OK")

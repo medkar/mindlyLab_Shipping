@@ -37,6 +37,9 @@ COLONNES_PLUS = {
     "exporte_le": "TEXT",       # date de l'export vers le service d'expedition (etape 4)
     "fichier_export": "TEXT",   # nom du fichier d'import genere
     "suivi_envoye_le": "TEXT",  # date d'envoi du numero de suivi a Etsy (etape 6)
+    # E-mail de l'acheteur lu par Claude sur la page de la commande (l'API Etsy ne le donne pas).
+    # « - » : cherche, introuvable (pour ne pas relancer la recherche a chaque lecture).
+    "email_etsy": "TEXT",
 }
 
 
@@ -117,6 +120,7 @@ class Base:
             "fichier_export": l["fichier_export"],
             "n_suivi": l["n_suivi"],
             "suivi_envoye_le": l["suivi_envoye_le"],
+            "email_etsy": l["email_etsy"] if "email_etsy" in l.keys() else None,
         }
 
     def commandes_a_expedier(self) -> list[dict]:
