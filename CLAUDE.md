@@ -36,6 +36,7 @@ Python, FastAPI, Jinja2, SQLite, httpx. Formulaires lus avec `parse_qs` (pas de 
 | `app/analyse.py` | Découpage des adresses par l'IA (`claude -p`) |
 | `app/etapes.py` | Étape de chaque commande (colonnes de la page Commandes), rappels, stock à sortir, ordre de préparation |
 | `app/etiquettes.py` | Copie des étiquettes Coliship au vol, réimpression |
+| `app/telechargements.py` | Numéros de colis lus sur les étiquettes PDF de Téléchargements |
 | `app/fiche.py`, `vue.py`, `regles.py` | Fiche standard d'une commande, vue effective avec corrections, règles par pays et service |
 | `app/coliship.py`, `lots.py`, `xlsx.py` | Fichiers d'import et consignes pour les sites de La Poste |
 | `consignes-claude.md` | Mode d'emploi suivi par la fenêtre Claude qui pilote Chrome |
@@ -80,6 +81,14 @@ Le Module Coliship ne garde aucune étiquette : il écrit `%TEMP%\coliship-<n>.p
 - À vérifier à la prochaine étiquette Coliship : copie rangée sous le bon numéro, puis une réimpression.
 
 Tests sous Windows (8 décembre) : tous passent avec `PYTHONUTF8=1` (comme `lancer.bat`). `test_expeditions.py` a besoin d'`openpyxl`, absent du venv (outil de test seulement) : l'installer à part et le passer par `PYTHONPATH`.
+
+### Numéros de colis lus sur les étiquettes téléchargées (fait le 8 décembre, pas encore vu en réel)
+
+Rien ne relisait les numéros Colissimo Pro : il fallait les saisir. Les étiquettes arrivent dans Téléchargements : `Z0<n>.pdf` = Colissimo Pro (France, A4, numéro `8J…`), `Colissimo_<date>.pdf` = Coliship (10×15, CN23 en A4, numéro `CB…FR`, `CA…FR`, `6A…`). Aucune étiquette Delivengo vue : format inconnu, pas encore lu.
+
+- `telechargements.py`, appelé par `relever_suivi` (affichage de Commandes et du mode préparation) : lit les PDF de moins de 14 jours (une seule fois par fichier, cache en mémoire), un numéro par page, et le donne à la seule commande « préparée » sans numéro dont le nom et le code postal sont sur la page. Plusieurs candidates : rien n'est attribué, une ligne dans le journal. Copie de l'étiquette (avec sa CN23) dans `coliship/etiquettes/<numéro>.pdf`. Les fichiers de Téléchargements ne sont ni déplacés ni effacés.
+- Essai à blanc sur les vraies étiquettes des 40 derniers jours (copie de la base) : 77 numéros sur 78 lus et retrouvés dans l'historique ; 73 reliés à la bonne commande par nom et code postal, aucun à une mauvaise, 4 non reconnus (mot du nom absent de l'étiquette, ou pas de code postal). Ces anciennes commandes n'avaient pas de nom découpé par l'IA : pour les commandes en cours, le nom découpé est celui imprimé sur l'étiquette.
+- Tests : le prélude remplace `shutil.which` pour simuler `claude` ; pypdf s'en sert aussi (`jbig2dec`). pypdf doit donc être importé dans les fonctions, pas en tête de module.
 
 ### E-mails des acheteurs (fait le 8 décembre, pas encore vu en réel)
 

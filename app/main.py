@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import analyse, certificat, coliship, config, etapes, etiquettes, fiche, lots, photos, proforma, regles, vue
+from . import analyse, certificat, coliship, config, etapes, etiquettes, fiche, lots, photos, proforma, regles, telechargements, vue
 from .base import Base
 from .etsy import ErreurEtsy, Etsy, NonConnecte
 
@@ -196,6 +196,7 @@ def preparation(request: Request):
     """Mode preparation : ce qu'il faut sortir du stock, puis un colis a la fois."""
     if not E.base:
         return RedirectResponse(URL_COMMANDES, status_code=303)
+    relever_suivi()
     fiches = [vue.effective(c) for c in E.base.commandes_a_expedier()]
     colis = etapes.a_preparer(fiches)
     for f in colis:
@@ -513,7 +514,24 @@ def relever_suivi() -> int:
             E.base.maj(int(ref), n_suivi=numero)
             E.base.journal("suivi", f"Numéro de colis Coliship : {numero}", int(ref))
             n += 1
-    return n
+    return n + relever_telechargements()
+
+
+def relever_telechargements() -> int:
+    """Numeros de colis lus sur les etiquettes PDF du dossier Telechargements (voir telechargements.py)."""
+    if not E.base:
+        return 0
+    try:
+        fiches = [vue.effective(c) for c in E.base.commandes_a_expedier()]
+        attributions, ambigus = telechargements.relever(fiches)
+    except Exception:  # noqa: BLE001
+        return 0
+    for rid, numero, nom in attributions:
+        E.base.maj(rid, n_suivi=numero)
+        E.base.journal("suivi", f"Numéro de colis lu sur l'étiquette {nom} : {numero}", rid)
+    for texte in ambigus:
+        E.base.journal("suivi", texte)
+    return len(attributions)
 
 
 # ---------- etiquettes Coliship conservees (copiees a l'impression, voir etiquettes.py) ----------
