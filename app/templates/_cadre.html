@@ -28,7 +28,7 @@
   async function suivre() {
     try {
       const e = await (await fetch("/etat/gestion", { cache: "no-store" })).json();
-      if (e.version !== version && !saisie) { location.reload(); return; }
+      if (e.version !== version && !saisie && vueRid === null) { location.reload(); return; }
     } catch (x) {}
     setTimeout(suivre, 4000);
   }
@@ -39,6 +39,63 @@
     cible.hidden = !cible.hidden;
     b.textContent = cible.hidden ? "Traduire" : "Masquer la traduction";
   }));
+
+  // ----- Fiche d'une commande en surimpression, pour tous les liens de commande -----
+  // Liens reconnus : /commandes/historique?...&rid=N et /commandes#cN. Ctrl+clic ouvre toujours la page.
+  function ridDuLien(a) {
+    if (!a || a.target === "_blank" || a.hasAttribute("data-vue-garder") || a.closest("form")) return null;
+    const u = new URL(a.getAttribute("href") || "", location.href);
+    if (u.origin !== location.origin) return null;
+    if (u.pathname === "/commandes/historique" && /^\d+$/.test(u.searchParams.get("rid") || "")) return u.searchParams.get("rid");
+    const m = u.pathname === "/commandes" && u.hash.match(/^#c(\d+)$/);
+    return m ? m[1] : null;
+  }
+  const vueBoite = document.createElement("div");
+  vueBoite.id = "vue-commande";
+  document.body.appendChild(vueBoite);
+  let vueRid = null;
+  function ridsDeLaPage() {
+    const vus = [];
+    document.querySelectorAll("main a[href]").forEach(a => { const r = ridDuLien(a); if (r && !vus.includes(r)) vus.push(r); });
+    return vus;
+  }
+  function fermerVue() { vueBoite.innerHTML = ""; vueRid = null; document.body.classList.remove("vue-ouverte"); }
+  async function ouvrirVue(rid) {
+    try {
+      const r = await fetch("/commande/" + rid + "/vue", { cache: "no-store" });
+      if (!r.ok) { location.href = "/commandes/historique?onglet=toutes&rid=" + rid; return; }
+      vueBoite.innerHTML = '<div class="voile" data-vue-fermer></div>' + await r.text();
+      vueRid = String(rid);
+      document.body.classList.add("vue-ouverte");
+      const rids = ridsDeLaPage(), i = rids.indexOf(vueRid);
+      vueBoite.querySelector("[data-vue-precedent]").disabled = i <= 0;
+      vueBoite.querySelector("[data-vue-suivant]").disabled = i < 0 || i >= rids.length - 1;
+    } catch (x) { location.href = "/commandes/historique?onglet=toutes&rid=" + rid; }
+  }
+  function voisine(pas) {
+    const rids = ridsDeLaPage(), i = rids.indexOf(vueRid);
+    if (i >= 0 && rids[i + pas]) ouvrirVue(rids[i + pas]);
+  }
+  document.addEventListener("click", ev => {
+    if (ev.target.closest("[data-vue-fermer]")) { fermerVue(); return; }
+    if (ev.target.closest("[data-vue-precedent]")) { voisine(-1); return; }
+    if (ev.target.closest("[data-vue-suivant]")) { voisine(1); return; }
+    if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
+    let a = ev.target.closest("a[href]");
+    if (!a) {  // clic ailleurs sur une ligne de tableau qui contient un lien de commande
+      const tr = ev.target.closest("table.cliquable tr");
+      a = tr && !ev.target.closest("button, input, select, textarea") ? tr.querySelector("a[href]") : null;
+    }
+    const rid = ridDuLien(a);
+    if (rid) { ev.preventDefault(); ouvrirVue(rid); }
+  });
+  document.addEventListener("keydown", ev => {
+    if (vueRid === null || ev.target.closest("input, textarea, select")) return;
+    if (ev.key === "Escape") fermerVue();
+    else if (ev.key === "ArrowLeft") voisine(-1);
+    else if (ev.key === "ArrowRight") voisine(1);
+  });
+  {% if vue_rid %}ouvrirVue({{ vue_rid|int }});{% endif %}
 </script>
 </body>
 </html>

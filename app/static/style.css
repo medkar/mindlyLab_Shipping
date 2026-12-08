@@ -325,3 +325,12 @@ body.prepa { margin:0; background:#F6F6F3; min-height:100vh; display:flex; flex-
 .pr-pastilles span.attente { background:#FBEFE6; border:2px dashed #E8B595; box-sizing:border-box; }
 .pr-nav { min-height:60px; padding:0 26px; border-radius:12px; font-size:17px; }
 .pr-nav.principal { background:#1D5B33; color:#fff; border:0; font-weight:700; }
+
+/* ---------- Fiche de commande en surimpression (toutes les pages) ---------- */
+body.vue-ouverte { overflow:hidden; }
+.vue-cmd .fiche { height:100%; display:flex; flex-direction:column; }
+.vue-cmd .pn-titre .etat { align-self:flex-start; }
+.vue-cmd .vue-adresse { margin:0; font:inherit; font-size:14px; line-height:1.45; white-space:pre-wrap; }
+.vue-cmd .journal { margin:0; padding-left:18px; font-size:13px; }
+.vue-cmd .pn-btn:disabled { opacity:.35; cursor:default; }
+table.cliquable tr:has(a) { cursor:pointer; }

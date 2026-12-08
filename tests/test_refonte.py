@@ -115,4 +115,16 @@ e203 = re.search(r'data-ecran="c203".*?</section>', t, re.S).group(0)
 assert "Pas encore d'étiquette" in e203
 assert "Mode préparation" in cl.get("/commandes").text
 print("7 ok : mode préparation")
+
+# 8. Fiche en surimpression pour les liens de commande des autres pages
+r = cl.get("/commande/201/vue")
+assert r.status_code == 200 and 'class="panneau vue-cmd"' in r.text and "n° 201" in r.text, r.text[:300]
+assert "Préparer l'envoi" in r.text and 'href="/commandes#c201" data-vue-garder' in r.text   # a expedier
+assert "<html" not in r.text                                                              # fragment seul
+assert cl.get("/commande/999/vue").status_code == 404
+h = cl.get("/commandes/historique?onglet=toutes&rid=201").text
+assert "ouvrirVue(201);" in h and "Fiche de la commande" not in h                          # plus de colonne de droite
+f = cl.get("/factures").text
+assert "function ouvrirVue" in f and "ouvrirVue(2" not in f                                # script present, rien d'ouvert
+print("8 ok : fiche en surimpression")
 print("TOUT OK")

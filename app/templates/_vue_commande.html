@@ -1,0 +1,72 @@
+{# Fiche d'une commande en surimpression (lecture), chargee par le script de _cadre.html. Variables : choisie, detail. #}
+{% set rid = choisie.rid %}
+<aside class="panneau vue-cmd" data-rid="{{ rid }}" role="dialog" aria-label="Commande n° {{ rid }}">
+  <div class="fiche">
+  <div class="pn-tete">
+    <div class="pn-titre">
+      <span class="discret">n° {{ rid }} · {{ choisie.date }} · <a href="{{ detail.url_etsy }}" target="_blank" rel="noopener">ouvrir sur Etsy</a></span>
+      <h2>{{ choisie.nom }} <span class="discret">· {{ choisie.pays }}</span></h2>
+      <span class="etat {{ choisie.etat }}">{{ choisie.etat_libelle }}</span>
+    </div>
+    <button type="button" class="pn-btn" data-vue-precedent aria-label="Commande précédente">‹</button>
+    <button type="button" class="pn-btn" data-vue-suivant aria-label="Commande suivante">›</button>
+    <button type="button" class="pn-btn pn-fermer" data-vue-fermer aria-label="Fermer">×</button>
+  </div>
+
+  <div class="pn-corps">
+    {% if detail.articles %}
+    <div class="pn-articles">
+      {% for a in detail.articles %}
+      <figure>
+        {% if a.photo_presente %}<a href="/photo/{{ a.photo }}" target="_blank" rel="noopener"><img src="/photo/{{ a.photo }}" alt=""></a>
+        {% else %}<span class="manquante">Pas de photo</span>{% endif %}
+        <b class="{{ 'plusieurs' if a.quantite > 1 }}">{{ a.quantite }}</b>
+        <figcaption>{{ a.intitule }}{% if a.variantes %}<br><span class="discret">{{ a.variantes }}</span>{% endif %}</figcaption>
+      </figure>
+      {% endfor %}
+    </div>
+    {% else %}<p><b>{{ choisie.articles }}</b></p>{% endif %}
+    <p class="pn-ligne discret">{% if choisie.total %}{{ "%.2f"|format(choisie.total)|replace(".", ",") }} {{ choisie.devise }}{% if choisie.port %} + {{ "%.2f"|format(choisie.port)|replace(".", ",") }} de port{% endif %}{% endif %}{% if choisie.service_libelle %} · {{ choisie.service_libelle }}{% endif %}</p>
+    {% if choisie.message %}<p class="pn-message">« {{ choisie.message }} »</p>{% endif %}
+
+    <section>
+      <h3>Adresse</h3>
+      <pre class="vue-adresse">{{ choisie.adresse }}</pre>
+      {% if choisie.email %}<p class="pn-ligne">{{ choisie.email }}</p>{% endif %}
+    </section>
+
+    <section>
+      <h3>Suivi</h3>
+      {% if choisie.suivi %}<p class="pn-ligne"><span class="mono">{{ choisie.suivi }}</span> · <a href="https://www.laposte.fr/outils/suivre-vos-envois?code={{ choisie.suivi|urlencode }}" target="_blank" rel="noopener">Suivre le colis</a>
+        {% if etiquette_conservee(choisie.suivi) %} · <a href="/etiquette/{{ choisie.suivi }}" target="_blank" rel="noopener">Voir l'étiquette</a>{% endif %}</p>
+      {% else %}<p class="pn-ligne discret">Aucun numéro de suivi connu.</p>{% endif %}
+    </section>
+
+    {% if detail.autres %}
+    <section>
+      <h3>Autres commandes de ce client</h3>
+      <p class="pn-ligne">{% for a in detail.autres %}<a href="/commandes/historique?onglet=toutes&rid={{ a.rid }}">n° {{ a.rid }}</a> ({{ a.date }}){{ ", " if not loop.last }}{% endfor %}</p>
+    </section>
+    {% endif %}
+
+    {% if detail.journal %}
+    <section>
+      <h3>Historique dans l'outil</h3>
+      <ul class="journal">{% for j in detail.journal %}<li><span class="discret">{{ j.quand|joli }}</span> {{ j.detail }}</li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+  </div>
+
+  <div class="pn-pied">
+    {% if choisie.etat == "a_expedier" %}<a class="bouton" href="/commandes#c{{ rid }}" data-vue-garder>Préparer l'envoi</a>{% endif %}
+    {% if detail.conv %}<a class="bouton secondaire" href="/messages?c={{ detail.conv.id|urlencode }}&filtre=toutes">Voir la conversation</a>{% endif %}
+    {% if choisie.n_facture %}<a class="bouton secondaire" href="/facture/{{ rid }}" target="_blank">Proforma</a>{% endif %}
+    {% if detail.facture_pro %}<a class="bouton secondaire" href="/facture-pro/{{ detail.facture_pro.numero }}" target="_blank" rel="noopener">Facture {{ detail.facture_pro.numero }}</a>
+      {% if detail.facture_pro.envoi and detail.facture_pro.envoi.startswith("envoyée") %}<span class="pastille statut">{{ detail.facture_pro.envoi }}</span>
+      {% else %}<form method="post" action="/facture-pro/{{ detail.facture_pro.numero }}/envoyer" style="display:inline"><input type="hidden" name="retour" value="/commandes/historique?onglet=toutes&rid={{ rid }}"><button type="submit" class="secondaire">Préparer le message au client</button></form>{% endif %}
+    {% else %}<a class="bouton secondaire" href="/commande/{{ rid }}/facture">Créer une facture pro</a>{% endif %}
+    <span style="flex:1"></span>
+    {% if choisie.etat != "annulee" %}<a href="/commande/{{ rid }}/annuler">Préparer l'annulation</a>{% endif %}
+  </div>
+  </div>
+</aside>

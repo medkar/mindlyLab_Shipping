@@ -805,16 +805,30 @@ def installer(M) -> None:
         visibles = [r for r in resumes if not filtre or r["etat"] == filtre]
         visibles = chercher(visibles, q)
         ailleurs = len(chercher(resumes, q)) - len(visibles) if q else 0
-        choisie = next((r for r in resumes if r["rid"] == rid), None) or (visibles[0] if visibles else None)
-        detail = None
-        if choisie:
-            autres = [r for r in resumes if r["acheteur_id"] and r["acheteur_id"] == choisie["acheteur_id"] and r["rid"] != choisie["rid"]]
-            conv = m._un("SELECT id FROM conversations WHERE receipt_id=? ORDER BY dernier_le DESC", (choisie["rid"],))
-            detail = {"journal": m.journal_de(choisie["rid"]), "autres": autres, "conv": conv, "facture_pro": m.facture_de(choisie["rid"]),
-                      "url_etsy": lots.URL_COMMANDE_ETSY.format(choisie["rid"])}
+        # La fiche d'une commande s'ouvre en surimpression (/commande/{rid}/vue, script de _cadre.html)
         return page(request, "historique.html", "commandes", onglet=onglet, q=q, lignes=visibles[:200], total=len(visibles),
-                    nb=nb, ailleurs=ailleurs, choisie=choisie, detail=detail, en_cours=etat["historique_en_cours"],
+                    nb=nb, ailleurs=ailleurs, vue_rid=rid, en_cours=etat["historique_en_cours"],
                     historique_le=etat["historique_le"])
+
+    @app.get("/commande/{rid}/vue", response_class=HTMLResponse)
+    def vue_commande(request: Request, rid: int):
+        """Fiche d'une commande en surimpression, pour tous les liens de commande hors page Commandes."""
+        if not pret():
+            return HTMLResponse("Outil pas prêt.", status_code=503)
+        m = mg()
+        lignes = m.lignes_commandes()
+        l = next((x for x in lignes if x["etsy_receipt_id"] == rid), None)
+        if not l:
+            return HTMLResponse("Commande inconnue.", status_code=404)
+        choisie = resume_commande(l)
+        autres = [resume_commande(x) for x in lignes if choisie["acheteur_id"]
+                  and x["brut"].get("buyer_user_id") == choisie["acheteur_id"] and x["etsy_receipt_id"] != rid]
+        conv = m._un("SELECT id FROM conversations WHERE receipt_id=? ORDER BY dernier_le DESC", (rid,))
+        c = E.base.commande(rid)
+        articles = M.vue.effective(c)["articles"] if c else []
+        detail = {"journal": m.journal_de(rid), "autres": autres, "conv": conv, "facture_pro": m.facture_de(rid),
+                  "url_etsy": lots.URL_COMMANDE_ETSY.format(rid), "articles": articles}
+        return M.gabarits.TemplateResponse(request, "_vue_commande.html", {"choisie": choisie, "detail": detail})
 
     @app.post("/commandes/historique/actualiser")
     async def actualiser_historique(request: Request):

@@ -73,9 +73,11 @@ assert "CB000000010FR" in t
 t=c.get("/commandes/historique?onglet=annulees").text; assert "Giulia Moretti" in t and "James Wright" not in t
 t=c.get("/commandes/historique?onglet=toutes&q=moretti").text; assert "Luca Moretti" in t and "Giulia Moretti" in t and "James Wright" not in t and "Anna Keller" not in t
 t=c.get("/commandes/historique?onglet=toutes&q=LX000000012").text; assert "James Wright" in t and "Luca Moretti" not in t
-t=c.get("/commandes/historique?onglet=toutes&q=keller+de").text; assert "Anna Keller" in t and "Préparer l&#39;envoi" in t or "Préparer l'envoi" in t
+t=c.get("/commandes/historique?onglet=toutes&q=keller+de").text; assert "Anna Keller" in t
+import re as _re; _rk=_re.search(r"rid=(\d+)\">n° \1</a></td>\s*<td>[^<]*</td><td>Anna Keller", t).group(1)
+v=c.get(f"/commande/{_rk}/vue").text; assert "Préparer l&#39;envoi" in v or "Préparer l'envoi" in v
 t=c.get("/commandes/historique?onglet=expediees&q=giulia").text; assert "1 résultat(s) dans" in t, t[:3000]
-t=c.get("/commandes/historique?onglet=toutes&rid=12").text; assert "Autres commandes de ce client" in t and "Annuler la commande" in t
+t=c.get("/commande/12/vue").text; assert "Autres commandes de ce client" in t and ("Préparer l&#39;annulation" in t or "Préparer l'annulation" in t)
 assert c.get("/recherche?q=abc").headers["location"].endswith("q=abc")
 # les commandes a expedier n'ont pas bouge
 assert len(main.E.base.commandes_a_expedier())==2 and main.E.base.commande(10)["statut"]=="historique"
@@ -90,7 +92,7 @@ assert len(lances)==n+1 and "--chrome" in lances[-1] and "annulation-" in lances
 assert all(ord(x)<128 for x in lances[-1][-1]), "consigne en ASCII"
 f=json.load(open(main.DOSSIER_EXPORTS/ lances[-1][-1].split("exports/")[1].rstrip(".").strip()))
 assert f["motif"]=="Le vendeur refuse la vente" and f["acheteur_renvoie_des_articles"]=="Non" and f["message_pour_l_acheteur"]=="Hallo storniert" and f["commande"]==2 and "avant le bouton" in f["fin"]
-assert "Annulation confiée" in suivre(r).text
+assert "Fenêtre Claude ouverte" in suivre(r).text and "Annulation confiée" in c.get("/commande/2/vue").text
 # --- messagerie : releve
 r=c.post("/messages/relever"); assert "releve-" in lances[-1][-1] and "sans rien envoyer" in lances[-1][-1]
 aid=int(lances[-1][-1].split("releve-")[1].split(".")[0])
@@ -190,8 +192,8 @@ assert "existe déjà pour cette commande" in suivre(c.post("/commande/2/facture
 assert len(list((fd/"FACTURES_PROS").iterdir()))==1
 t=suivre(c.post("/commande/1/facture",data={**form,"action":"creer","langue":"fr","societe":"Labo Exemple SAS"})).text
 assert "FP-2026-0002" in t
-assert "Facture FP-2026-0001" in c.get("/commandes/historique?onglet=toutes&rid=2").text
-assert "Créer une facture pro" in c.get("/commandes/historique?onglet=toutes&rid=10").text
+assert "Facture FP-2026-0001" in c.get("/commande/2/vue").text
+assert "Créer une facture pro" in c.get("/commande/10/vue").text
 assert "Coche la case" in suivre(c.post("/facture-pro/FP-2026-0001/avoir",data={})).text
 t=suivre(c.post("/facture-pro/FP-2026-0001/avoir",data={"confirme":"oui"})).text
 assert "Avoir AV-2026-0001 créé" in t and "annulée par AV-2026-0001" in t and "-81,00" in t, t[:3000]
