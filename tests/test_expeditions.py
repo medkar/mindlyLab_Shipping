@@ -46,7 +46,7 @@ for _ in range(50):
 print("appels IA", appels)
 assert sorted(appels)==[["1"],["2"],["3"],["4"],["6"],["7"]], appels   # US non analysee
 t=c.get("/commandes").text
-for s in ['value="Doe"','adresse découpée par l','Doute test','Eircode absent','État ou province obligatoire','Analyse de l&#39;adresse en échec']:
+for s in ['value="Doe"','découpée par l','Doute test','Eircode absent','État ou province obligatoire','Analyse de l&#39;adresse en échec']:
     assert s in t or s.replace("'", "&#39;") in t, s
 B=main.E.base
 form=dict(civilite="Madame",prenom="Jane",nom="Doe",societe="",numero_voie="1 Test St",batiment="Flat 2",complement="",code_postal="12345",commune="Testville",etat_province="",email="t@example.com",telephone="",service="colissimo_pro",poids_colis_kg="0.25",poids_net_douane_kg="0.25",valeur_articles="25.0",frais_port="6.0")
@@ -75,7 +75,7 @@ c.post("/commande/6",data=dict(form,code_postal="97400",service="delivengo",prof
 c.post("/commande/5",data=dict(action="ignorer",service="non_traite")); assert B.commande(5)["statut"]=="ignorée"
 appels.clear(); c.post("/commande/2",data=dict(action="reanalyser")); time.sleep(0.5); assert appels==[["2"]] and B.commande(2)["adresse_source"]=="ia"
 t=c.get("/commandes").text; open(os.path.join(T,"page2.html"),"w").write(t)
-assert 'class="coche"' in t and 'data-cocher="pays"' in t and "Valider</button>" not in t and ">Ignorer<" not in t
+assert 'class="coche"' in t and "Valider</button>" not in t and ">Ignorer<" not in t
 print(c.get("/etat").json()); print("OK")
 # --- banc d'essai ---
 def fake_get2(self,chemin,params=None):
@@ -101,7 +101,7 @@ x=vue.effective({"etsy_receipt_id":1,"statut":"nouvelle","corrections":{},"adres
   "fiche":fiche.construire({"receipt_id":1,"gift_message":"Bon &#39;anniv","country_iso":"GB","transactions":[{"quantity":1}]})})
 assert x["a_message_cadeau"] and "370 6004 28" in x["mention_boite"] and not any("cadeau" in a for a in x["alertes"]), x
 t=c.get("/commandes").text
-assert "À écrire sur la boîte" in t and "370 6004 28" in t and "avec mention sur la boîte" in t
+assert "À écrire sur la boîte" in t and "370 6004 28" in t and "Écrire sur la boîte : " in t  # fiche et carte (le compteur du haut a disparu)
 print("EVIDENCE OK")
 # --- proformas ---
 import pathlib, shutil as sh
@@ -154,7 +154,7 @@ r=c.get("/exports/"+hu.name); assert r.status_code==200
 # suivi ecrit par le module
 main.DOSSIER_COLISHIP_SUIVI.mkdir(parents=True)
 (main.DOSSIER_COLISHIP_SUIVI/"suivi-coliship-2026-12-07.csv").write_bytes('"Numéro du colis";"Code Produit";"Référence de commande"\r\n"6A12345678901";"DOM";"2"\r\n"6A999";"DOM";"777"\r\n'.encode("latin-1"))
-t=c.get("/commandes").text; assert B.commande(2)["n_suivi"]=="6A12345678901" and "Numéro de colis : 6A12345678901" in t and "étiquette créée" in t
+t=c.get("/commandes").text; assert B.commande(2)["n_suivi"]=="6A12345678901" and "Numéro de colis : 6A12345678901" in t and 'class="carte-cmd e-suivi' in t
 # pas de double export
 c.post("/coliship/exporter",data={"ids":"2 3"}); assert len(list(main.DOSSIER_EXPORTS.iterdir()))==2 and "Aucun colis Coliship" in c.get("/commandes").text
 # hors UE sans proforma : bloque

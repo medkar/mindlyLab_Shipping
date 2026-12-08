@@ -113,8 +113,7 @@
     {% if proforma_a_creer %}<button name="action" value="proforma" class="secondaire">Créer la proforma</button>{% endif %}
     {% if c.n_suivi and not c.suivi_envoye_le %}<button name="action" value="etsy" class="etsy" formnovalidate data-envoi-etsy="1">Envoyer le suivi sur Etsy</button>{% endif %}
     {% if fige %}<button name="action" value="rouvrir" class="secondaire">Rouvrir pour modifier</button>
-    {% else %}<button name="action" value="reanalyser" class="secondaire" formnovalidate>Relancer l'analyse</button>
-      <button name="action" value="ignorer" class="secondaire">Ignorer</button>{% endif %}
+    {% else %}<button name="action" value="reanalyser" class="secondaire" formnovalidate>Relancer l'analyse</button>{% endif %}
     <span class="pousse"></span>
     <a href="/commande/{{ rid }}/annuler">Préparer l'annulation</a>
   </div>
