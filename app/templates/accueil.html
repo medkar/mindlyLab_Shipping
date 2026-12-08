@@ -103,8 +103,12 @@
       {% if cle == "preparer" and liste %}
         <button form="lot" formaction="/tout/traiter" class="principal col-action" data-colonne="preparer">Tout traiter ({{ liste|length }})</button>
         <p class="col-aide">Proformas manquantes, étiquettes Coliship, puis Claude remplit Delivengo, Colissimo Pro et Coliship hors UE jusqu'aux paniers. Coche des cartes pour n'en traiter qu'une partie.</p>
-      {% elif cle == "en_cours" and lots_chrome %}
-        <form method="post" action="/claude/main"><button class="secondaire col-action">Relancer Claude</button></form>
+      {% elif cle == "en_cours" and (liste or lots_chrome) %}
+        {% if liste %}
+        <form method="post" action="/suivis/lire"><button class="principal col-action">Lire les numéros de suivi</button></form>
+        <p class="col-aide">Va chercher les numéros : Module Coliship, et étiquettes PDF du dossier Téléchargements (Colissimo Pro, Coliship). Une commande trouvée passe dans « Suivi à envoyer ».</p>
+        {% endif %}
+        {% if lots_chrome %}<form method="post" action="/claude/main"><button class="secondaire col-action">Relancer Claude</button></form>{% endif %}
       {% elif cle == "suivi" and liste|selectattr("suivi_envoye_le", "none")|list %}
         <button form="lot" formaction="/etsy/suivi" class="etsy col-action" data-colonne="suivi" id="lot-etsy">Envoyer le suivi sur Etsy ({{ liste|selectattr("suivi_envoye_le", "none")|list|length }})</button>
       {% endif %}

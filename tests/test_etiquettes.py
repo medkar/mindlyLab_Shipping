@@ -7,7 +7,7 @@ _ICI = os.path.dirname(os.path.abspath(__file__))
 T = tempfile.mkdtemp(prefix="mindly-test-")
 P = os.path.join(T, "proj")
 shutil.copytree(os.path.dirname(_ICI), P, ignore=shutil.ignore_patterns(
-    ".git", "exports", "messages", "coliship", "archives", "tests", "__pycache__", "photos"))
+    ".git", "exports", "messages", "coliship", "etiquettes", "archives", "tests", "__pycache__", "photos"))
 shutil.copytree(os.path.join(_ICI, "cfg"), os.path.join(T, "cfg"))
 os.environ["MINDLY_CONFIG_DIR"] = os.path.join(T, "cfg")
 sys.path.insert(0, P)
@@ -101,7 +101,7 @@ print("7 ok : perte signalée")
 
 # 8. Page et routes : lien, reimpression (imprimante simulee), refus des numeros invalides
 ET.DOSSIER_ETIQUETTES = Path(T) / "etiquettes-app"; ET.DOSSIER_ETIQUETTES.mkdir()
-(ET.DOSSIER_ETIQUETTES / "CB999999999FR.pdf").write_bytes(PDF(99))
+ET.dossier("coliship").mkdir(); (ET.dossier("coliship") / "CB999999999FR.pdf").write_bytes(PDF(99))
 imprimes = []
 ET.imprimer = lambda fichier, imprimante: imprimes.append((Path(fichier).name, imprimante))
 ET.demarrer = lambda **k: None

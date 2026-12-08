@@ -5,7 +5,7 @@ _ICI = os.path.dirname(os.path.abspath(__file__))
 T = tempfile.mkdtemp(prefix="mindly-test-")
 P = os.path.join(T, "proj")
 shutil.copytree(os.path.dirname(_ICI), P, ignore=shutil.ignore_patterns(
-    ".git", "exports", "messages", "coliship", "archives", "tests", "__pycache__", "photos"))
+    ".git", "exports", "messages", "coliship", "etiquettes", "archives", "tests", "__pycache__", "photos"))
 shutil.copytree(os.path.join(_ICI, "cfg"), os.path.join(T, "cfg"))
 import sys, datetime as dt
 sys.path.insert(0,P)

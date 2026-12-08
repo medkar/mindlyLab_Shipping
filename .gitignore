@@ -2,6 +2,7 @@
 exports/
 messages/
 coliship/
+etiquettes/
 archives/
 __pycache__/
 *.pyc

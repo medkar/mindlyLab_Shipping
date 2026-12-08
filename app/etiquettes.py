@@ -9,9 +9,10 @@ CN23 et autres documents s'il y en a, et ecrit ensuite le numero du colis dans
 
 Tant que l'outil tourne, un fil surveille ces fichiers temporaires et en garde une copie.
 Quand print.json change, les copies faites depuis la derniere fois sont rangees sous le
-numero du colis : coliship/etiquettes/<colis>.pdf pour l'etiquette, <colis>-document-2.pdf,
+numero du colis : etiquettes/coliship/<colis>.pdf pour l'etiquette, <colis>-document-2.pdf,
 etc. pour les documents suivants. Une copie qu'on ne sait pas attribuer reste dans
-coliship/etiquettes/en-attente/.
+etiquettes/coliship/en-attente/. Les etiquettes Colissimo Pro et Delivengo lues dans
+Telechargements (telechargements.py) vont dans etiquettes/colissimo-pro/ et etiquettes/delivengo/.
 """
 from __future__ import annotations
 
@@ -26,7 +27,13 @@ from pathlib import Path
 from typing import Callable
 
 ICI = Path(__file__).parent
-DOSSIER_ETIQUETTES = ICI.parent / "coliship" / "etiquettes"
+DOSSIER_ETIQUETTES = ICI.parent / "etiquettes"   # un sous-dossier par service
+SOUS_DOSSIERS = {"coliship": "coliship", "colissimo_pro": "colissimo-pro", "delivengo": "delivengo"}
+
+
+def dossier(service: str) -> Path:
+    """Dossier des etiquettes conservees d'un service (coliship, colissimo_pro, delivengo)."""
+    return DOSSIER_ETIQUETTES / SOUS_DOSSIERS.get(service, "autres")
 MOTIF_TEMP = re.compile(r"^coliship-\d+\.pdf$", re.IGNORECASE)
 MOTIF_COLIS = re.compile(r"^[A-Z0-9]{8,20}$")
 
@@ -164,7 +171,7 @@ class Capteur:
             groupes = [copies[i * n:(i + 1) * n] for i in range(k)]
         else:
             self.journal(f"{len(copies)} étiquette(s) copiée(s) pour {k} colis : attribution impossible, "
-                         f"elles restent dans coliship/etiquettes/en-attente.")
+                         f"elles restent dans etiquettes/coliship/en-attente.")
             self.copies = []
             return
         for numero, groupe in zip(colis, groupes):
@@ -180,7 +187,7 @@ def demarrer(journal: Callable[[str], None] | None = None, intervalle: float = 0
     """Lance la surveillance en arriere-plan (Windows seulement)."""
     if os.name != "nt":
         return None
-    capteur = Capteur(dossier_temp(), DOSSIER_ETIQUETTES, fichiers_print, journal)
+    capteur = Capteur(dossier_temp(), dossier("coliship"), fichiers_print, journal)
 
     def boucle() -> None:
         while True:
@@ -201,8 +208,11 @@ def chemin(numero: str | None) -> Path | None:
     numero = (numero or "").strip().upper()
     if not MOTIF_COLIS.match(numero):
         return None
-    p = DOSSIER_ETIQUETTES / f"{numero}.pdf"
-    return p if p.exists() else None
+    for sous in list(SOUS_DOSSIERS.values()) + ["autres"]:
+        p = DOSSIER_ETIQUETTES / sous / f"{numero}.pdf"
+        if p.exists():
+            return p
+    return None
 
 
 def imprimer(fichier: Path, imprimante: str) -> None:

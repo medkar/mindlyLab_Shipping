@@ -6,7 +6,7 @@ _ICI = os.path.dirname(os.path.abspath(__file__))
 T = tempfile.mkdtemp(prefix="mindly-test-")
 P = os.path.join(T, "proj")
 shutil.copytree(os.path.dirname(_ICI), P, ignore=shutil.ignore_patterns(
-    ".git", "exports", "messages", "coliship", "archives", "tests", "__pycache__", "photos"))
+    ".git", "exports", "messages", "coliship", "etiquettes", "archives", "tests", "__pycache__", "photos"))
 shutil.copytree(os.path.join(_ICI, "cfg"), os.path.join(T, "cfg"))
 os.environ["MINDLY_CONFIG_DIR"] = os.path.join(T, "cfg")
 sys.path.insert(0, P)
@@ -80,9 +80,10 @@ assert B.commande(301)["n_suivi"] == "CB111122223FR", B.commande(301)["n_suivi"]
 assert B.commande(302)["n_suivi"] == "8J02335014141"
 assert not B.commande(303)["n_suivi"] and not B.commande(304)["n_suivi"]
 assert not B.commande(305)["n_suivi"]
-copie = etiquettes.DOSSIER_ETIQUETTES / "CB111122223FR.pdf"
+copie = etiquettes.DOSSIER_ETIQUETTES / "coliship" / "CB111122223FR.pdf"
 assert copie.exists() and len(PdfReader(copie).pages) == 2          # etiquette + CN23
-assert etiquettes.chemin("8J02335014141")
+assert etiquettes.chemin("8J02335014141") == etiquettes.DOSSIER_ETIQUETTES / "colissimo-pro" / "8J02335014141.pdf"
+assert not (Path(P) / "coliship" / "etiquettes").exists()
 journal = [" ".join(str(v) for v in j.values()) for j in B.dernier_journal(30)]
 assert any("Colissimo_08-12-2026.pdf : CB111122223FR" in j for j in journal), journal
 assert sum("plusieurs commandes possibles" in j for j in journal) == 1
@@ -97,10 +98,20 @@ assert sum("CB111122223FR" in j for j in journal2) == 1
 print("3 ok : pas de doublon")
 
 # 4. 305 passe en preparee : son numero est attribue au passage suivant
+from fastapi.testclient import TestClient
+cl = TestClient(main.app)
 B.maj(305, statut="préparée")
-main.relever_suivi()
+telechargements_relever = telechargements.relever
+telechargements.relever = lambda fiches, *a, **k: ([], [])          # affichage sans lecture, pour voir le bouton
+page = cl.get("/commandes").text
+assert "Lire les numéros de suivi" in page and 'action="/suivis/lire"' in page
+assert not B.commande(305)["n_suivi"]
+telechargements.relever = telechargements_relever
+r = cl.post("/suivis/lire", follow_redirects=False)
+assert r.status_code == 303
 assert B.commande(305)["n_suivi"] == "CB555566667FR"
-print("4 ok : commande préparée plus tard")
+assert "1 numéro de suivi trouvé" in cl.get("/commandes").text
+print("4 ok : bouton « Lire les numéros de suivi »")
 
 # 5. Etiquette trop ancienne : ignoree
 os.utime(dl / "Z0140000001.pdf", (time.time() - 30 * 86400,) * 2)

@@ -517,6 +517,16 @@ def relever_suivi() -> int:
     return n + relever_telechargements()
 
 
+@app.post("/suivis/lire")
+def lire_suivis():
+    """Bouton de la colonne « Etiquette en cours » : relit les numeros de colis tout de suite."""
+    n = relever_suivi()
+    E.message = (f"{n} numéro{'s' if n > 1 else ''} de suivi trouvé{'s' if n > 1 else ''}." if n else
+                 "Aucun nouveau numéro de suivi : étiquette pas encore téléchargée, ou nom et code postal "
+                 "introuvables sur l'étiquette (numéro à saisir dans la fiche).")
+    return RedirectResponse(URL_COMMANDES, status_code=303)
+
+
 def relever_telechargements() -> int:
     """Numeros de colis lus sur les etiquettes PDF du dossier Telechargements (voir telechargements.py)."""
     if not E.base:

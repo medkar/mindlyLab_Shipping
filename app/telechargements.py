@@ -5,7 +5,8 @@ Les etiquettes arrivent dans le dossier Telechargements :
 - `Colissimo_<date>.pdf` : Coliship (10x15, CN23 en A4 pour le hors UE), numero du type « CB 6137 5963 5 FR ».
 Chaque page porte un seul numero, le nom et le code postal du destinataire : c'est ce qui relie
 l'etiquette a une commande « preparee » qui n'a pas encore de numero. Les fichiers de
-Telechargements ne sont ni deplaces ni effaces ; une copie va dans coliship/etiquettes/<numero>.pdf.
+Telechargements ne sont ni deplaces ni effaces ; une copie va dans etiquettes/<service>/<numero>.pdf
+(etiquettes/coliship, etiquettes/colissimo-pro, etiquettes/delivengo), selon le service de la commande.
 """
 from __future__ import annotations
 
@@ -89,12 +90,12 @@ def _copier(fichier: Path, index: list[int], numero: str, sortie: Path) -> None:
         w.write(fh)
 
 
-def relever(fiches: list[dict], dossier: Path | None = None, sortie: Path | None = None) -> tuple[list[tuple[int, str, str]], list[str]]:
+def relever(fiches: list[dict], dossier: Path | None = None, racine: Path | None = None) -> tuple[list[tuple[int, str, str]], list[str]]:
     """Associe les numeros lus aux commandes « preparees » sans numero.
 
     Renvoie (attributions [(rid, numero, nom du fichier)], ambiguites a signaler [texte])."""
     dossier = dossier or DOSSIER
-    sortie = sortie or etiquettes.DOSSIER_ETIQUETTES
+    racine = racine or etiquettes.DOSSIER_ETIQUETTES
     connus = {f["n_suivi"] for f in fiches if f.get("n_suivi")}
     attendues = [f for f in fiches if f.get("statut") == "préparée" and not f.get("n_suivi")]
     attributions, ambigus = [], []
@@ -112,7 +113,8 @@ def relever(fiches: list[dict], dossier: Path | None = None, sortie: Path | None
             if len(qui) == 1:
                 f = qui[0]
                 try:
-                    _copier(fichier, [p["index"] for p in lot], numero, sortie)
+                    sous = etiquettes.SOUS_DOSSIERS.get(f.get("service", ""), "autres")
+                    _copier(fichier, [p["index"] for p in lot], numero, racine / sous)
                 except Exception:  # noqa: BLE001  la copie est un plus : le numero compte d'abord
                     pass
                 attributions.append((int(f["etsy_receipt_id"]), numero, fichier.name))
