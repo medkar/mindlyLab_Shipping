@@ -1,0 +1,20 @@
+{% extends "_cadre.html" %}
+{% block titre %}Produits{% endblock %}
+{% block outils %}<a class="bouton secondaire" href="/produits?relire=1">Relire sur Etsy</a>{% endblock %}
+{% block corps %}
+<p class="discret">Fiches actives de la boutique, lues sur Etsy{% if lu_le %} le {{ lu_le }}{% endif %}. Cette page est en lecture seule pour l'instant : la modification des fiches et la création de brouillons avec Claude viendront à l'étape suivante.</p>
+<section class="carte sans-marge">
+  {% if fiches %}
+  <table class="liste">
+    <tr><th>Produit</th><th>Prix</th><th>Stock</th><th>Ventes, 30 j</th><th>Vues</th><th>Favoris</th><th></th></tr>
+    {% for x in fiches %}
+    <tr><td><span class="produit">{% if x.photo_presente %}<img src="/photo/{{ x.photo }}" alt="">{% endif %}<b>{{ x.titre[:80] }}</b></span></td>
+      <td>{% if x.prix is not none %}{{ "%.2f"|format(x.prix)|replace(".", ",") }} {{ x.devise }}{% endif %}</td>
+      <td>{% if x.stock is not none and x.stock <= 3 %}<span class="etat annulee">{{ x.stock }}, stock bas</span>{% else %}{{ x.stock }}{% endif %}</td>
+      <td>{{ x.ventes_30j }}</td><td>{{ x.vues if x.vues is not none else "" }}</td><td>{{ x.favoris if x.favoris is not none else "" }}</td>
+      <td><a href="{{ x.url }}" target="_blank" rel="noopener">Voir sur Etsy</a></td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="marge discret">Aucune fiche lue.</p>{% endif %}
+</section>
+{% endblock %}

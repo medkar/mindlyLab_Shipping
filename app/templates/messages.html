@@ -1,0 +1,96 @@
+{% extends "_cadre.html" %}
+{% block titre %}Messages{% endblock %}
+{% block outils %}<form method="post" action="/messages/relever"><button type="submit">Relever les messages</button></form>{% endblock %}
+{% block corps %}
+{% if releve %}<p class="bandeau info">Relève en cours dans Chrome depuis {{ releve[0].cree_le|joli }}. Les messages apparaîtront ici dès que Claude aura fini.</p>{% endif %}
+<div class="trois-colonnes">
+  <section aria-label="Conversations">
+    <form class="barre-recherche" method="get" action="/messages"><input type="hidden" name="filtre" value="{{ filtre }}">
+      <input type="search" name="q" value="{{ q }}" aria-label="Chercher dans les messages" placeholder="Chercher dans les messages"></form>
+    <div class="filtres">
+      <a href="/messages?filtre=a_repondre" class="{{ 'on' if filtre == 'a_repondre' }}">Sans réponse {{ nb_a_repondre }}</a>
+      <a href="/messages?filtre=toutes" class="{{ 'on' if filtre == 'toutes' }}">Toutes</a>
+      <a href="/messages?filtre=archive" class="{{ 'on' if filtre == 'archive' }}">Archivées</a>
+    </div>
+    {% for x in convs %}
+    <a class="conv {{ 'on' if conv and x.id == conv.id }}" href="/messages?c={{ x.id|urlencode }}&filtre={{ filtre }}&q={{ q|urlencode }}">
+      <span class="ligne1"><b>{% if x.statut == "a_repondre" %}<span class="point" aria-label="sans réponse">●</span> {% endif %}{{ x.acheteur or "Client" }}</b><span class="discret">{{ x.dernier_le|joli }}</span></span>
+      <span class="extrait">{{ x.extrait }}</span>
+      <span>{% if x.langue %}<span class="pastille statut">{{ noms_langues.get(x.langue, x.langue) }}</span>{% endif %}{% if x.sujet %}<span class="pastille statut">{{ x.sujet[:40] }}</span>{% endif %}{% if x.statut == "envoi" %}<span class="pastille delivengo">envoi en cours</span>{% endif %}{% if x.statut == "sans_suite" %}<span class="pastille statut">n'appelle pas de réponse</span>{% endif %}</span>
+    </a>
+    {% else %}
+    <p class="carte discret">{% if q %}Aucune conversation ne correspond.{% elif filtre == "a_repondre" %}Aucun message en attente. « Relever les messages » demande à Claude de lire la boîte Etsy dans Chrome.{% else %}Aucune conversation.{% endif %}</p>
+    {% endfor %}
+  </section>
+  {% if conv %}
+  <section class="carte" aria-label="Conversation">
+    <div class="tete"><h2>{{ conv.acheteur or "Client" }}</h2>
+      <form method="post" action="/messages/{{ conv.id|urlencode }}/action" class="actions">
+        <input type="hidden" name="filtre" value="{{ filtre }}">
+        {% if conv.statut in ("archive", "sans_suite") %}<button name="action" value="rouvrir" class="secondaire">Remettre dans « Sans réponse »</button>{% if conv.statut == "sans_suite" %}<button name="action" value="archiver" class="secondaire">Archiver</button>{% endif %}
+        {% else %}{% if conv.statut != "repondu" %}<button name="action" value="repondu" class="secondaire" title="Tu as déjà répondu sur Etsy, ou aucune réponse n'est nécessaire">Marquer comme traité</button>{% endif %}
+        <button name="action" value="archiver" class="secondaire">Archiver</button>{% endif %}
+      </form></div>
+    <div class="fil">
+      {% for m in detail.messages %}
+      <div class="bulle {{ m.sens }}">
+        <p>{{ m.texte }}</p>
+        {% if m.traduction_fr %}<p id="trad-{{ m.id }}" class="traduction" hidden><b>Traduction :</b> {{ m.traduction_fr }}</p>{% endif %}
+        {% for p in m.pieces %}<p class="discret">Pièce jointe : {{ p }}</p>{% endfor %}
+        <p class="discret pied-bulle">{{ m.quand }}{% if m.traduction_fr %} · <button type="button" class="lien" data-traduire="trad-{{ m.id }}">Traduire</button>{% endif %}</p>
+      </div>
+      {% endfor %}
+    </div>
+    {% if conv.statut != "archive" %}
+    <form method="post" action="/messages/{{ conv.id|urlencode }}/action" class="reponse">
+      <input type="hidden" name="filtre" value="{{ filtre }}">
+      <div class="tete">
+        <span><b>{{ "Réponse proposée" if conv.proposition else "Ta réponse" }}</b>
+          {% if detail.type %}<span class="pastille delivengo">type : {{ detail.type.nom }}</span>{% elif conv.proposition and conv.sujet %}<span class="pastille statut">réponse libre de l'IA</span>{% endif %}
+          {% if conv.langue %}<span class="pastille statut">{{ noms_langues.get(conv.langue, conv.langue) }}</span>{% endif %}</span>
+        <span class="ligne"><select name="type_id" aria-label="Type de réponse"><option value="">Choix automatique du type</option>{% for t in types %}<option value="{{ t.id }}" {{ "selected" if conv.type_id == t.id }}>{{ t.nom }}</option>{% endfor %}</select>
+          <button name="action" value="analyser" class="secondaire" title="Refaire la proposition, avec le type choisi">Proposer</button></span>
+      </div>
+      {% if detail.analyse_en_cours %}<p class="bandeau info">Analyse du message en cours…</p>{% endif %}
+      {% if conv.erreur_analyse %}<p class="bandeau ko">{{ conv.erreur_analyse }}</p>{% endif %}
+      {% if conv.statut == "envoi" %}<p class="bandeau info">Envoi en cours : Claude poste cette réponse sur Etsy.</p>{% endif %}
+      <textarea name="texte" rows="7" aria-label="Réponse">{{ conv.proposition or "" }}</textarea>
+      {% if conv.proposition_fr %}<p id="trad-reponse" class="traduction" hidden><b>Traduction :</b> {{ conv.proposition_fr }}</p>{% endif %}
+      <label class="discret">Pièce jointe (chemin complet du fichier sur cet ordinateur, facultatif)
+        <input type="text" name="piece" placeholder="C:\…\facture.pdf" value="{{ conv.piece or '' }}"></label>
+      <div class="actions">
+        {% if conv.proposition_fr %}<button type="button" class="secondaire" data-traduire="trad-reponse">Traduire</button>{% endif %}
+        <button name="action" value="traduire" class="secondaire" title="Écris ta réponse en français : elle est traduite dans la langue du client">Traduire mon texte français</button>
+        <button name="action" value="enregistrer" class="secondaire">Enregistrer le brouillon</button>
+        <button name="action" value="envoyer" class="etsy pousse" {{ "disabled" if conv.statut == "envoi" }}>Envoyer</button>
+      </div>
+    </form>
+    {% endif %}
+  </section>
+  <aside>
+    <section class="carte">
+      <h3>Analyse du message</h3>
+      {% if conv.sujet %}
+      <p><b>Langue :</b> {{ noms_langues.get(conv.langue, conv.langue) }}</p><p><b>Sujet :</b> {{ conv.sujet }}</p>
+      <p><b>Urgence :</b> {{ conv.urgence or "normale" }}</p>
+      {% if conv.appelle_reponse is not none %}<p><b>Appelle une réponse :</b> {{ "oui" if conv.appelle_reponse else "non" }}{% if conv.raison_classement %}, {{ conv.raison_classement }}{% endif %}</p>{% endif %}
+      {% else %}<p class="discret">{{ "En cours…" if detail.analyse_en_cours else "Pas encore analysé. « Proposer » lance l'analyse." }}</p>{% endif %}
+    </section>
+    <section class="carte">
+      <h3>Commande liée</h3>
+      {% if detail.commande %}{% set k = detail.commande %}
+      <p><a href="/commandes/historique?onglet=toutes&rid={{ k.rid }}">n° {{ k.rid }}</a> <span class="etat {{ k.etat }}">{{ k.etat_libelle }}</span><br>{{ k.articles }}<br><span class="discret">{{ k.date }} · {{ k.pays }}</span></p>
+      {% if k.suivi %}<p class="mono">{{ k.suivi }}</p>{% endif %}
+      <p>{% if detail.facture_pro %}<a href="/facture-pro/{{ detail.facture_pro.numero }}" target="_blank" rel="noopener">Facture {{ detail.facture_pro.numero }}</a>{% if detail.facture_pro.envoi and detail.facture_pro.envoi.startswith("envoyée") %} <span class="pastille statut">{{ detail.facture_pro.envoi }}</span>{% else %}<form method="post" action="/facture-pro/{{ detail.facture_pro.numero }}/envoyer" style="display:inline"><input type="hidden" name="retour" value="/messages?c={{ conv.id|urlencode }}&filtre={{ filtre }}"><button type="submit" class="secondaire">Préparer le message au client</button></form>{% endif %}{% else %}<a class="bouton secondaire" href="/commande/{{ k.rid }}/facture">Créer une facture pro</a>{% endif %}</p>
+      {% else %}<p class="discret">Aucune commande reliée.</p>{% endif %}
+      <form method="post" action="/messages/{{ conv.id|urlencode }}/action" class="ligne">
+        <input type="hidden" name="filtre" value="{{ filtre }}">
+        <input type="text" name="receipt_id" aria-label="Numéro de commande" placeholder="n° de commande" value="{{ conv.receipt_id or '' }}">
+        <button name="action" value="commande" class="secondaire">Relier</button>
+      </form>
+    </section>
+    {% if conv.url %}<p class="discret"><a href="{{ conv.url }}" target="_blank" rel="noopener">Ouvrir sur Etsy</a></p>{% endif %}
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

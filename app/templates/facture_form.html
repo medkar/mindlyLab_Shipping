@@ -1,0 +1,67 @@
+{% extends "_cadre.html" %}
+{% block titre %}Facture pro pour la commande n° {{ rid }}{% endblock %}
+{% block corps %}
+{% if existante %}
+<p class="bandeau ko">La facture <a href="/facture-pro/{{ existante.numero }}" target="_blank" rel="noopener">{{ existante.numero }}</a> existe déjà pour cette commande. Pour la corriger, crée d'abord un avoir depuis la page <a href="/factures">Factures</a>.</p>
+{% endif %}
+<form class="formulaire" method="post" action="/commande/{{ rid }}/facture">
+<input type="hidden" name="devise" value="{{ p.devise }}">
+<input type="hidden" name="nb" value="{{ lignes|length }}">
+<div class="deux-colonnes large-gauche">
+  <div>
+    <section class="carte formulaire">
+      <h3>Client</h3>
+      <label>Société <input type="text" name="societe" value="{{ p.societe }}" placeholder="Raison sociale du client pro"></label>
+      <label>Contact <input type="text" name="contact" value="{{ p.contact }}"></label>
+      <label>Adresse <textarea name="adresse" rows="4">{{ p.adresse }}</textarea></label>
+      <label>SIREN (client français) ou numéro de TVA (client européen) <input type="text" name="identifiant" placeholder="123 456 789 ou DE123456789"></label>
+    </section>
+    <section class="carte sans-marge">
+      <table class="liste lignes-facture">
+        <thead><tr><th>Désignation</th><th>Précision</th><th>Quantité</th><th>Prix unitaire</th></tr></thead>
+        <tbody>
+        {% for l in lignes %}{% set i = loop.index %}
+        <tr>
+          <td><input type="text" name="d{{ i }}" aria-label="Désignation {{ i }}" value="{{ l.designation }}"></td>
+          <td><input type="text" name="x{{ i }}" aria-label="Précision {{ i }}" value="{{ l.detail }}"></td>
+          <td><input type="text" name="q{{ i }}" aria-label="Quantité {{ i }}" inputmode="decimal" value="{{ l.quantite }}" size="4"></td>
+          <td><input type="text" name="p{{ i }}" aria-label="Prix unitaire {{ i }}" inputmode="decimal" value="{{ ("%.2f"|format(l.prix)|replace(".", ",")) if l.prix != "" else "" }}" size="8"></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <p class="marge discret">Total des lignes proposées : <b>{{ "%.2f"|format(total)|replace(".", ",") }} {{ "€" if p.devise == "EUR" else p.devise }}</b>.
+      {% if p.paye_etsy %} Etsy indique {{ "%.2f"|format(p.paye_etsy)|replace(".", ",") }} payés par le client{% if p.taxes_etsy %}, dont {{ "%.2f"|format(p.taxes_etsy)|replace(".", ",") }} de taxes collectées par Etsy, qui ne font pas partie de ta facture{% endif %}.{% endif %}
+      Une ligne dont la désignation est vide est ignorée. Une remise s'écrit avec un prix négatif.</p>
+    </section>
+  </div>
+  <div>
+    <section class="carte formulaire">
+      <h3>Facture</h3>
+      <p>Numéro attribué à la création : <b>{{ numero }}</b></p>
+      <label>Langue
+        <select name="langue" onchange="location.href='/commande/{{ rid }}/facture?langue=' + this.value">
+          <option value="fr" {{ "selected" if langue == "fr" }}>Français</option>
+          <option value="en" {{ "selected" if langue == "en" }}>Anglais</option>
+        </select></label>
+      <p class="discret">Proposée d'après le pays du client ({{ p.pays or "inconnu" }}). Changer la langue recharge la page.</p>
+      <label>Date de la facture <input type="date" name="date" value="{{ aujourdhui }}"></label>
+      <label>Date de la vente <input type="date" name="date_vente" value="{{ date_vente }}"></label>
+      <div class="actions droite">
+        <a class="bouton secondaire" href="/commandes/historique?onglet=toutes&rid={{ rid }}">Retour</a>
+        <button type="submit" name="action" value="apercu" formtarget="_blank" class="secondaire">Aperçu</button>
+        <button type="submit" name="action" value="creer" class="secondaire" {{ "disabled" if existante }}>Créer la facture</button>
+        <button type="submit" name="action" value="creer_envoyer" {{ "disabled" if existante }}>Créer et préparer le message</button>
+      </div>
+    </section>
+    <section class="carte note">
+      <h3>À savoir</h3>
+      <p>L'aperçu ne consomme aucun numéro et n'enregistre rien.</p>
+      <p>« Créer la facture » attribue le numéro et enregistre le PDF dans 99-FACTURES/FACTURES_PROS.</p>
+      <p>« Créer et préparer le message » fait la même chose, puis ouvre la conversation du client dans Messages avec un court message et la facture en pièce jointe. Rien ne part tant que tu n'as pas cliqué sur « Envoyer ».</p>
+      <p>Une facture créée ne se modifie plus : elle se corrige par un avoir, depuis la page Factures.</p>
+    </section>
+  </div>
+</div>
+</form>
+{% endblock %}

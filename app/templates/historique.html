@@ -1,0 +1,57 @@
+{% extends "_cadre.html" %}
+{% block titre %}Commandes{% endblock %}
+{% block outils %}<form method="post" action="/commandes/historique/actualiser"><button type="submit" class="secondaire" title="Relit les dernières commandes sur Etsy">Relire sur Etsy</button></form>{% endblock %}
+{% block corps %}
+<form class="barre-recherche" method="get" action="/commandes/historique">
+  <input type="hidden" name="onglet" value="{{ onglet }}">
+  <input type="search" name="q" value="{{ q }}" aria-label="Rechercher une commande" placeholder="Nom, numéro de commande, numéro de suivi, e-mail, ville, pays, produit…" autofocus>
+  <button type="submit">Chercher</button>
+</form>
+<div class="onglets" role="tablist">
+  <a href="/commandes">À expédier{% set cm = compteurs_menu() %}{% if cm.commandes %} <b>{{ cm.commandes }}</b>{% endif %}</a>
+  <a href="/commandes/historique?onglet=expediees&q={{ q|urlencode }}" class="{{ 'on' if onglet == 'expediees' }}">Expédiées <span class="discret">{{ nb.expediees }}</span></a>
+  <a href="/commandes/historique?onglet=annulees&q={{ q|urlencode }}" class="{{ 'on' if onglet == 'annulees' }}">Annulées <span class="discret">{{ nb.annulees }}</span></a>
+  <a href="/commandes/historique?onglet=toutes&q={{ q|urlencode }}" class="{{ 'on' if onglet == 'toutes' }}">Toutes <span class="discret">{{ nb.toutes }}</span></a>
+</div>
+<div class="deux-colonnes large-gauche">
+  <section class="carte sans-marge">
+    {% if lignes %}
+    <table class="liste cliquable">
+      <tr><th>Commande</th><th>Date</th><th>Client</th><th>Articles</th><th>État</th><th>Suivi</th></tr>
+      {% for r in lignes %}
+      <tr class="{{ 'choisie' if choisie and r.rid == choisie.rid }}">
+        <td><a href="/commandes/historique?onglet={{ onglet }}&q={{ q|urlencode }}&rid={{ r.rid }}">n° {{ r.rid }}</a></td>
+        <td>{{ r.date }}</td><td>{{ r.nom }} · {{ r.pays }}</td><td>{{ r.articles }}</td>
+        <td><span class="etat {{ r.etat }}">{{ r.etat_libelle }}</span></td><td class="mono">{{ r.suivi }}</td></tr>
+      {% endfor %}
+    </table>
+    <p class="discret marge">{{ total }} commande(s){% if total > 200 %}, les 200 plus récentes sont affichées : précise la recherche{% endif %}.{% if ailleurs %} {{ ailleurs }} autre(s) résultat(s) dans <a href="/commandes/historique?onglet=toutes&q={{ q|urlencode }}">Toutes</a>.{% endif %}</p>
+    {% else %}
+    <p class="marge">{% if en_cours %}Lecture de l'historique sur Etsy en cours…{% elif q %}Aucune commande ne correspond à « {{ q }} ».{% if ailleurs %} {{ ailleurs }} résultat(s) dans <a href="/commandes/historique?onglet=toutes&q={{ q|urlencode }}">Toutes</a>.{% endif %}{% else %}Aucune commande ici.{% endif %}</p>
+    {% endif %}
+  </section>
+  {% if choisie %}
+  <aside class="carte" aria-label="Fiche de la commande">
+    <div class="tete"><h2>n° {{ choisie.rid }}</h2><span class="etat {{ choisie.etat }}">{{ choisie.etat_libelle }}</span></div>
+    <p><b>{{ choisie.articles }}</b><br><span class="discret">{{ choisie.date }}{% if choisie.total %} · {{ "%.2f"|format(choisie.total)|replace(".", ",") }} {{ choisie.devise }}{% if choisie.port %} + {{ "%.2f"|format(choisie.port)|replace(".", ",") }} de port{% endif %}{% endif %}{% if choisie.service_libelle %} · {{ choisie.service_libelle }}{% endif %}</span></p>
+    <h3>Adresse</h3><pre>{{ choisie.adresse }}</pre>
+    {% if choisie.email %}<p class="discret">{{ choisie.email }}</p>{% endif %}
+    <h3>Suivi</h3>
+    {% if choisie.suivi %}<p><span class="mono">{{ choisie.suivi }}</span> · <a href="https://www.laposte.fr/outils/suivre-vos-envois?code={{ choisie.suivi|urlencode }}" target="_blank" rel="noopener">Suivre le colis</a></p>{% else %}<p class="discret">Aucun numéro de suivi connu.</p>{% endif %}
+    {% if choisie.message %}<h3>Message à la commande</h3><p>{{ choisie.message }}</p>{% endif %}
+    {% if detail.autres %}<h3>Autres commandes de ce client</h3><p>{% for a in detail.autres %}<a href="/commandes/historique?onglet=toutes&rid={{ a.rid }}">n° {{ a.rid }}</a> ({{ a.date }}){{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+    <div class="actions">
+      {% if detail.conv %}<a class="bouton" href="/messages?c={{ detail.conv.id|urlencode }}&filtre=toutes">Voir la conversation</a>{% endif %}
+      {% if choisie.etat == "a_expedier" %}<a class="bouton" href="/commandes#c{{ choisie.rid }}">Préparer l'envoi</a>{% endif %}
+      {% if choisie.n_facture %}<a class="bouton secondaire" href="/facture/{{ choisie.rid }}">Proforma</a>{% endif %}
+      {% if detail.facture_pro %}<a class="bouton secondaire" href="/facture-pro/{{ detail.facture_pro.numero }}" target="_blank" rel="noopener">Facture {{ detail.facture_pro.numero }}</a>{% if detail.facture_pro.envoi and detail.facture_pro.envoi.startswith("envoyée") %} <span class="pastille statut">{{ detail.facture_pro.envoi }}</span>{% else %}<form method="post" action="/facture-pro/{{ detail.facture_pro.numero }}/envoyer" style="display:inline"><input type="hidden" name="retour" value="/commandes/historique?onglet=toutes&rid={{ choisie.rid }}"><button type="submit" class="secondaire">Préparer le message au client</button></form>{% endif %}
+      {% else %}<a class="bouton secondaire" href="/commande/{{ choisie.rid }}/facture">Créer une facture pro</a>{% endif %}
+      {% if choisie.etat != "annulee" %}<a class="bouton danger" href="/commande/{{ choisie.rid }}/annuler">Annuler la commande</a>{% endif %}
+    </div>
+    {% if detail.journal %}<h3 style="margin-top:14px">Historique dans l'outil</h3>
+    <ul class="journal">{% for j in detail.journal %}<li><span class="discret">{{ j.quand|joli }}</span> {{ j.detail }}</li>{% endfor %}</ul>{% endif %}
+    <p class="discret"><a href="{{ detail.url_etsy }}" target="_blank" rel="noopener">Ouvrir sur Etsy</a></p>
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

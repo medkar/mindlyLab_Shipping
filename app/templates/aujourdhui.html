@@ -1,0 +1,68 @@
+{% extends "_cadre.html" %}
+{% block titre %}Aujourd'hui{% endblock %}
+{% block outils %}<form method="post" action="/actualiser"><button type="submit">Actualiser</button></form>{% endblock %}
+{% block corps %}
+<h3>À faire maintenant</h3>
+<div class="taches">
+  <div class="carte tache">
+    <div class="chiffre"><strong>{{ a_preparer|length }}</strong> commande(s) à préparer</div>
+    <p class="discret">{% for s, n in par_service.items() %}{{ n }} en {{ s }}{{ ", " if not loop.last }}{% else %}Rien à expédier pour l'instant.{% endfor %}</p>
+    <a class="bouton {{ 'etsy' if a_preparer }}" href="/commandes">Préparer les commandes</a>
+  </div>
+  <div class="carte tache">
+    <div class="chiffre"><strong>{{ convs|length }}</strong> message(s) sans réponse</div>
+    <p class="discret">{% if convs %}Une réponse est proposée pour chacun dès que l'analyse est finie.{% else %}Clique sur « Relever » dans Messages pour lire la boîte Etsy.{% endif %}</p>
+    <a class="bouton" href="/messages">{{ "Répondre" if convs else "Ouvrir les messages" }}</a>
+  </div>
+  <div class="carte tache">
+    <div class="chiffre"><strong>{{ a_envoyer|length }}</strong> suivi(s) à envoyer sur Etsy</div>
+    <p class="discret">{% if a_envoyer %}Étiquettes créées, numéros remontés. Il reste à choisir la date de dépôt.{% else %}Aucun numéro de suivi en attente.{% endif %}</p>
+    <a class="bouton secondaire" href="/commandes">Envoyer les suivis</a>
+  </div>
+  <div class="carte tache {{ 'alerte' if en_retard }}">
+    <div class="chiffre"><strong>{{ en_retard|length }}</strong> commande(s) à expédier d'ici demain</div>
+    <p class="discret">{% for r in en_retard %}n° {{ r.rid }}, date limite Etsy le {{ r.echeance.strftime("%d/%m") }}{{ " · " if not loop.last }}{% else %}Aucune date limite d'expédition proche.{% endfor %}</p>
+    <a class="bouton secondaire" href="/commandes">Voir les commandes</a>
+  </div>
+</div>
+<div class="deux-colonnes">
+  <section class="carte">
+    <h3>Cubes à préparer</h3>
+    {% if cubes %}
+    <div class="recap-cubes">
+      {% for x in cubes %}<div class="cube">{% if x.p %}<img src="/photo/{{ x.p }}" alt="">{% endif %}<b>{{ x.q }} × {{ x.l }}</b></div>{% endfor %}
+    </div>
+    {% else %}<p class="discret">Aucun cube à préparer.</p>{% endif %}
+    <h3 style="margin-top:18px">Commandes à expédier</h3>
+    {% if commandes %}
+    <table class="liste">
+      <tr><th>Commande</th><th>Client</th><th>Articles</th><th>Service</th><th>État</th></tr>
+      {% for c in commandes %}
+      <tr><td><a href="/commandes#c{{ c.etsy_receipt_id }}">n° {{ c.etsy_receipt_id }}</a></td>
+        <td>{{ c.etsy_nom }} · {{ c.pays_iso }}</td>
+        <td>{% for a in c.articles_prepa %}{{ a.q }} × {{ a.l }}{{ ", " if not loop.last }}{% endfor %}</td>
+        <td><span class="pastille {{ c.service }}">{{ c.service_libelle }}</span></td>
+        <td>{% if c.suivi_envoye_le %}suivi envoyé{% elif c.n_suivi %}étiquette créée{% else %}{{ c.statut }}{% endif %}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="discret">Aucune commande à expédier.</p>{% endif %}
+  </section>
+  <div>
+    <section class="carte">
+      <h3>À surveiller</h3>
+      {% set faibles = avis|selectattr("note", "le", 3)|list %}
+      {% for a in faibles[:3] %}<p><span class="pastille delivengo">avis {{ a.note }}/5</span> {{ a.date }} : {{ a.texte or "sans commentaire" }}</p>{% endfor %}
+      {% set bons = avis|selectattr("note", "ge", 4)|list %}
+      {% if bons %}<p><span class="pastille coliship">avis</span> {{ bons|length }} avis à 4 ou 5 étoiles parmi les {{ avis|length }} derniers.</p>{% endif %}
+      {% for a in actions %}<p><span class="pastille statut">Claude</span> {{ {"releve": "Relève des messages", "reponse": "Envoi d'une réponse", "annulation": "Annulation à confirmer sur Etsy"}[a.genre] }} en cours depuis {{ a.cree_le|joli }}.</p>{% endfor %}
+      {% if lots_chrome %}<p><span class="pastille statut">Claude</span> {{ lots_chrome|length }} lot(s) d'étiquettes en cours dans Chrome. <a href="/commandes">Voir</a></p>{% endif %}
+      {% if not faibles and not bons and not actions and not lots_chrome %}<p class="discret">Rien à signaler.</p>{% endif %}
+    </section>
+    <section class="carte">
+      <h3>Cette semaine</h3>
+      <div class="chiffres"><div><strong>{{ semaine.n }}</strong><span class="discret">commande(s)</span></div>
+      <div><strong>{{ "%.2f"|format(semaine.ventes)|replace(".", ",") }} €</strong><span class="discret">d'articles vendus</span></div></div>
+    </section>
+  </div>
+</div>
+{% endblock %}

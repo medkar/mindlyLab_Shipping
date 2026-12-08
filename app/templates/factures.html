@@ -1,0 +1,61 @@
+{% extends "_cadre.html" %}
+{% block titre %}Factures pour clients pro{% endblock %}
+{% block corps %}
+<div class="deux-colonnes large-gauche">
+  <div>
+    <section class="carte sans-marge">
+      {% if factures %}
+      <table class="liste">
+        <thead><tr><th>Numéro</th><th>Date</th><th>Client</th><th>Commande</th><th style="text-align:right">Total</th><th></th></tr></thead>
+        <tbody>
+        {% for x in factures %}
+        <tr>
+          <td><a href="/facture-pro/{{ x.numero }}" target="_blank" rel="noopener"><b>{{ x.numero }}</b></a></td>
+          <td>{{ x.date_facture[8:10] }}/{{ x.date_facture[5:7] }}/{{ x.date_facture[0:4] }}</td>
+          <td>{{ x.client }}</td>
+          <td>{% if x.receipt_id %}<a href="/commandes/historique?onglet=toutes&rid={{ x.receipt_id }}">n° {{ x.receipt_id }}</a>{% endif %}</td>
+          <td style="text-align:right;white-space:nowrap">{{ "%.2f"|format(x.total)|replace(".", ",") }} {{ "€" if x.devise == "EUR" else x.devise }}</td>
+          <td>
+            {% if x.genre == "avoir" %}<span class="pastille statut">avoir sur {{ x.origine }}</span>
+            {% elif x.annulee_par %}<span class="pastille statut">annulée par {{ x.annulee_par }}</span>
+            {% else %}
+            {% if x.envoi and x.envoi.startswith("envoyée") %}<span class="pastille statut">{{ x.envoi }}</span>
+            {% elif x.receipt_id %}
+            {% if x.envoi %}<p class="discret">{{ "envoi en cours" if x.envoi == "en cours" else x.envoi }}</p>{% endif %}
+            <form method="post" action="/facture-pro/{{ x.numero }}/envoyer"><button type="submit">Préparer le message au client</button></form>
+            {% endif %}
+            <details><summary>Annuler par un avoir</summary>
+              <form method="post" action="/facture-pro/{{ x.numero }}/avoir" class="formulaire" style="margin-top:8px">
+                <p class="discret">Une facture créée ne se modifie pas. L'avoir l'annule, puis tu peux refaire une facture pour la commande.</p>
+                <label class="ligne"><input type="checkbox" name="confirme" value="oui" required> Je veux annuler la facture {{ x.numero }}</label>
+                <button type="submit" class="danger">Créer l'avoir</button>
+              </form>
+            </details>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="marge discret">Aucune facture pro pour l'instant. Pour en créer une, ouvre une commande (ou la conversation du client) et clique sur « Créer une facture pro ».</p>
+      {% endif %}
+    </section>
+    <p class="discret">Les fichiers sont enregistrés dans {{ dossier }}</p>
+    <p class="discret">« Préparer le message au client » ouvre la conversation dans Messages, avec un court message dans la langue de la facture et le PDF en pièce jointe. Rien ne part tant que tu n'as pas cliqué sur « Envoyer ».</p>
+  </div>
+  <form class="carte formulaire" method="post" action="/factures/reglages">
+    <h3>Tes informations sur la facture</h3>
+    <label>Nom commercial <input type="text" name="nom_commercial" value="{{ vendeur.nom_commercial }}"></label>
+    <label>Nom légal, suivi de « EI » <input type="text" name="nom_legal" value="{{ vendeur.nom_legal }}"></label>
+    <label>Adresse <textarea name="adresse" rows="3">{{ vendeur.adresse }}</textarea></label>
+    <label>SIRET <input type="text" name="siret" value="{{ vendeur.siret }}"></label>
+    <label>E-mail <input type="text" name="email" value="{{ vendeur.email }}"></label>
+    <label>Téléphone <input type="text" name="telephone" value="{{ vendeur.telephone }}"></label>
+    <p class="discret">Coordonnées bancaires : facultatives, la facture est déjà payée via Etsy. Laisse vide pour ne pas les imprimer.</p>
+    <label>IBAN <input type="text" name="iban" value="{{ vendeur.iban }}" autocomplete="off"></label>
+    <label>BIC <input type="text" name="bic" value="{{ vendeur.bic }}" autocomplete="off"></label>
+    <div class="actions droite"><button type="submit">Enregistrer</button></div>
+  </form>
+</div>
+{% endblock %}

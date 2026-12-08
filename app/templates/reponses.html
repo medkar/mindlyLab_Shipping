@@ -1,0 +1,38 @@
+{% extends "_cadre.html" %}
+{% block titre %}Réponses types{% endblock %}
+{% block outils %}<a class="bouton" href="/reponses?nouveau=1">Nouveau type</a>{% endblock %}
+{% block corps %}
+<p class="discret">Chaque type associe une situation à reconnaître et la réponse à préremplir. L'IA lit le message du client, choisit le type qui correspond, traduit la réponse dans la langue du message et remplit les champs entre crochets. Si aucun type ne correspond, elle rédige une réponse libre.</p>
+<div class="deux-colonnes large-droite">
+  <section aria-label="Types de réponses">
+    {% for x in types %}
+    <a class="conv {{ 'on' if t and x.id == t.id }} {{ 'inactif' if not x.actif }}" href="/reponses?t={{ x.id }}">
+      <span class="ligne1"><b>{{ x.nom }}</b><span class="discret">{{ "archivé" if not x.actif else "utilisé %d fois"|format(x.utilisations) }}</span></span>
+      <span class="extrait">{{ x.quand }}</span></a>
+    {% endfor %}
+  </section>
+  <form class="carte formulaire" method="post" action="/reponses">
+    <input type="hidden" name="id" value="{{ t.id if t else '' }}">
+    <label>Nom du type<input type="text" name="nom" value="{{ t.nom if t else '' }}" required></label>
+    <label>Quand l'utiliser, décrit en français<textarea name="quand" rows="2" required>{{ t.quand if t else "" }}</textarea></label>
+    <label>Ce que la réponse doit dire, en français<textarea name="texte_fr" rows="6" required>{{ t.texte_fr if t else "" }}</textarea></label>
+    <p class="discret">Champs remplis automatiquement : <code>[prénom]</code> <code>[n° de commande]</code> <code>[n° de suivi]</code> <code>[lien de suivi]</code> <code>[date d'envoi]</code> <code>[produit]</code></p>
+    <fieldset><legend>Fidélité au texte</legend>
+      <label class="ligne"><input type="radio" name="fidelite" value="exact" {{ "checked" if not t or t.fidelite == "exact" }}> Traduire tel quel, sans rien ajouter</label>
+      <label class="ligne"><input type="radio" name="fidelite" value="adapter" {{ "checked" if t and t.fidelite == "adapter" }}> S'en inspirer et adapter au message reçu</label></fieldset>
+    <div class="essai">
+      <h3>Essayer sur un message</h3>
+      <input type="text" name="essai" aria-label="Message d'essai" placeholder="Colle ici un message de client, dans n'importe quelle langue" value="{{ essai.message if essai else '' }}">
+      {% if essai %}
+      <p>{% if essai.type %}<span class="pastille coliship">type reconnu : {{ essai.type }}</span>{% else %}<span class="pastille statut">aucun type reconnu, réponse libre</span>{% endif %} <span class="pastille statut">{{ noms_langues.get(essai.langue, essai.langue) }}</span></p>
+      <p>{{ essai.reponse }}</p>{% if essai.reponse_fr %}<p class="traduction"><b>Traduction :</b> {{ essai.reponse_fr }}</p>{% endif %}
+      {% endif %}
+      <button name="action" value="essayer" class="secondaire">Enregistrer et essayer</button>
+    </div>
+    <div class="actions droite">
+      {% if t and t.actif %}<button name="action" value="archiver" class="danger" formnovalidate>Archiver ce type</button>{% endif %}
+      <button name="action" value="enregistrer" class="etsy">Enregistrer</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>{% block titre %}{% endblock %} · Mindly Lab</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/style.css?v={{ v }}">
+</head>
+<body class="avec-menu">
+{% include "_menu.html" %}
+<header>
+  <h1>{{ self.titre() }}</h1>
+  <form class="recherche" action="/recherche" method="get" role="search">
+    <input type="search" name="q" aria-label="Recherche" placeholder="Rechercher une commande, un client, un numéro de suivi…">
+  </form>
+  {% block outils %}{% endblock %}
+</header>
+<main class="large">
+{% if message %}<p class="bandeau ok">{{ message }}</p>{% endif %}
+{% if erreur %}<p class="bandeau ko">{{ erreur }}</p>{% endif %}
+{% if travail_en_cours %}<p class="bandeau info">Travail en cours en arrière-plan, la page se met à jour toute seule.</p>{% endif %}
+{% block corps %}{% endblock %}
+</main>
+<script>
+  // Recharge la page quand un travail en arriere-plan a avance, sauf si un texte est en cours de saisie.
+  let version = {{ version }}, saisie = false;
+  document.addEventListener("input", () => { saisie = true; });
+  async function suivre() {
+    try {
+      const e = await (await fetch("/etat/gestion", { cache: "no-store" })).json();
+      if (e.version !== version && !saisie) { location.reload(); return; }
+    } catch (x) {}
+    setTimeout(suivre, 4000);
+  }
+  setTimeout(suivre, 4000);
+  // Boutons « Traduire » : affichent ou masquent la traduction placee juste apres.
+  document.querySelectorAll("[data-traduire]").forEach(b => b.addEventListener("click", () => {
+    const cible = document.getElementById(b.dataset.traduire);
+    cible.hidden = !cible.hidden;
+    b.textContent = cible.hidden ? "Traduire" : "Masquer la traduction";
+  }));
+</script>
+</body>
+</html>

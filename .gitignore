@@ -1,0 +1,7 @@
+# Données de travail : commandes, messages et pièces de clients, jamais dans le dépôt
+exports/
+messages/
+coliship/
+archives/
+__pycache__/
+*.pyc

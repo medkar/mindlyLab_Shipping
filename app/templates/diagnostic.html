@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Diagnostic Etsy</title><link rel="stylesheet" href="/static/style.css?v={{ v }}"></head>
+<body>
+<header><h1>Diagnostic : ce que l'API Etsy renvoie</h1><a class="discret" href="/commandes">Retour aux commandes</a></header>
+<main>
+  <section class="carte">
+    <p>Saisis un numéro de commande Etsy. La page affiche uniquement les champs liés aux cadeaux, messages et fichiers, puis la liste des noms de champs disponibles, sans l'adresse du client. Lecture seule.</p>
+    <form method="get" action="/diagnostic" class="actions">
+      <label>N° de commande <input name="n" value="{{ n }}" style="width:160px"></label>
+      <button>Lire</button>
+    </form>
+    {% if erreur %}<p class="bandeau ko">{{ erreur }}</p>{% endif %}
+  </section>
+  {% if cles %}
+  <section class="carte">
+    <h2>Champs cadeau, message, fichier</h2>
+    <table class="journal">
+      {% for k, v in trouves %}<tr><td><code>{{ k }}</code></td><td style="white-space:pre-wrap">{{ v }}</td></tr>{% endfor %}
+    </table>
+  </section>
+  <section class="carte" id="montants">
+    <h2>Montants et devises</h2>
+    <table class="journal">
+      {% for k, v in montants %}<tr><td><code>{{ k }}</code></td><td>{{ v }}</td></tr>{% endfor %}
+    </table>
+  </section>
+  <details class="carte"><summary>Tous les noms de champs renvoyés ({{ cles|length }})</summary>
+    <p style="font:13px Consolas, monospace; line-height:1.7">{{ cles|join(" · ") }}</p>
+  </details>
+  {% endif %}
+</main>
+</body>
+</html>

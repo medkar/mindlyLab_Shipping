@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Essai de l'analyse d'adresses</title>
+<link rel="stylesheet" href="/static/style.css?v={{ v }}">
+</head>
+<body>
+<header>
+  <h1>Essai de l'analyse d'adresses</h1>
+  <a class="discret" href="/commandes">Retour aux commandes</a>
+</header>
+<main>
+  <section class="carte">
+    <p>Cette page rejoue l'analyse sur les commandes dont tu donnes le numéro et, si tu le souhaites, sur tes dernières commandes déjà expédiées. Rien n'est enregistré et rien n'est modifié sur Etsy. Les commandes vers les États-Unis sont laissées de côté.</p>
+    <form method="post" action="/essai" class="actions">
+      <label>Commandes à tester (numéros) <input name="en_plus" value="{{ en_plus }}" style="width:300px"></label>
+      <label>Plus les dernières commandes expédiées <input name="nombre" value="0" size="3" style="width:60px"></label>
+      <button {% if en_cours %}disabled{% endif %}>Lancer l'essai</button>
+    </form>
+    {% if en_cours %}<p class="bandeau info">Analyse en cours : {{ fait }} sur {{ total or "?" }}. La page se met à jour toute seule.</p>{% endif %}
+    {% if erreur %}<p class="bandeau ko">{{ erreur }}</p>{% endif %}
+    {% if resultats and not en_cours %}<p class="bandeau ok">{{ resultats|length }} adresse(s) analysée(s), dont {{ nb_alertes }} avec un point à vérifier. </p>
+    <div class="resume">
+      <div class="evidence cadeau"><strong>{{ nb_cadeaux }}</strong> avec message cadeau</div>
+      <div class="evidence boite"><strong>{{ nb_mentions }}</strong> avec mention sur la boîte</div>
+    </div>
+    <p class="discret">Ordre d'affichage : messages cadeau, puis mentions sur la boîte, puis adresses à vérifier.</p>{% endif %}
+  </section>
+
+  {% for c in resultats_tries %}
+  <article class="carte commande {{ c.service }}">
+    <div class="tete">
+      <div><a class="num" href="https://www.etsy.com/your/orders/sold?order_id={{ c.etsy_receipt_id }}" target="_blank" rel="noopener" title="Ouvrir la commande sur Etsy">n° {{ c.etsy_receipt_id }}</a><span class="discret">{{ c.date_commande }} · {{ c.pays_iso }}</span></div>
+      <div><span class="pastille {{ c.service }}">{{ c.service_libelle }}</span></div>
+    </div>
+    {% if c.a_message_cadeau %}
+    <div class="evidence cadeau"><strong>Message cadeau</strong> Cette commande a un message cadeau : télécharge la gift card sur Etsy et joins-la au colis. <a class="lien-etsy" href="https://www.etsy.com/your/orders/sold?order_id={{ c.etsy_receipt_id }}" target="_blank" rel="noopener">Ouvrir la commande sur Etsy</a></div>
+    {% endif %}
+    {% if c.mention_boite %}
+    <div class="evidence boite"><strong>À écrire sur la boîte</strong> <span class="texte-boite">{{ c.mention_boite }}</span> <a class="lien-etsy" href="https://www.etsy.com/your/orders/sold?order_id={{ c.etsy_receipt_id }}" target="_blank" rel="noopener">Ouvrir la commande sur Etsy</a></div>
+    {% endif %}
+    <div class="corps">
+      <div>
+        <h3>Adresse Etsy (d'origine)</h3>
+        <pre>{{ c.adresse_brute }}</pre>
+        {% if c.alertes %}<h3>À vérifier</h3><ul class="alertes">{% for a in c.alertes %}<li>{{ a }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      <div>
+        <h3>Découpage proposé</h3>
+        <table class="champs">
+          {% if c.civilite %}<tr><th>Civilité</th><td>{{ c.civilite }}</td></tr>{% endif %}
+          <tr><th>Prénom</th><td>{{ c.prenom }}</td></tr>
+          <tr><th>Nom</th><td>{{ c.nom }}</td></tr>
+          <tr><th>Société</th><td>{{ c.societe }}{% if c.professionnel %} (professionnel){% endif %}</td></tr>
+          <tr><th>Numéro et rue</th><td>{{ c.numero_voie }}</td></tr>
+          <tr><th>Bâtiment</th><td>{{ c.batiment }}</td></tr>
+          <tr><th>Complément</th><td>{{ c.complement }}</td></tr>
+          <tr><th>Code postal</th><td>{{ c.code_postal }}</td></tr>
+          <tr><th>Commune</th><td>{{ c.commune }}</td></tr>
+          <tr><th>État</th><td>{{ c.etat_province }}</td></tr>
+        </table>
+        {% if c.proforma_requise and c.adresse_analysee %}
+        <p class="ligne-proforma">Proforma requise. <a href="/essai/apercu/{{ c.etsy_receipt_id }}" target="_blank">Voir l'aperçu de la proforma</a></p>
+        {% endif %}
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+</main>
+{% if en_cours %}
+<script>
+  let fait = {{ fait }};
+  async function suivre() {
+    try {
+      const e = await (await fetch("/essai/etat")).json();
+      if (!e.en_cours || e.fait !== fait) { location.reload(); return; }
+    } catch (err) {}
+    setTimeout(suivre, 3000);
+  }
+  setTimeout(suivre, 2500);
+</script>
+{% endif %}
+</body>
+</html>

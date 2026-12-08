@@ -1,0 +1,28 @@
+# Mentions à écrire sur la boîte, par pays de destination (code ISO à 2 lettres).
+# L'outil affiche ce texte en évidence sur chaque commande du pays concerné.
+# Tu peux modifier, ajouter ou supprimer des pays : le changement est pris en compte
+# dès que tu actualises la page de l'outil.
+# Dans un texte, {valeur} est remplacé par la valeur des articles de la commande
+# et {total} par la valeur des articles plus les frais de port.
+# Source des textes de départ : aide Etsy « Custom Fees and Physical VAT Collection »
+# https://help.etsy.com/hc/en-us/articles/360000337247 (lue le 7 décembre 2026).
+
+[GB]
+texte = "VAT 370 6004 28 + la valeur en livres indiquée sur la commande Etsy (articles : {valeur})"
+
+[SG]
+# Texte exact de la page de commande Etsy (commande lue le 7 décembre 2026).
+texte = "GST paid – 400 SGD   et   SG M90373362R"
+
+# Pas de mention sur la boîte pour ces pays (Mehdi, 7 décembre 2026). Lignes gardées pour mémoire.
+# [NO]
+# texte = "VOEC 2021137"
+
+# [CH]
+# texte = "Etsy - UID VAT: CHE-373.086.513"
+
+# [NZ]
+# texte = "Etsy IRD 122-669-181 - GST applied"
+
+# [AU]
+# texte = "Etsy ARN 3000 0920 7152"

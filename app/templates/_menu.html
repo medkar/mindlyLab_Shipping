@@ -1,0 +1,17 @@
+{% set cm = compteurs_menu() %}
+<nav class="menu" aria-label="Menu principal">
+  <div class="marque">Mindly Lab</div>
+  <a href="/" class="{{ 'on' if menu == 'accueil' }}"><span>Aujourd'hui</span></a>
+  <a href="/commandes" class="{{ 'on' if menu == 'commandes' }}"><span>Commandes</span>{% if cm.commandes %}<b>{{ cm.commandes }}</b>{% endif %}</a>
+  <a href="/messages" class="{{ 'on' if menu == 'messages' }}"><span>Messages</span>{% if cm.messages %}<b>{{ cm.messages }}</b>{% endif %}</a>
+  <a href="/reponses" class="{{ 'on' if menu == 'reponses' }}"><span>Réponses types</span></a>
+  <a href="/factures" class="{{ 'on' if menu == 'factures' }}"><span>Factures</span></a>
+  <a href="/produits" class="{{ 'on' if menu == 'produits' }}"><span>Produits</span></a>
+  <div class="pied">
+    {% if derniere_recup %}<span>Etsy lu le {{ derniere_recup }}</span>{% endif %}
+    <a href="/photos">Photos des produits</a>
+    <a href="/essai">Tester l'analyse</a>
+    <a href="/diagnostic">Diagnostic Etsy</a>
+    <a href="/redemarrer">Redémarrer l'outil</a>
+  </div>
+</nav>

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Photos des produits</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/style.css?v={{ v }}">
+</head>
+<body>
+<header>
+  <h1>Photos des produits</h1>
+  <a class="nav" href="/commandes">Retour aux commandes</a>
+</header>
+<main>
+  <section class="carte">
+    <p>Une photo par combinaison. Clique sur une case pour choisir un fichier, ou fais-y glisser une image. La photo est réduite puis enregistrée dans le dossier <code>photos</code> de l'outil. Une photo remplacée n'est pas supprimée : elle part dans <code>photos\archives</code>.</p>
+    <p><strong id="compte">{{ presentes }}</strong> photo(s) sur {{ total }}.</p>
+    <p class="bandeau ko" id="erreur" hidden></p>
+  </section>
+  {% for m in modeles %}
+  <section class="carte">
+    <h2>{{ m.nom }}</h2>
+    <div class="grille-photos">
+      {% for c in m.cases %}
+      <label class="case-photo {% if not c.presente %}vide{% endif %}" id="{{ c.cle }}" data-cle="{{ c.cle }}">
+        <span class="image">{% if c.presente %}<img src="/photo/{{ c.cle }}?t={{ t }}" alt="">{% else %}<span class="invite">Déposer la photo ici</span>{% endif %}</span>
+        <span class="libelle">{{ c.libelle or "modèle unique" }}</span>
+        <span class="discret">{{ c.cle }}</span>
+        <input type="file" accept="image/jpeg,image/png,image/webp" hidden>
+      </label>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+</main>
+<script>
+const COTE_MAX = 1400;
+const zoneErreur = document.getElementById("erreur");
+function erreur(texte) { zoneErreur.textContent = texte; zoneErreur.hidden = !texte; }
+
+// Reduit l'image dans le navigateur (les originaux font plusieurs Mo), puis l'envoie.
+async function reduire(fichier) {
+  const image = await createImageBitmap(fichier);
+  const echelle = Math.min(1, COTE_MAX / Math.max(image.width, image.height));
+  const toile = document.createElement("canvas");
+  toile.width = Math.round(image.width * echelle);
+  toile.height = Math.round(image.height * echelle);
+  const ctx = toile.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, toile.width, toile.height);
+  ctx.drawImage(image, 0, 0, toile.width, toile.height);
+  return await new Promise(ok => toile.toBlob(ok, "image/jpeg", 0.88));
+}
+
+async function deposer(caseP, fichier) {
+  erreur("");
+  if (!fichier || !fichier.type.startsWith("image/")) { erreur("Ce fichier n'est pas une image."); return; }
+  caseP.classList.add("envoi");
+  try {
+    let corps;
+    try { corps = await reduire(fichier); } catch (e) { corps = fichier; }
+    const r = await fetch("/photo/" + caseP.dataset.cle, { method: "PUT", body: corps });
+    if (!r.ok) { erreur((await r.json()).erreur || "L'enregistrement a échoué."); return; }
+    const etaitVide = caseP.classList.contains("vide");
+    caseP.querySelector(".image").innerHTML = '<img alt="" src="/photo/' + caseP.dataset.cle + "?t=" + Date.now() + '">';
+    caseP.classList.remove("vide");
+    if (etaitVide) { const c = document.getElementById("compte"); c.textContent = Number(c.textContent) + 1; }
+  } catch (e) {
+    erreur("L'enregistrement a échoué : " + e);
+  } finally {
+    caseP.classList.remove("envoi");
+  }
+}
+
+document.querySelectorAll(".case-photo").forEach(caseP => {
+  const champ = caseP.querySelector("input");
+  champ.addEventListener("change", () => { deposer(caseP, champ.files[0]); champ.value = ""; });
+  caseP.addEventListener("dragover", e => { e.preventDefault(); caseP.classList.add("survol"); });
+  caseP.addEventListener("dragleave", () => caseP.classList.remove("survol"));
+  caseP.addEventListener("drop", e => { e.preventDefault(); caseP.classList.remove("survol"); deposer(caseP, e.dataTransfer.files[0]); });
+});
+// Une image lachee a cote d'une case ne doit pas remplacer la page.
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => e.preventDefault());
+</script>
+</body>
+</html>
