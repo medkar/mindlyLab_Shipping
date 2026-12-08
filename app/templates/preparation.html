@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Préparation des colis · Mindly Lab</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/style.css?v={{ v }}">
+</head>
+<body class="prepa">
+<div class="pr-haut">
+  <span class="pr-titre" id="pr-titre">Avant les colis : sortir le stock</span>
+  <div class="pr-barre"><div id="pr-avance"></div></div>
+  <a class="bouton secondaire" href="/commandes">Quitter</a>
+</div>
+
+<main class="pr-ecrans">
+  <section class="ecran" data-ecran="stock">
+    <div class="pr-boite">
+      <h1>{{ total }} cubes à sortir <span class="discret">pour {{ colis|length }} colis{% if nb_verifier %}, dont {{ nb_verifier }} en attente d'adresse{% endif %}</span></h1>
+      <div class="pr-stock">
+        {% for s in stock %}
+        <label class="pr-modele">
+          <span class="pr-photo">{% if s.photo %}<img src="/photo/{{ s.photo }}" alt="">{% endif %}<b class="pastille-qte{{ ' plusieurs' if s.quantite > 1 }}">×{{ s.quantite }}</b></span>
+          <span class="pr-libelle">{{ s.libelle }}</span>
+          <span class="pr-sorti"><input type="checkbox" data-sorti="{{ s.libelle }}"> sorti</span>
+        </label>
+        {% endfor %}
+      </div>
+      <div class="pr-rappels">
+        {% if compte.cadeau %}<span class="r-cadeau">{{ compte.cadeau }} carte{{ "s" if compte.cadeau > 1 }} cadeau à imprimer</span>{% endif %}
+        {% if compte.boite %}<span class="r-boite">{{ compte.boite }} boîte{{ "s" if compte.boite > 1 }} à annoter</span>{% endif %}
+        {% if compte.proforma %}<span class="r-proforma">{{ compte.proforma }} proforma{{ "s" if compte.proforma > 1 }} à glisser dans un colis</span>{% endif %}
+      </div>
+    </div>
+  </section>
+
+  {% for c in colis %}
+  <section class="ecran" data-ecran="c{{ c.etsy_receipt_id }}" hidden>
+    <div class="pr-boite pr-colis">
+      <div class="pr-gauche">
+        <div class="pr-photos">
+          {% for a in c.articles %}
+          <figure>
+            <span class="pr-photo grande">{% if a.photo_presente %}<img src="/photo/{{ a.photo }}" alt="">{% endif %}<b class="pastille-qte{{ ' plusieurs' if a.quantite > 1 }}">×{{ a.quantite }}</b></span>
+            <figcaption>{{ a.libelle_prepa }}</figcaption>
+          </figure>
+          {% endfor %}
+        </div>
+        <p class="pr-total">{{ c.nb_cubes }} cube{{ "s" if c.nb_cubes > 1 }} dans ce colis</p>
+        {% for r in c.rappels %}<p class="pr-rappel r-{{ r.genre }}">{{ r.texte }}</p>{% endfor %}
+      </div>
+      <div class="pr-droite">
+        <span class="pr-etiq-titre">ADRESSE DE LIVRAISON</span>
+        <p class="pr-adresse"><strong>{{ c.prenom }} {{ c.nom }}</strong>{% if c.societe %}<br>{{ c.societe }}{% endif %}<br>{{ c.numero_voie }}{% if c.batiment %}<br>{{ c.batiment }}{% endif %}{% if c.complement %}<br>{{ c.complement }}{% endif %}<br><strong>{{ c.code_postal }} {{ c.commune }}</strong><br>{{ c.pays_iso }}</p>
+        {% if c.fin_suivi %}
+        <div class="pr-etiquette">
+          <span>Étiquette à coller : {{ c.service_libelle }}, finit par</span>
+          <strong class="mono">{{ c.fin_suivi }}</strong>
+          {% if c.service == "coliship" and etiquette_conservee(c.n_suivi) %}
+          <form method="post" action="/etiquette/{{ c.n_suivi }}/reimprimer"><input type="hidden" name="rid" value="{{ c.etsy_receipt_id }}"><button class="lien">Réimprimer cette étiquette</button></form>
+          {% endif %}
+        </div>
+        {% elif c.etape == "verifier" %}
+        <div class="pr-etiquette attente"><span>Pas encore d'étiquette : {{ c.raisons[0] if c.raisons else "fiche à vérifier" }}</span>
+          <a href="/commandes#c{{ c.etsy_receipt_id }}">Ouvrir la fiche</a></div>
+        {% else %}
+        <div class="pr-etiquette attente"><span>Pas encore d'étiquette : elle arrivera avec « Tout traiter ».</span></div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+  {% endfor %}
+</main>
+
+<div class="pr-bas">
+  <button type="button" class="secondaire pr-nav" id="pr-precedent">‹ Précédent</button>
+  <div class="pr-pastilles" id="pr-pastilles">
+    {% for c in colis %}<span data-pastille="c{{ c.etsy_receipt_id }}" class="{{ 'attente' if c.etape == 'verifier' }}"></span>{% endfor %}
+  </div>
+  <span class="discret">Espace = emballé</span>
+  <button type="button" class="pr-nav principal" id="pr-suivant">C'est sorti, premier colis ›</button>
+</div>
+
+<script>
+  // Un ecran a la fois. « Emballe » est garde dans le navigateur pour la journee.
+  const ecrans = [...document.querySelectorAll(".ecran")];
+  const cle = "emballes-" + new Date().toISOString().slice(0, 10);
+  const emballes = new Set(JSON.parse(localStorage.getItem(cle) || "[]"));
+  let i = 0;
+  function afficher(n) {
+    i = Math.max(0, Math.min(ecrans.length - 1, n));
+    ecrans.forEach((e, k) => { e.hidden = k !== i; });
+    const nb = ecrans.length - 1;
+    document.getElementById("pr-titre").textContent = i === 0 ? "Avant les colis : sortir le stock" : "Colis " + i + " sur " + nb;
+    document.getElementById("pr-avance").style.width = (nb ? (emballes.size / nb) * 100 : 0) + "%";
+    document.getElementById("pr-precedent").disabled = i === 0;
+    const suivant = document.getElementById("pr-suivant");
+    suivant.textContent = i === 0 ? "C'est sorti, premier colis ›" : (i === nb ? "Emballé, terminer" : "Emballé, colis suivant ›");
+    document.querySelectorAll("[data-pastille]").forEach(p => {
+      p.classList.toggle("fait", emballes.has(p.dataset.pastille));
+      p.classList.toggle("ici", p.dataset.pastille === ecrans[i].dataset.ecran);
+    });
+  }
+  function avancer() {
+    if (i > 0) { emballes.add(ecrans[i].dataset.ecran); localStorage.setItem(cle, JSON.stringify([...emballes])); }
+    if (i === ecrans.length - 1) { location.href = "/commandes"; return; }
+    afficher(i + 1);
+  }
+  document.getElementById("pr-suivant").addEventListener("click", avancer);
+  document.getElementById("pr-precedent").addEventListener("click", () => afficher(i - 1));
+  document.querySelectorAll("[data-pastille]").forEach((p, k) => p.addEventListener("click", () => afficher(k + 1)));
+  document.addEventListener("keydown", ev => {
+    if (ev.target.closest("input, textarea, select")) return;
+    if (ev.key === " ") { ev.preventDefault(); avancer(); }
+    else if (ev.key === "ArrowRight") afficher(i + 1);
+    else if (ev.key === "ArrowLeft") afficher(i - 1);
+  });
+  afficher(0);
+</script>
+</body>
+</html>

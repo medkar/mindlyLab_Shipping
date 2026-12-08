@@ -98,4 +98,21 @@ assert "Enregistrer le suivi" not in t and 'value="enregistrer"' not in t
 assert "Joindre la carte cadeau" in t
 assert "téléphone" not in colonne(t, "verifier").lower()
 print("6 ok : page en colonnes")
+
+# 7. Mode preparation : page stock d'abord, puis un ecran par colis dans l'ordre d'impression
+B.maj(202, statut="préparée", exporte_le="2026-12-08T08:00:00")
+B.maj(201, exporte_le="2026-12-08T09:00:00")
+t = cl.get("/preparation").text
+ecrans = re.findall(r'<section class="ecran"[^>]*data-ecran="([^"]+)"', t)
+assert ecrans == ["stock", "c202", "c201", "c203"], ecrans          # 203 (a verifier) a la fin
+stock_html = re.search(r'data-ecran="stock".*?</section>', t, re.S).group(0)
+assert "6 cubes à sortir" in stock_html, stock_html[:600]            # 2 + 1 + 3
+assert "1 carte cadeau" in stock_html
+e201 = re.search(r'data-ecran="c201".*?</section>', t, re.S).group(0)
+assert "9999" in e201 and "Joindre la carte cadeau" in e201        # fin du numero CB999999999FR
+assert 'class="pastille-qte plusieurs">×2<' in e201
+e203 = re.search(r'data-ecran="c203".*?</section>', t, re.S).group(0)
+assert "Pas encore d'étiquette" in e203
+assert "Mode préparation" in cl.get("/commandes").text
+print("7 ok : mode préparation")
 print("TOUT OK")

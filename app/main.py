@@ -191,6 +191,24 @@ def accueil(request: Request):
     )
 
 
+@app.get("/preparation", response_class=HTMLResponse)
+def preparation(request: Request):
+    """Mode preparation : ce qu'il faut sortir du stock, puis un colis a la fois."""
+    if not E.base:
+        return RedirectResponse(URL_COMMANDES, status_code=303)
+    fiches = [vue.effective(c) for c in E.base.commandes_a_expedier()]
+    colis = etapes.a_preparer(fiches)
+    for f in colis:
+        f["etape"] = etapes.etape(f)
+        f["rappels"] = etapes.rappels(f)
+        f["fin_suivi"] = etapes.fin_suivi(f.get("n_suivi"))
+        f["raisons"] = etapes.raisons(f) if f["etape"] == "verifier" else []
+    compte = {g: sum(1 for f in colis for r in f["rappels"] if r["genre"] == g) for g in ("cadeau", "boite", "proforma")}
+    return gabarits.TemplateResponse(request, "preparation.html", {
+        "colis": colis, "stock": etapes.stock(colis), "total": etapes.total_cubes(colis),
+        "compte": compte, "nb_verifier": sum(1 for f in colis if f["etape"] == "verifier")})
+
+
 @app.get("/etat")
 def etat():
     return JSONResponse({"analyse_en_cours": E.analyse_en_cours, "version": E.version})
