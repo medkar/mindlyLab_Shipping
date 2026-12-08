@@ -45,6 +45,19 @@
       <h3>Adresse
         {% if c.adresse_source == "ia" %}<span class="discret">· découpée par l'IA</span>
         {% elif c.adresse_source == "manuel" %}<span class="discret">· corrigée à la main</span>{% endif %}</h3>
+      {# Texte exact renvoye par l'API Etsy, tel que l'IA le recoit : pour verifier le remplissage des champs. #}
+      <div class="pn-etsy" aria-label="Adresse renvoyée par l'API Etsy">
+        <b>Reçu de l'API Etsy</b>
+        <dl>
+          <dt>name</dt><dd>{{ c.etsy_nom }}</dd>
+          <dt>first_line</dt><dd>{{ c.etsy_ligne1 }}</dd>
+          <dt>second_line</dt><dd>{{ c.etsy_ligne2 or "—" }}</dd>
+          <dt>zip</dt><dd>{{ c.etsy_code_postal or "—" }}</dd>
+          <dt>city</dt><dd>{{ c.etsy_ville or "—" }}</dd>
+          {% if c.etsy_etat %}<dt>state</dt><dd>{{ c.etsy_etat }}</dd>{% endif %}
+          <dt>country_iso</dt><dd>{{ c.pays_iso }}</dd>
+        </dl>
+      </div>
       <fieldset {% if fige %}disabled{% endif %}>
       <div class="pn-grille">
         {% if c.service == "colissimo_pro" %}
@@ -64,7 +77,7 @@
         <label>Téléphone<input name="telephone" value="{{ c.telephone }}"></label>
       </div>
       </fieldset>
-      <details><summary>Adresse Etsy d'origine</summary><pre>{{ c.adresse_brute }}</pre></details>
+      <details><summary>Adresse formatée par Etsy</summary><pre>{{ c.adresse_brute }}</pre></details>
     </section>
 
     <section>

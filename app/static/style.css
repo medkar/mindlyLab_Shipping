@@ -373,3 +373,10 @@ table.cliquable tr:has(a) { cursor:pointer; }
 .om-depot { display:flex; align-items:center; gap:12px; font-size:12px; }
 .om-piece { background:#F1F0EC; border-radius:8px; padding:4px 10px; font-size:13px; }
 .om-etat.ko { color:#B42318; font-weight:600; }
+
+/* Adresse brute de l API Etsy, au-dessus des champs remplis */
+.pn-etsy { background:#F6F5F1; border:1px solid #E4E3DE; border-radius:10px; padding:10px 14px; margin-bottom:12px; font-size:13px; }
+.pn-etsy > b { display:block; font-size:12px; color:var(--discret); font-weight:600; margin-bottom:6px; }
+.pn-etsy dl { display:grid; grid-template-columns:max-content 1fr; gap:3px 14px; margin:0; }
+.pn-etsy dt { font:12px Consolas, monospace; color:var(--discret); }
+.pn-etsy dd { margin:0; font:13.5px Consolas, monospace; white-space:pre-wrap; word-break:break-word; }
