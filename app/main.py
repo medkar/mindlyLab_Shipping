@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import analyse, certificat, coliship, config, fiche, lots, photos, proforma, regles, vue
+from . import analyse, certificat, coliship, config, etiquettes, fiche, lots, photos, proforma, regles, vue
 from .base import Base
 from .etsy import ErreurEtsy, Etsy, NonConnecte
 
@@ -450,6 +450,39 @@ def relever_suivi() -> int:
             E.base.journal("suivi", f"Numéro de colis Coliship : {numero}", int(ref))
             n += 1
     return n
+
+
+# ---------- etiquettes Coliship conservees (copiees a l'impression, voir etiquettes.py) ----------
+gabarits.env.globals["etiquette_conservee"] = lambda n: etiquettes.chemin(n) is not None
+
+
+@app.get("/etiquette/{numero}")
+def voir_etiquette(numero: str):
+    p = etiquettes.chemin(numero)
+    if not p:
+        return HTMLResponse("Étiquette non conservée pour ce colis.", status_code=404)
+    return FileResponse(p, media_type="application/pdf", filename=p.name, content_disposition_type="inline")
+
+
+@app.post("/etiquette/{numero}/reimprimer")
+async def reimprimer_etiquette(numero: str, request: Request):
+    form = {k: v[0] for k, v in parse_qs((await request.body()).decode("utf-8")).items()}
+    rid = form.get("rid", "")
+    p = etiquettes.chemin(numero)
+    imprimante = E.cfg.imprimante_etiquettes if E.cfg else config.IMPRIMANTE_ETIQUETTES
+    if not p:
+        E.erreur = f"Étiquette du colis {numero} non conservée : réimpression impossible depuis l'outil."
+    else:
+        try:
+            etiquettes.imprimer(p, imprimante)
+            E.message = f"Étiquette du colis {numero} envoyée à l'imprimante {imprimante}."
+            if E.base:
+                E.base.journal("etiquette", f"Étiquette {numero} réimprimée sur {imprimante}",
+                               int(rid) if rid.isdigit() else None)
+        except Exception as e:  # noqa: BLE001
+            E.erreur = f"Réimpression du colis {numero} : {e}"
+    ancre = f"#c{rid}" if rid.isdigit() else ""
+    return RedirectResponse(URL_COMMANDES + ancre, status_code=303)
 
 
 
@@ -1139,6 +1172,8 @@ def main() -> None:
     demarrer_etat()
     if E.cfg:
         threading.Thread(target=_serveur_retour_https, daemon=True).start()
+    # Copie des etiquettes Coliship au moment de leur impression (le module les efface ensuite).
+    etiquettes.demarrer(journal=lambda texte: E.base.journal("etiquette", texte) if E.base else print("  " + texte))
     if not redemarrage:
         threading.Timer(1.5, lambda: webbrowser.open(URL_INTERFACE)).start()
     print(f"\n  Outil d'expédition Mindly Lab : {URL_INTERFACE}")

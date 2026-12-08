@@ -1,0 +1,217 @@
+"""Copie des etiquettes Coliship au moment ou le Module Coliship les imprime, et reimpression.
+
+Le Module Coliship ne garde aucune etiquette. Pour chaque colis, il recoit le PDF du
+serveur, l'ecrit dans %TEMP%\\coliship-<n>.pdf, l'envoie a l'imprimante avec
+PDFtoPrinter.exe, puis l'efface des que l'impression est lancee (code du module lu le
+8 decembre 2026, fonction printPDFOnWindows). Il imprime dans l'ordre : etiquette, puis
+CN23 et autres documents s'il y en a, et ecrit ensuite le numero du colis dans
+%APPDATA%\\Module ColiShip\\store_<compte>\\print.json.
+
+Tant que l'outil tourne, un fil surveille ces fichiers temporaires et en garde une copie.
+Quand print.json change, les copies faites depuis la derniere fois sont rangees sous le
+numero du colis : coliship/etiquettes/<colis>.pdf pour l'etiquette, <colis>-document-2.pdf,
+etc. pour les documents suivants. Une copie qu'on ne sait pas attribuer reste dans
+coliship/etiquettes/en-attente/.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+import threading
+import time
+from pathlib import Path
+from typing import Callable
+
+ICI = Path(__file__).parent
+DOSSIER_ETIQUETTES = ICI.parent / "coliship" / "etiquettes"
+MOTIF_TEMP = re.compile(r"^coliship-\d+\.pdf$", re.IGNORECASE)
+MOTIF_COLIS = re.compile(r"^[A-Z0-9]{8,20}$")
+
+
+def dossier_temp() -> Path:
+    """Meme regle que le Module Coliship pour trouver le dossier temporaire."""
+    return Path(os.environ.get("TEMP") or os.environ.get("TMP")
+                or (os.environ.get("SystemRoot", r"C:\Windows") + r"\temp"))
+
+
+def fichiers_print() -> list[Path]:
+    base = Path(os.environ.get("APPDATA", "")) / "Module ColiShip"
+    return sorted(base.glob("store_*/print.json")) if base.is_dir() else []
+
+
+def outil_impression() -> Path | None:
+    """PDFtoPrinter.exe livre avec le Module Coliship."""
+    racine = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Module ColiShip" / "resources"
+    for chemin in (racine / "app.asar.unpacked" / "dist" / "lib" / "win32" / "ia32" / "PDFtoPrinter.exe",
+                   racine / "app.asar.unpacked" / "lib" / "win32" / "ia32" / "PDFtoPrinter.exe"):
+        if chemin.exists():
+            return chemin
+    trouve = next(racine.glob("**/PDFtoPrinter.exe"), None) if racine.is_dir() else None
+    return trouve
+
+
+def _pdf_complet(data: bytes) -> bool:
+    return data.startswith(b"%PDF") and b"%%EOF" in data[-2048:]
+
+
+def colis_imprimes(chemin: Path) -> list[str]:
+    """Numeros de colis de la derniere impression notee dans print.json, dans l'ordre."""
+    brut = json.loads(chemin.read_text(encoding="utf-8"))
+    data = brut.get("data")
+    if isinstance(data, str):
+        data = json.loads(data)
+    sortie = []
+    for r in (data or {}).get("printingResult") or []:
+        n = str(r.get("colisId") or "").strip().upper()
+        if MOTIF_COLIS.match(n) and n not in sortie:
+            sortie.append(n)
+    return sortie
+
+
+def _libre(chemin: Path) -> Path:
+    """Ne remplace jamais un fichier existant : ajoute -copie-2, -copie-3..."""
+    if not chemin.exists():
+        return chemin
+    k = 2
+    while True:
+        autre = chemin.with_name(f"{chemin.stem}-copie-{k}{chemin.suffix}")
+        if not autre.exists():
+            return autre
+        k += 1
+
+
+class Capteur:
+    """Un appel a tour() fait un passage ; le fil de surveillance l'appelle en boucle."""
+
+    def __init__(self, temp: Path, sortie: Path, trouver_print: Callable[[], list[Path]],
+                 journal: Callable[[str], None] | None = None):
+        self.temp = temp
+        self.sortie = sortie
+        self.attente = sortie / "en-attente"
+        self.trouver_print = trouver_print
+        self.journal = journal or (lambda texte: None)
+        self.en_cours: dict[str, bytes | None] = {}   # fichier temporaire -> derniere lecture complete
+        self.copies: list[Path] = []                  # copies pas encore attribuees a un colis
+        self.dates_print = self._dates_print()
+        self.a_attribuer = False
+        self.compteur = 0
+
+    def _dates_print(self) -> dict[Path, float]:
+        dates = {}
+        for p in self.trouver_print():
+            try:
+                dates[p] = p.stat().st_mtime
+            except OSError:
+                pass
+        return dates
+
+    def tour(self) -> None:
+        presents = set()
+        try:
+            noms = [e.name for e in os.scandir(self.temp) if MOTIF_TEMP.match(e.name)]
+        except OSError:
+            noms = []
+        for nom in noms:
+            presents.add(nom)
+            try:
+                data = (self.temp / nom).read_bytes()
+            except OSError:
+                data = b""
+            if _pdf_complet(data):
+                self.en_cours[nom] = data
+            else:
+                self.en_cours.setdefault(nom, None)
+        for nom in [n for n in self.en_cours if n not in presents]:
+            data = self.en_cours.pop(nom)
+            if data:
+                self._garder(data)
+            else:
+                self.journal(f"Une étiquette Coliship a été effacée par le module avant d'avoir pu être copiée ({nom}).")
+        dates = self._dates_print()
+        if dates != self.dates_print:
+            self.dates_print = dates
+            self.a_attribuer = True
+        if self.a_attribuer and not self.en_cours:
+            self.a_attribuer = False
+            self._attribuer()
+
+    def _garder(self, data: bytes) -> None:
+        self.attente.mkdir(parents=True, exist_ok=True)
+        self.compteur += 1
+        chemin = _libre(self.attente / f"{dt.datetime.now():%Y-%m-%d-%Hh%Mm%S}-{self.compteur}.pdf")
+        chemin.write_bytes(data)
+        self.copies.append(chemin)
+
+    def _attribuer(self) -> None:
+        if not self.copies:
+            return
+        plus_recent = max(self.dates_print, key=self.dates_print.get, default=None)
+        try:
+            colis = colis_imprimes(plus_recent) if plus_recent else []
+        except (OSError, ValueError) as e:
+            self.journal(f"print.json du Module Coliship illisible : {e}")
+            return
+        copies, k = self.copies, len(colis)
+        if k == 0:
+            return
+        if k == 1:
+            groupes = [copies]
+        elif len(copies) % k == 0:
+            n = len(copies) // k
+            groupes = [copies[i * n:(i + 1) * n] for i in range(k)]
+        else:
+            self.journal(f"{len(copies)} étiquette(s) copiée(s) pour {k} colis : attribution impossible, "
+                         f"elles restent dans coliship/etiquettes/en-attente.")
+            self.copies = []
+            return
+        for numero, groupe in zip(colis, groupes):
+            for i, copie in enumerate(groupe):
+                nom = f"{numero}.pdf" if i == 0 else f"{numero}-document-{i + 1}.pdf"
+                cible = _libre(self.sortie / nom)
+                os.replace(copie, cible)
+            self.journal(f"Étiquette du colis {numero} conservée ({cible.parent.name}/{numero}.pdf)")
+        self.copies = []
+
+
+def demarrer(journal: Callable[[str], None] | None = None, intervalle: float = 0.1) -> threading.Thread | None:
+    """Lance la surveillance en arriere-plan (Windows seulement)."""
+    if os.name != "nt":
+        return None
+    capteur = Capteur(dossier_temp(), DOSSIER_ETIQUETTES, fichiers_print, journal)
+
+    def boucle() -> None:
+        while True:
+            try:
+                capteur.tour()
+            except Exception as e:  # noqa: BLE001 - la surveillance ne doit jamais s'arreter
+                print(f"  Copie des étiquettes Coliship : {e}")
+                time.sleep(2)
+            time.sleep(intervalle)
+
+    fil = threading.Thread(target=boucle, name="etiquettes-coliship", daemon=True)
+    fil.start()
+    return fil
+
+
+# ---------- consultation et reimpression ----------
+def chemin(numero: str | None) -> Path | None:
+    numero = (numero or "").strip().upper()
+    if not MOTIF_COLIS.match(numero):
+        return None
+    p = DOSSIER_ETIQUETTES / f"{numero}.pdf"
+    return p if p.exists() else None
+
+
+def imprimer(fichier: Path, imprimante: str) -> None:
+    """Envoie le PDF a l'imprimante, de la meme facon que le Module Coliship."""
+    outil = outil_impression()
+    if not outil:
+        raise RuntimeError("PDFtoPrinter.exe introuvable dans le dossier du Module Coliship.")
+    options = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+    r = subprocess.run([str(outil), str(fichier), imprimante], capture_output=True, timeout=90, **options)
+    if r.returncode != 0:
+        detail = (r.stderr or r.stdout or b"").decode("utf-8", "replace").strip()
+        raise RuntimeError(f"l'impression a échoué (code {r.returncode}){' : ' + detail if detail else ''}")

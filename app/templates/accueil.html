@@ -104,7 +104,11 @@
     <p>Rien n'a été refait pour ces commandes. Pour en refaire une volontairement, clique sur « Rouvrir » dans sa fiche, puis sur le bouton d'étiquettes de son service.</p>
     <ul>
     {% for d in deja_traitees %}
-      <li><a href="#c{{ d.rid }}">n° {{ d.rid }}</a>, {{ d.nom }} : {{ d.service_libelle }}{% if d.quand %}, traitée le {{ d.quand }}{% endif %}{% if d.n_suivi %}, colis <span class="mono">{{ d.n_suivi }}</span>{% endif %}</li>
+      <li><a href="#c{{ d.rid }}">n° {{ d.rid }}</a>, {{ d.nom }} : {{ d.service_libelle }}{% if d.quand %}, traitée le {{ d.quand }}{% endif %}{% if d.n_suivi %}, colis <span class="mono">{{ d.n_suivi }}</span>{% endif %}
+        {% if d.n_suivi and etiquette_conservee(d.n_suivi) %}
+        · <a href="/etiquette/{{ d.n_suivi }}" target="_blank">voir l'étiquette</a>
+        <form method="post" action="/etiquette/{{ d.n_suivi }}/reimprimer" style="display:inline"><input type="hidden" name="rid" value="{{ d.rid }}"><button class="secondaire">Réimprimer l'étiquette</button></form>
+        {% endif %}</li>
     {% endfor %}
     </ul>
   </section>
@@ -244,6 +248,16 @@
         {% endif %}
         {% if c.statut == "préparée" %}
         <p class="ligne-export">Préparée pour {{ c.service_libelle }} le {{ c.exporte_le|replace("T", " à ") }} ({{ c.fichier_export }}).{% if c.n_suivi %} <strong>Numéro de colis : {{ c.n_suivi }}</strong>{% endif %}</p>
+        {% if c.service == "coliship" and c.n_suivi %}
+        <p class="ligne-export">
+          {% if etiquette_conservee(c.n_suivi) %}
+          <a href="/etiquette/{{ c.n_suivi }}" target="_blank">Voir l'étiquette</a>
+          <button class="secondaire" formaction="/etiquette/{{ c.n_suivi }}/reimprimer" formnovalidate name="rid" value="{{ c.etsy_receipt_id }}">Réimprimer l'étiquette</button>
+          {% else %}
+          <span class="discret">Étiquette non conservée : imprimée avant la mise en route de la copie automatique, ou pendant que l'outil était fermé. Pour la réimprimer, passer par le site Coliship.</span>
+          {% endif %}
+        </p>
+        {% endif %}
         {% if c.proforma_requise and c.service == "coliship" %}
         <p class="ligne-export"><strong>Douane Coliship :</strong> Vente de marchandises · N° facture {{ c.n_facture }} · Montant transport {{ "%.2f"|format(c.frais_port or 0) }} · Puzzle cube × {{ c.nb_cubes }} · {{ c.poids_net_douane_kg }} kg · {{ "%.2f"|format(c.valeur_articles) }} € · 95030069 · France · sans signature</p>
         {% endif %}

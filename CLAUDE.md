@@ -68,13 +68,16 @@ Cette fenêtre Claude n'a accès qu'au dossier de l'outil. Une pièce jointe sit
 - Valeur de transporteur `la-poste-colissimo` pour Delivengo auprès d'Etsy : pas de retour précis.
 - « Tout traiter » qui écarte les commandes déjà traitées : vérifié seulement avec de fausses commandes.
 
-### En cours : lien vers l'étiquette Coliship
+### Étiquettes Coliship conservées et réimpression (fait le 8 décembre, pas encore vu en réel)
 
-Demande de Mehdi : quand « Tout traiter » écarte une commande Coliship déjà traitée, afficher un lien vers le PDF de son étiquette pour pouvoir relancer l'impression.
+Le Module Coliship ne garde aucune étiquette : il écrit `%TEMP%\coliship-<n>.pdf`, l'imprime avec `PDFtoPrinter.exe`, puis l'efface ; il note ensuite le numéro de colis dans `%APPDATA%\Module ColiShip\store_644760\print.json` (code du module lu, fonction `printPDFOnWindows`). Dans ses réglages, « Office » veut dire impression PDF (et non thermique ZPL/DPL).
 
-- Fait : l'encadré « commande(s) déjà traitée(s), ignorée(s) » (`E.deja_traitees` dans `main.py`, bloc dans `accueil.html`), avec service, date et numéro de colis.
-- Reste à faire : trouver si le Module Coliship garde les PDF d'étiquettes, et où. Pistes : `%APPDATA%\coliship\644760` (contenu non vu), `%APPDATA%\Module ColiShip` (semble être un dossier technique). Le fichier de suivi écrit par le module ne contient que les numéros de colis. `Téléchargements\Colissimo_07-12-2026.pdf` est peut-être un PDF d'étiquettes enregistré à la main.
-- Si un dossier de PDF existe : ajouter une route qui sert le PDF d'une commande (recherche par numéro de colis ou par numéro de commande dans le nom du fichier) et le lien dans l'encadré et dans la fiche. S'il n'existe pas : lien vers la page de réimpression de Coliship, à trouver avec Mehdi.
+- `app/etiquettes.py` : tant que l'outil tourne, un fil copie chaque `coliship-*.pdf` avant son effacement, puis le range sous `coliship/etiquettes/<colis>.pdf` quand `print.json` change (CN23 éventuelle : `<colis>-document-2.pdf`). Copie non attribuable : `coliship/etiquettes/en-attente/`. Mesuré : fichiers de 0,2 s copiés 5 fois sur 5.
+- Boutons « Voir l'étiquette » et « Réimprimer l'étiquette » dans la fiche et dans l'encadré des commandes déjà traitées. Réimpression avec le `PDFtoPrinter.exe` du module sur la VEVOR Y468BT (`config.IMPRIMANTE_ETIQUETTES`, autre nom possible dans `config.toml` : `[imprimantes] etiquettes = "..."`). Proformas : EPSON ET-8500.
+- Les étiquettes imprimées avant, ou pendant que l'outil est fermé, ne sont pas récupérables (SSD avec TRIM) : site Coliship.
+- À vérifier à la prochaine étiquette Coliship : copie rangée sous le bon numéro, puis une réimpression.
+
+Tests sous Windows (8 décembre) : tous passent avec `PYTHONUTF8=1` (comme `lancer.bat`), sauf `test_expeditions.py` qui s'arrête à la relecture XLSX : `openpyxl` absent du venv.
 
 ### À faire ensuite, évoqué par Mehdi
 

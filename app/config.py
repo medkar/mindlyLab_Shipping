@@ -19,6 +19,9 @@ except ModuleNotFoundError:  # pragma: no cover
 
 NOM_DOSSIER = ".mindly-expeditions"
 PORT_INTERFACE = 8764
+# Imprimante thermique des etiquettes Coliship. Autre nom possible dans config.toml :
+# [imprimantes] etiquettes = "..."
+IMPRIMANTE_ETIQUETTES = "VEVOR Y468BT"
 
 
 class ErreurConfig(Exception):
@@ -44,6 +47,7 @@ class Config:
     redirect_uri: str
     modele_ia: str = "opus"
     dossier_factures: Path | None = None
+    imprimante_etiquettes: str = IMPRIMANTE_ETIQUETTES
 
     @property
     def fichier_jetons(self) -> Path:
@@ -96,5 +100,7 @@ def charger() -> Config:
     from . import proforma
 
     factures = os.environ.get("MINDLY_FACTURES_DIR") or str(data.get("dossiers", {}).get("factures", "")).strip()
+    imprimante = str(data.get("imprimantes", {}).get("etiquettes", "")).strip() or IMPRIMANTE_ETIQUETTES
     return Config(dossier=d, keystring=ks, shared_secret=ss, redirect_uri=uri, modele_ia=modele,
-                  dossier_factures=Path(factures) if factures else proforma.dossier_factures_par_defaut())
+                  dossier_factures=Path(factures) if factures else proforma.dossier_factures_par_defaut(),
+                  imprimante_etiquettes=imprimante)
