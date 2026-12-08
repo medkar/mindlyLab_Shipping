@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import analyse, certificat, coliship, config, etiquettes, fiche, lots, photos, proforma, regles, vue
+from . import analyse, certificat, coliship, config, etapes, etiquettes, fiche, lots, photos, proforma, regles, vue
 from .base import Base
 from .etsy import ErreurEtsy, Etsy, NonConnecte
 
@@ -330,6 +330,39 @@ async def action_commande(rid: int, request: Request):
     except ValueError:
         E.erreur = f"Commande {rid} : un nombre est mal écrit (poids ou montant)."
     return retour
+
+
+@app.post("/commande/{rid}/auto")
+async def enregistrer_auto(rid: int, request: Request):
+    """Enregistrement automatique de la fiche latérale : appelé à chaque champ quitté.
+    Champ « n_suivi » seul : le numéro de suivi. Sinon : les champs de la fiche."""
+    assert E.base
+    brut = (await request.body()).decode("utf-8")
+    form = {k: v[-1] for k, v in parse_qs(brut, keep_blank_values=True).items()}
+    c = E.base.commande(rid)
+    if not c:
+        return JSONResponse({"ok": False, "erreur": f"Commande {rid} inconnue."}, status_code=404)
+    try:
+        if "n_suivi" in form:
+            numero = re.sub(r"\s+", "", form["n_suivi"])
+            if numero != (c.get("n_suivi") or ""):
+                if c.get("suivi_envoye_le"):
+                    return JSONResponse({"ok": False, "erreur": "Le suivi est déjà parti sur Etsy, il ne se modifie plus ici."},
+                                        status_code=409)
+                E.base.maj(rid, n_suivi=numero or None)
+                E.base.journal("suivi", f"Numéro de suivi saisi : {numero}" if numero else "Numéro de suivi effacé", rid)
+        if "nom" in form:
+            if c["statut"] in vue.STATUTS_FIGES:
+                return JSONResponse({"ok": False, "erreur": "Commande figée : clique sur « Rouvrir pour modifier »."},
+                                    status_code=409)
+            for champ, typ in vue.CHAMPS_CORRIGEABLES.items():
+                if typ is float:
+                    _nombre(form.get(champ, ""))  # leve ValueError avant toute ecriture
+            _enregistrer(c, form)
+    except ValueError:
+        return JSONResponse({"ok": False, "erreur": "Un nombre est mal écrit (poids ou montant)."}, status_code=400)
+    f = vue.effective(E.base.commande(rid))
+    return JSONResponse({"ok": True, "etape": etapes.etape(f), "alertes": f["alertes"]})
 
 
 # ---------- proformas (etape 3) ----------

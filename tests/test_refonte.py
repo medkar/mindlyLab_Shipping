@@ -1,0 +1,86 @@
+# Prelude commun : COPIE de l'outil dans un dossier temporaire, fausse configuration, fausses commandes.
+# Rien ne touche au vrai dossier, a la vraie base, a Etsy, ni ne lance de vraie fenetre Claude.
+import os, sys, shutil, tempfile, json, re
+from pathlib import Path
+_ICI = os.path.dirname(os.path.abspath(__file__))
+T = tempfile.mkdtemp(prefix="mindly-test-")
+P = os.path.join(T, "proj")
+shutil.copytree(os.path.dirname(_ICI), P, ignore=shutil.ignore_patterns(
+    ".git", "exports", "messages", "coliship", "archives", "tests", "__pycache__", "photos"))
+shutil.copytree(os.path.join(_ICI, "cfg"), os.path.join(T, "cfg"))
+os.environ["MINDLY_CONFIG_DIR"] = os.path.join(T, "cfg")
+sys.path.insert(0, P)
+from app import main, etsy, analyse, vue
+from app import lots as L
+lancements = []
+L.shutil.which = lambda n: "/x/claude"
+L.subprocess.Popen = lambda cmd, **k: lancements.append(cmd)
+
+def M(a): return {"amount": a, "divisor": 100, "currency_code": "EUR"}
+def rec(i, pays, q=1, cadeau=False, cp="12345"):
+    return {"receipt_id": i, "name": "TEST JANE DOE", "first_line": "1 Test St", "second_line": "", "city": "Testville",
+            "state": "", "zip": cp, "country_iso": pays, "formatted_address": "TEST JANE DOE\n1 Test St\n" + cp + " Testville\n" + pays,
+            "buyer_email": "t@example.com", "created_timestamp": 1796000000, "subtotal": M(2500 * q), "total_shipping_cost": M(600),
+            "message_from_buyer": None, "is_gift": cadeau, "gift_message": "Joyeux anniversaire" if cadeau else "",
+            "transactions": [{"title": "Cube test", "quantity": q, "price": M(2500), "variations": []}]}
+COMMANDES = [rec(201, "FR", 2, cadeau=True), rec(202, "DE"), rec(203, "IE", 3, cp="")]
+def fake_get(self, chemin, params=None):
+    if chemin == "/users/me": return {"user_id": 1, "shop_id": 42}
+    return {"count": len(COMMANDES), "results": COMMANDES}
+etsy.Etsy._get = fake_get
+def fake_claude(entrees, dossier, modele=""):
+    return [{"id": e["id"], "civilite": "Madame", "prenom": "Jane", "nom": "Doe", "societe": "", "professionnel": False,
+             "numero_voie": e["ligne1"], "batiment": "", "complement": "", "code_postal": e["code_postal"],
+             "commune": e["ville"], "etat_province": "", "alertes": []} for e in entrees]
+analyse.appeler_claude = fake_claude
+main.demarrer_etat(); assert main.E.cfg, main.E.erreur_config
+main.E.etsy._ecrire_jetons({"access_token": "1.x", "refresh_token": "r", "expires_in": 3600})
+from fastapi.testclient import TestClient
+cl = TestClient(main.app)
+main.recuperer()
+while main.E.analyse_en_cours:
+    import time; time.sleep(0.1)
+B = main.E.base
+FORM = "application/x-www-form-urlencoded"
+
+def auto(rid, **champs):
+    from urllib.parse import urlencode
+    return cl.post(f"/commande/{rid}/auto", content=urlencode(champs), headers={"content-type": FORM})
+
+# 1. Un champ d'adresse quitte : enregistre, reponse JSON avec la nouvelle etape
+f = vue.effective(B.commande(202))
+champs = {k: f.get(k) or "" for k in ("prenom", "nom", "societe", "numero_voie", "batiment", "complement",
+                                      "code_postal", "commune", "etat_province", "email", "telephone", "service")}
+champs.update(poids_colis_kg="0,3", commune="Berlin")
+r = auto(202, **champs)
+assert r.status_code == 200 and r.json()["ok"] and r.json()["etape"] == "preparer", r.text
+assert vue.effective(B.commande(202))["commune"] == "Berlin"
+assert vue.effective(B.commande(202))["poids_colis_kg"] == 0.3
+print("1 ok : champ d'adresse enregistré tout seul")
+
+# 2. Numero de suivi saisi : enregistre sans bouton, la commande passe en « suivi »
+r = auto(202, n_suivi=" CB 123456789FR ")
+assert r.json() == {"ok": True, "etape": "suivi", "alertes": r.json()["alertes"]}, r.text
+assert B.commande(202)["n_suivi"] == "CB123456789FR"
+print("2 ok : suivi enregistré tout seul")
+
+# 3. Nombre mal ecrit : refuse avec un message, rien n'est enregistre
+r = auto(202, **dict(champs, poids_colis_kg="abc"))
+assert r.status_code == 400 and "mal écrit" in r.json()["erreur"]
+print("3 ok : nombre mal écrit refusé")
+
+# 4. Commande figee : les champs d'adresse sont refuses, le suivi reste modifiable
+B.maj(201, statut="préparée")
+f201 = vue.effective(B.commande(201))
+r = auto(201, **dict(champs, nom="Autre"))
+assert r.status_code == 409 and "Rouvrir" in r.json()["erreur"]
+assert auto(201, n_suivi="CB999999999FR").json()["etape"] == "suivi"
+print("4 ok : commande figée protégée, suivi modifiable")
+
+# 5. Suivi deja envoye sur Etsy : ne se modifie plus
+B.maj(201, suivi_envoye_le="2026-12-08T10:00:00")
+r = auto(201, n_suivi="CB000000000FR")
+assert r.status_code == 409 and B.commande(201)["n_suivi"] == "CB999999999FR"
+assert cl.post("/commande/999/auto", content="", headers={"content-type": FORM}).status_code == 404
+print("5 ok : suivi envoyé protégé, commande inconnue refusée")
+print("TOUT OK")
