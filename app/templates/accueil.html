@@ -221,14 +221,41 @@
       try {
         const r = await fetch(f.dataset.auto, { method: "POST", body: corps });
         const d = await r.json();
-        if (d.ok) {
-          etat.textContent = "Enregistré.";
-          const carte = document.getElementById("c" + f.closest(".panneau").dataset.rid);
-          if (carte && !carte.classList.contains("e-" + d.etape)) aRecharger = true;  // change de colonne a la fermeture
-        } else { etat.textContent = d.erreur; }
+        if (d.ok) { etat.textContent = "Enregistré."; majFiche(f.closest(".panneau"), d); }
+        else { etat.textContent = d.erreur; }
       } catch (err) { etat.textContent = "Non enregistré : l'outil ne répond pas."; }
     });
   });
+
+  // Etape, encadre « A verifier » et bouton « C'est verifie » mis a jour tout de suite ;
+  // la carte change de colonne a la fermeture de la fiche.
+  function majFiche(p, d) {
+    const carte = document.getElementById("c" + p.dataset.rid);
+    const change = carte && !carte.classList.contains("e-" + d.etape);
+    if (change) aRecharger = true;
+    const badge = p.querySelector(".pn-etape");
+    if (badge && d.etape_libelle) { badge.className = "pn-etape e-" + d.etape; badge.textContent = "Étape " + d.etape_libelle; }
+    const boite = p.querySelector(".pn-alerte");
+    if (boite) {
+      boite.hidden = !d.raisons.length;
+      const ul = boite.querySelector("ul");
+      ul.replaceChildren(...d.raisons.map(t => Object.assign(document.createElement("li"), { textContent: t })));
+      boite.querySelector(".pn-verifie").hidden = !d.alertes.length;
+    }
+    const passe = p.querySelector(".pn-passe");
+    if (passe) {
+      passe.hidden = !change;
+      passe.textContent = change ? `Passe en « ${d.etape_libelle} » : la carte changera de colonne quand tu fermeras la fiche.` : "";
+    }
+  }
+  document.querySelectorAll("[data-verifie]").forEach(b => b.addEventListener("click", async () => {
+    b.disabled = true;
+    try {
+      const d = await (await fetch(b.dataset.verifie, { method: "POST" })).json();
+      if (d.ok) majFiche(b.closest(".panneau"), d);
+    } catch (err) {}
+    b.disabled = false;
+  }));
 
   // ----- actions de colonne : cartes cochees de la colonne, ou toutes -----
   const lot = document.getElementById("lot");

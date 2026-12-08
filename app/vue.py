@@ -89,8 +89,11 @@ def effective(c: dict) -> dict:
             alertes += coliship.controles(f)
     elif c.get("erreur_analyse"):
         alertes.append("Analyse de l'adresse en échec : " + c["erreur_analyse"])
-    # sans doublon, dans l'ordre
-    f["alertes"] = list(dict.fromkeys(alertes))
+    # sans doublon, dans l'ordre ; les alertes deja vues et levees par Mehdi sont mises a part
+    vues = set(c.get("alertes_vues") or [])
+    alertes = list(dict.fromkeys(alertes))
+    f["alertes"] = [x for x in alertes if x not in vues]
+    f["alertes_vues"] = [x for x in alertes if x in vues]
     # Deux mises en evidence demandees par Mehdi, cumulables sur une meme commande.
     f["a_message_cadeau"] = bool(f.get("message_cadeau"))
     f["mention_boite"] = _mention(f)

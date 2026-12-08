@@ -40,6 +40,9 @@ COLONNES_PLUS = {
     # E-mail de l'acheteur lu par Claude sur la page de la commande (l'API Etsy ne le donne pas).
     # « - » : cherche, introuvable (pour ne pas relancer la recherche a chaque lecture).
     "email_etsy": "TEXT",
+    # Alertes que Mehdi a vues et levees (« C'est verifie »), JSON : elles ne retiennent plus la
+    # commande dans « A verifier ». Une alerte nouvelle ou differente l'y renvoie.
+    "alertes_vues": "TEXT",
 }
 
 
@@ -135,6 +138,7 @@ class Base:
             "n_suivi": l["n_suivi"],
             "suivi_envoye_le": l["suivi_envoye_le"],
             "email_etsy": l["email_etsy"] if "email_etsy" in l.keys() else None,
+            "alertes_vues": json.loads(l["alertes_vues"]) if "alertes_vues" in l.keys() and l["alertes_vues"] else [],
         }
 
     def commandes_a_expedier(self) -> list[dict]:

@@ -19,9 +19,15 @@
 
   <div class="pn-corps">
     {% include "_bandeau_message.html" %}
-    {% if c.raisons %}
-    <div class="pn-alerte"><strong>À vérifier</strong><ul>{% for a in c.raisons %}<li>{{ a }}</li>{% endfor %}</ul></div>
-    {% endif %}
+    <div class="pn-alerte" {% if not c.raisons %}hidden{% endif %}>
+      <strong>À vérifier</strong><ul>{% for a in c.raisons %}<li>{{ a }}</li>{% endfor %}</ul>
+      <div class="pn-verifie" {% if not c.alertes %}hidden{% endif %}>
+        <button type="button" class="secondaire" data-verifie="/commande/{{ rid }}/verifie">C'est vérifié</button>
+        <span class="discret">Lève les points ci-dessus. Un champ vide reste à remplir.</span>
+      </div>
+    </div>
+    <p class="pn-passe" hidden></p>
+    {% if c.alertes_vues %}<p class="pn-vues discret">Déjà vérifié : {{ c.alertes_vues|join(" · ") }}</p>{% endif %}
     {% if c.a_message_cadeau %}
     <div class="pn-cadeau"><strong>Message cadeau.</strong> Carte à télécharger sur <a href="https://www.etsy.com/your/orders/sold?order_id={{ rid }}" target="_blank" rel="noopener">Etsy</a> et à joindre.</div>
     {% endif %}

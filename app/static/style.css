@@ -380,3 +380,10 @@ table.cliquable tr:has(a) { cursor:pointer; }
 .pn-etsy dl { display:grid; grid-template-columns:max-content 1fr; gap:3px 14px; margin:0; }
 .pn-etsy dt { font:12px Consolas, monospace; color:var(--discret); }
 .pn-etsy dd { margin:0; font:13.5px Consolas, monospace; white-space:pre-wrap; word-break:break-word; }
+
+/* « C est verifie » dans l encadre A verifier de la fiche */
+.pn-alerte[hidden], .pn-passe[hidden], .pn-verifie[hidden] { display:none; }
+.pn-verifie { display:flex; align-items:center; gap:12px; margin-top:10px; }
+.pn-verifie span { font-size:12px; }
+.pn-passe { background:#E8F3EC; color:#1F6B3A; border-radius:10px; padding:10px 14px; font-size:13px; font-weight:600; margin:0; }
+.pn-vues { font-size:12px; margin:0; }

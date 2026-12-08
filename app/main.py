@@ -396,8 +396,29 @@ async def enregistrer_auto(rid: int, request: Request):
             _enregistrer(c, form)
     except ValueError:
         return JSONResponse({"ok": False, "erreur": "Un nombre est mal écrit (poids ou montant)."}, status_code=400)
+    return JSONResponse(_etat_fiche(rid))
+
+
+def _etat_fiche(rid: int) -> dict:
+    """Etape et raisons a jour, pour rafraichir la fiche laterale sans recharger la page."""
     f = vue.effective(E.base.commande(rid))
-    return JSONResponse({"ok": True, "etape": etapes.etape(f), "alertes": f["alertes"]})
+    e = etapes.etape(f)
+    return {"ok": True, "etape": e, "etape_libelle": dict(etapes.COLONNES).get(e, ""),
+            "alertes": f["alertes"], "raisons": etapes.raisons(f) if e == "verifier" else []}
+
+
+@app.post("/commande/{rid}/verifie")
+def alertes_verifiees(rid: int):
+    """« C'est verifie » : les alertes affichees sont levees. Les champs vides, eux, restent a remplir."""
+    assert E.base
+    c = E.base.commande(rid)
+    if not c:
+        return JSONResponse({"ok": False, "erreur": f"Commande {rid} inconnue."}, status_code=404)
+    f = vue.effective(c)
+    if f["alertes"]:
+        E.base.maj(rid, alertes_vues=list(dict.fromkeys((c.get("alertes_vues") or []) + f["alertes"])))
+        E.base.journal("verification", "Vérifié : " + " ; ".join(f["alertes"]), rid)
+    return JSONResponse(_etat_fiche(rid))
 
 
 # ---------- proformas (etape 3) ----------

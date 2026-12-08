@@ -60,7 +60,7 @@ print("1 ok : champ d'adresse enregistré tout seul")
 
 # 2. Numero de suivi saisi : enregistre sans bouton, la commande passe en « suivi »
 r = auto(202, n_suivi=" CB 123456789FR ")
-assert r.json() == {"ok": True, "etape": "suivi", "alertes": r.json()["alertes"]}, r.text
+assert r.json()["ok"] and r.json()["etape"] == "suivi" and r.json()["etape_libelle"] == "4 · Suivi à envoyer", r.text
 assert B.commande(202)["n_suivi"] == "CB123456789FR"
 print("2 ok : suivi enregistré tout seul")
 

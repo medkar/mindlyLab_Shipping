@@ -55,6 +55,24 @@ v = cl.get("/commande/900000003/vue").text; assert '<b class="attend">3</b>' in 
 assert "essai fictif : rien ne part" in cl.get("/commande/900000004/messages").text
 print("1 ok : une ou deux par colonne, avec une conversation")
 
+# 1 bis. « C'est vérifié » lève les alertes ; un champ vide, lui, reste à remplir
+assert "C&#39;est vérifié" in t or "C'est vérifié" in t
+d = cl.post("/commande/900000001/verifie").json()
+assert d["etape"] == "preparer" and d["raisons"] == [] and d["etape_libelle"] == "2 · À préparer", d
+assert "Vérifié : " in json.dumps(gestion.Magasin(B)._tous("SELECT detail FROM journal WHERE etsy_receipt_id=900000001"), ensure_ascii=False)
+assert "Déjà vérifié : Message de l" in cl.get("/commandes").text
+d = cl.post("/commande/900000002/verifie").json(); assert d["etape"] == "verifier" and d["raisons"] == ["La commune est vide."], d
+f2 = vue.effective(B.commande(900000002))
+champs = {k: f2.get(k) or "" for k in ("prenom", "nom", "societe", "numero_voie", "batiment", "complement",
+                                       "code_postal", "commune", "etat_province", "email", "telephone", "service")}
+champs.update(commune="Antwerpen", poids_colis_kg=str(f2["poids_colis_kg"]))
+d = cl.post("/commande/900000002/auto", data=champs).json(); assert d["etape"] == "preparer" and d["raisons"] == [], d
+# une alerte nouvelle renvoie la commande à vérifier
+B.maj(900000001, adresse={**B.commande(900000001)["adresse"], "alertes_ia": ["Autre doute"]})
+assert etape(900000001) == "verifier"
+with B._cx() as cx: FC.creer(cx)
+print("1 bis ok : C'est vérifié, et fiche à jour après un champ rempli")
+
 # 2. « Actualiser » (lecture Etsy) ne les retire pas
 main.recuperer()
 assert len([c for c in B.commandes_a_expedier() if c["etsy_receipt_id"] >= 900000001]) == 7
