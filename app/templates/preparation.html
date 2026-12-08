@@ -16,7 +16,7 @@
 <main class="pr-ecrans">
   <section class="ecran" data-ecran="stock">
     <div class="pr-boite">
-      <h1>{{ total }} cubes à sortir <span class="discret">pour {{ colis|length }} colis{% if nb_verifier %}, dont {{ nb_verifier }} en attente d'adresse{% endif %}</span></h1>
+      <h1>{{ total }} cube{{ "s" if total > 1 }} à sortir <span class="discret">pour {{ colis|length }} colis{% if nb_verifier %}, dont {{ nb_verifier }} en attente d'adresse{% endif %}</span></h1>
       <div class="pr-stock">
         {% for s in stock %}
         <label class="pr-modele">
