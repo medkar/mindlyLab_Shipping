@@ -22,6 +22,9 @@ PORT_INTERFACE = 8764
 # Imprimante thermique des etiquettes Coliship. Autre nom possible dans config.toml :
 # [imprimantes] etiquettes = "..."
 IMPRIMANTE_ETIQUETTES = "VEVOR Y468BT"
+# Imprimante des proformas (A4). Autre nom possible dans config.toml : [imprimantes] documents = "..."
+# « Copie 2 » est celle qui a le pilote Epson (la « Copie 1 » passe par le pilote IPP generique).
+IMPRIMANTE_DOCUMENTS = "EPSON ET-8500 Series (Copie 2)"
 
 
 class ErreurConfig(Exception):
@@ -48,6 +51,7 @@ class Config:
     modele_ia: str = "opus"
     dossier_factures: Path | None = None
     imprimante_etiquettes: str = IMPRIMANTE_ETIQUETTES
+    imprimante_documents: str = IMPRIMANTE_DOCUMENTS
 
     @property
     def fichier_jetons(self) -> Path:
@@ -101,6 +105,7 @@ def charger() -> Config:
 
     factures = os.environ.get("MINDLY_FACTURES_DIR") or str(data.get("dossiers", {}).get("factures", "")).strip()
     imprimante = str(data.get("imprimantes", {}).get("etiquettes", "")).strip() or IMPRIMANTE_ETIQUETTES
+    documents = str(data.get("imprimantes", {}).get("documents", "")).strip() or IMPRIMANTE_DOCUMENTS
     return Config(dossier=d, keystring=ks, shared_secret=ss, redirect_uri=uri, modele_ia=modele,
                   dossier_factures=Path(factures) if factures else proforma.dossier_factures_par_defaut(),
-                  imprimante_etiquettes=imprimante)
+                  imprimante_etiquettes=imprimante, imprimante_documents=documents)

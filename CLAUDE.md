@@ -121,6 +121,12 @@ Maquettes retenues : https://claude.ai/artifact/VAbjnzL6j2DhCEByRvFqBH. Quatre c
 - Chaque type a un **prompt** (consigne en français que l'IA suit pour rédiger, colonne `texte_fr`) et un **prompt négatif** (ce que la réponse ne doit pas contenir ni faire, colonne `a_eviter`). En haut de la page, un prompt et un prompt négatif communs à toutes les réponses, réponses libres comprises (`reglages` : `messages_prompt`, `messages_a_eviter`). Les prompts négatifs priment sur tout le reste (`CONSIGNE_MESSAGE`).
 - Le choix « traduire tel quel / adapter » a disparu : les anciens textes modèles ont été convertis une fois en prompts équivalents (« Reprends ce texte mot pour mot… » ou « Inspire-toi de ce texte… »).
 
+### Impressions depuis l'outil (8 décembre au soir)
+
+- Étiquettes sur la VEVOR en 10 × 15 (`etiquettes.en_10x15`, `imprimer_etiquette`) : Colissimo Pro = page A4 à l'italienne dont seul le cadre de l'étiquette est gardé (`CADRE_COLISSIMO_PRO_MM`, x 19,75–120,15 mm, y 31,75–152,15 mm depuis le haut gauche, mesuré sur les 20 étiquettes de Téléchargements, toujours au même endroit), à la largeur du papier ; Delivengo (`MyDelivengo*.pdf`, 146 × 97 mm tournée de 90°) redressée et centrée ; Coliship inchangée. Proformas sur l'Epson (`config.IMPRIMANTE_DOCUMENTS` = « EPSON ET-8500 Series (Copie 2) », celle qui a le pilote Epson ; autre nom possible : `[imprimantes] documents`).
+- Bouton « Imprimer n étiquettes et m proformas » dans la barre de Commandes (`POST /impressions`) : étiquettes Colissimo Pro / Delivengo conservées et proformas pas encore imprimées (colonnes `etiquette_imprimee_le`, `proforma_imprimee_le`). Boutons par fiche : « Imprimer l'étiquette (10 × 15) » (tous services) et « Imprimer la proforma ». Les étiquettes Coliship restent imprimées par le Module Coliship.
+- Essai réel le 8 décembre : une ancienne étiquette Colissimo Pro et une Delivengo sur la VEVOR, une proforma « APERÇU » sur l'Epson, envoyées sans erreur. Résultat papier à confirmer par Mehdi.
+
 ### À faire ensuite, évoqué par Mehdi
 
 - Gestion des produits : créer et supprimer des fiches, brouillons de fiches générés par l'IA (API Etsy si possible, Chrome sinon). La page « Produits » est aujourd'hui en lecture seule.

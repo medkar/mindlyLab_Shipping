@@ -194,6 +194,7 @@ def accueil(request: Request):
         services=regles.SERVICES,
         journal=E.base.dernier_journal(20),
         dossier=str(E.cfg.dossier),
+        impressions=a_imprimer(),
     )
 
 
@@ -597,15 +598,92 @@ async def reimprimer_etiquette(numero: str, request: Request):
         E.erreur = f"Étiquette du colis {numero} non conservée : réimpression impossible depuis l'outil."
     else:
         try:
-            etiquettes.imprimer(p, imprimante)
+            etiquettes.imprimer_etiquette(p, imprimante)   # en 10 x 15 (Colissimo Pro : cadre de l'etiquette seul)
             E.message = f"Étiquette du colis {numero} envoyée à l'imprimante {imprimante}."
             if E.base:
-                E.base.journal("etiquette", f"Étiquette {numero} réimprimée sur {imprimante}",
+                E.base.journal("etiquette", f"Étiquette {numero} imprimée sur {imprimante}",
                                int(rid) if rid.isdigit() else None)
+                if rid.isdigit():
+                    E.base.maj(int(rid), etiquette_imprimee_le=dt.datetime.now().isoformat(timespec="seconds"))
         except Exception as e:  # noqa: BLE001
-            E.erreur = f"Réimpression du colis {numero} : {e}"
+            E.erreur = f"Impression du colis {numero} : {e}"
     ancre = f"#c{rid}" if rid.isdigit() else ""
     return RedirectResponse(URL_COMMANDES + ancre, status_code=303)
+
+
+# ---------- impressions lancees depuis l'outil ----------
+def _proforma_fichier(c: dict) -> Path | None:
+    p = E.cfg.dossier_factures / c["fichier_facture"] if E.cfg and c.get("fichier_facture") else None
+    return p if p and p.exists() else None
+
+
+def a_imprimer() -> dict:
+    """Etiquettes Colissimo Pro / Delivengo conservees et proformas pas encore imprimees depuis l'outil.
+    Les etiquettes Coliship sont imprimees par le Module Coliship lui-meme."""
+    etiq, prof = [], []
+    if not E.base:
+        return {"etiquettes": etiq, "proformas": prof}
+    for c in E.base.commandes_a_expedier():
+        if fausse(c["etsy_receipt_id"]) or c.get("suivi_envoye_le") or c["statut"] == "ignorée":
+            continue
+        service = vue.effective(c)["service"]
+        if (service in ("colissimo_pro", "delivengo") and c.get("n_suivi") and not c.get("etiquette_imprimee_le")
+                and etiquettes.chemin(c["n_suivi"])):
+            etiq.append(c)
+        if c.get("n_facture") and not c.get("proforma_imprimee_le") and _proforma_fichier(c):
+            prof.append(c)
+    return {"etiquettes": etiq, "proformas": prof}
+
+
+def _imprimer_proforma(c: dict) -> None:
+    p = _proforma_fichier(c)
+    if not p:
+        raise RuntimeError("fichier de la proforma introuvable")
+    etiquettes.imprimer(p, E.cfg.imprimante_documents)
+    rid = c["etsy_receipt_id"]
+    E.base.maj(rid, proforma_imprimee_le=dt.datetime.now().isoformat(timespec="seconds"))
+    E.base.journal("facture", f"Proforma n° {c['n_facture']} imprimée sur {E.cfg.imprimante_documents}", rid)
+
+
+@app.post("/proforma/{rid}/imprimer")
+def imprimer_proforma(rid: int):
+    c = E.base.commande(rid) if E.base else None
+    try:
+        if not c:
+            raise RuntimeError("commande inconnue")
+        _imprimer_proforma(c)
+        E.message = f"Proforma n° {c['n_facture']} envoyée à l'imprimante {E.cfg.imprimante_documents}."
+    except Exception as e:  # noqa: BLE001
+        E.erreur = f"Impression de la proforma de la commande {rid} : {e}"
+    return RedirectResponse(URL_COMMANDES + f"#c{rid}", status_code=303)
+
+
+@app.post("/impressions")
+def tout_imprimer():
+    """Bouton « Imprimer » de la page Commandes : etiquettes sur la VEVOR, proformas sur l'Epson."""
+    lot = a_imprimer()
+    faits, erreurs = [], []
+    for c in lot["etiquettes"]:
+        try:
+            etiquettes.imprimer_etiquette(etiquettes.chemin(c["n_suivi"]), E.cfg.imprimante_etiquettes)
+            E.base.maj(c["etsy_receipt_id"], etiquette_imprimee_le=dt.datetime.now().isoformat(timespec="seconds"))
+            E.base.journal("etiquette", f"Étiquette {c['n_suivi']} imprimée sur {E.cfg.imprimante_etiquettes}", c["etsy_receipt_id"])
+            faits.append(f"étiquette {c['n_suivi']}")
+        except Exception as e:  # noqa: BLE001
+            erreurs.append(f"étiquette {c['n_suivi']} : {e}")
+    for c in lot["proformas"]:
+        try:
+            _imprimer_proforma(c)
+            faits.append(f"proforma n° {c['n_facture']}")
+        except Exception as e:  # noqa: BLE001
+            erreurs.append(f"proforma de la commande {c['etsy_receipt_id']} : {e}")
+    if faits:
+        E.message = "Envoyé à l'impression : " + ", ".join(faits) + "."
+    if erreurs:
+        E.erreur = "Non imprimé, " + " ; ".join(erreurs)
+    if not faits and not erreurs:
+        E.erreur = "Rien à imprimer."
+    return RedirectResponse(URL_COMMANDES, status_code=303)
 
 
 

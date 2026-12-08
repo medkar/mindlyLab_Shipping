@@ -43,6 +43,9 @@ COLONNES_PLUS = {
     # Alertes que Mehdi a vues et levees (« C'est verifie »), JSON : elles ne retiennent plus la
     # commande dans « A verifier ». Une alerte nouvelle ou differente l'y renvoie.
     "alertes_vues": "TEXT",
+    # Impressions lancees depuis l'outil (etiquette Colissimo Pro / Delivengo sur la VEVOR, proforma sur l'Epson)
+    "etiquette_imprimee_le": "TEXT",
+    "proforma_imprimee_le": "TEXT",
 }
 
 
@@ -139,6 +142,8 @@ class Base:
             "suivi_envoye_le": l["suivi_envoye_le"],
             "email_etsy": l["email_etsy"] if "email_etsy" in l.keys() else None,
             "alertes_vues": json.loads(l["alertes_vues"]) if "alertes_vues" in l.keys() and l["alertes_vues"] else [],
+            "etiquette_imprimee_le": l["etiquette_imprimee_le"] if "etiquette_imprimee_le" in l.keys() else None,
+            "proforma_imprimee_le": l["proforma_imprimee_le"] if "proforma_imprimee_le" in l.keys() else None,
         }
 
     def commandes_a_expedier(self) -> list[dict]:

@@ -215,6 +215,68 @@ def chemin(numero: str | None) -> Path | None:
     return None
 
 
+# ---------- mise au format 10 x 15 pour la VEVOR ----------
+MM = 72 / 25.4
+FORMAT_MM = (100.0, 150.0)
+# Etiquette Colissimo Pro : page A4 a l'italienne, etiquette a gauche, preuve de depot a droite.
+# Le cadre de l'etiquette est toujours au meme endroit (mesure le 8 decembre 2026 sur les 20
+# etiquettes de Telechargements : traits a x = 19,9 et 120,0 mm, y = 31,9 et 152,0 mm depuis le
+# coin haut gauche). On decoupe au ras de l'exterieur du trait ; le reste (reperes « Collez ici
+# le ruban adhesif », preuve de depot) n'est pas imprime.
+CADRE_COLISSIMO_PRO_MM = (19.75, 31.75, 120.15, 152.15)   # x0, y0, x1, y1 depuis le haut gauche
+
+
+def _proche(a: float, b: float, tol: float = 4.0) -> bool:
+    return abs(a - b) <= tol
+
+
+def en_10x15(source: Path, cible: Path) -> int:
+    """Ecrit dans cible une page de 100 x 150 mm par etiquette de source. Renvoie le nombre de pages.
+    A4 a l'italienne (Colissimo Pro) : seul le cadre de l'etiquette, a la largeur du papier.
+    Autre format (Delivengo, Coliship) : page redressee, centree, reduite seulement si elle depasse."""
+    from pypdf import PdfWriter, Transformation
+    from pypdf.generic import RectangleObject
+
+    lecteur, w = PdfWriter(clone_from=str(source)), PdfWriter()   # pypdf 7 : pages rattachees a un document
+    largeur, hauteur = FORMAT_MM[0] * MM, FORMAT_MM[1] * MM
+    for page in lecteur.pages:
+        page.transfer_rotation_to_content()   # /Rotate 90 (Delivengo) : on travaille sur la page telle qu'affichee
+        boite = page.mediabox
+        l_mm, h_mm = float(boite.width) / MM, float(boite.height) / MM
+        if _proche(l_mm, 297) and _proche(h_mm, 210):
+            x0, y0, x1, y1 = CADRE_COLISSIMO_PRO_MM
+            cadre = RectangleObject((float(boite.left) + x0 * MM, float(boite.top) - y1 * MM,
+                                     float(boite.left) + x1 * MM, float(boite.top) - y0 * MM))
+        else:
+            cadre = RectangleObject(boite)
+        # pypdf decoupe la page fusionnee a sa trimbox : rien hors du cadre n'est imprime
+        page.mediabox = page.cropbox = page.trimbox = cadre
+        cl, ch = float(cadre.width), float(cadre.height)
+        echelle = min(largeur / cl, hauteur / ch)
+        if not _proche(l_mm, 297):
+            echelle = min(echelle, 1.0)   # une etiquette deja petite n'est jamais agrandie
+        dx = (largeur - cl * echelle) / 2 - float(cadre.left) * echelle
+        dy = (hauteur - ch * echelle) / 2 - float(cadre.bottom) * echelle
+        neuve = w.add_blank_page(width=largeur, height=hauteur)
+        neuve.merge_transformed_page(page, Transformation().scale(echelle).translate(dx, dy))
+    with open(cible, "wb") as fh:
+        w.write(fh)
+    return len(w.pages)
+
+
+def imprimer_etiquette(fichier: Path, imprimante: str) -> None:
+    """Etiquette de n'importe quel service sur l'imprimante thermique, en 10 x 15."""
+    import tempfile
+    fd, nom = tempfile.mkstemp(prefix="etiquette-10x15-", suffix=".pdf")
+    os.close(fd)
+    tmp = Path(nom)
+    try:
+        en_10x15(fichier, tmp)
+        imprimer(tmp, imprimante)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def imprimer(fichier: Path, imprimante: str) -> None:
     """Envoie le PDF a l'imprimante, de la meme facon que le Module Coliship."""
     outil = outil_impression()

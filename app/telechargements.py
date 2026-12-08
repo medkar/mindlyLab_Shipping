@@ -18,7 +18,7 @@ from pathlib import Path
 from . import etiquettes
 
 DOSSIER = Path.home() / "Downloads"
-MOTIFS = ("Z0*.pdf", "Colissimo_*.pdf")
+MOTIFS = ("Z0*.pdf", "Colissimo_*.pdf", "MyDelivengo*.pdf")
 AGE_MAX_JOURS = 14
 
 S10 = re.compile(r"\b([A-Z]{2})((?:\s?\d){9})\s?([A-Z]{2})\b")   # international : CB 6137 5963 5 FR

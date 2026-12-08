@@ -101,7 +101,9 @@ print("7 ok : perte signalée")
 
 # 8. Page et routes : lien, reimpression (imprimante simulee), refus des numeros invalides
 ET.DOSSIER_ETIQUETTES = Path(T) / "etiquettes-app"; ET.DOSSIER_ETIQUETTES.mkdir()
-ET.dossier("coliship").mkdir(); (ET.dossier("coliship") / "CB999999999FR.pdf").write_bytes(PDF(99))
+from fpdf import FPDF
+_p = FPDF(unit="mm", format=(100, 150)); _p.add_page(); _p.set_font("helvetica", size=12); _p.text(10, 20, "ETIQUETTE"); VRAI = bytes(_p.output())
+ET.dossier("coliship").mkdir(); (ET.dossier("coliship") / "CB999999999FR.pdf").write_bytes(VRAI)
 imprimes = []
 ET.imprimer = lambda fichier, imprimante: imprimes.append((Path(fichier).name, imprimante))
 ET.demarrer = lambda **k: None
@@ -109,14 +111,14 @@ from app import main
 main.demarrer_etat(); assert main.E.cfg, main.E.erreur_config
 from fastapi.testclient import TestClient
 cl = TestClient(main.app)
-r = cl.get("/etiquette/CB999999999FR"); assert r.status_code == 200 and r.content == PDF(99)
+r = cl.get("/etiquette/CB999999999FR"); assert r.status_code == 200 and r.content == VRAI
 assert r.headers["content-type"] == "application/pdf" and r.headers["content-disposition"].startswith("inline")
 assert cl.get("/etiquette/CB000000001FR").status_code == 404
 assert cl.get("/etiquette/..%2F..%2Fconfig").status_code == 404
 r = cl.post("/etiquette/CB999999999FR/reimprimer", content="rid=12", follow_redirects=False,
             headers={"content-type": "application/x-www-form-urlencoded"})
 assert r.status_code == 303 and r.headers["location"].endswith("/commandes#c12"), r.headers
-assert imprimes == [("CB999999999FR.pdf", main.E.cfg.imprimante_etiquettes)], imprimes
+assert len(imprimes) == 1 and imprimes[0][0].startswith("etiquette-10x15-") and imprimes[0][1] == main.E.cfg.imprimante_etiquettes, imprimes
 assert main.E.cfg.imprimante_etiquettes == "VEVOR Y468BT"
 assert "envoyée à l'imprimante" in (main.E.message or "")
 main.E.message = None

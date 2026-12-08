@@ -102,6 +102,8 @@
       </fieldset>
       {% if c.proforma_requise %}
       <p class="pn-ligne">{% if c.n_facture %}<strong>Proforma n° {{ c.n_facture }}</strong> : <a href="/facture/{{ rid }}" target="_blank">{{ c.fichier_facture }}</a>
+        <button class="secondaire" formaction="/proforma/{{ rid }}/imprimer" formnovalidate>{{ "Réimprimer" if c.proforma_imprimee_le else "Imprimer" }} la proforma</button>
+        {% if c.proforma_imprimee_le %}<span class="discret">imprimée le {{ c.proforma_imprimee_le|replace("T", " à ") }}</span>{% endif %}
         {% else %}Proforma à créer · <a href="/apercu/{{ rid }}" target="_blank">aperçu</a>{% endif %}</p>
       {% endif %}
       {% if c.statut == "préparée" %}
@@ -117,9 +119,10 @@
       <h3>Suivi</h3>
       <input name="n_suivi" value="{{ c.n_suivi or '' }}" aria-label="Numéro de suivi" placeholder="Rempli par Coliship, ou à saisir" {% if c.suivi_envoye_le %}readonly{% endif %} class="pn-suivi">
       {% if c.suivi_envoye_le %}<p class="discret">Envoyé à Etsy le {{ c.suivi_envoye_le|replace("T", " à ") }}</p>{% endif %}
-      {% if c.service == "coliship" and c.n_suivi %}
+      {% if c.n_suivi and (c.service == "coliship" or etiquette_conservee(c.n_suivi)) %}
       <p class="pn-ligne">{% if etiquette_conservee(c.n_suivi) %}<a href="/etiquette/{{ c.n_suivi }}" target="_blank">Voir l'étiquette</a>
-        <button class="secondaire" formaction="/etiquette/{{ c.n_suivi }}/reimprimer" formnovalidate name="rid" value="{{ rid }}">Réimprimer l'étiquette</button>
+        <button class="secondaire" formaction="/etiquette/{{ c.n_suivi }}/reimprimer" formnovalidate name="rid" value="{{ rid }}">{{ "Réimprimer" if c.service == "coliship" or c.etiquette_imprimee_le else "Imprimer" }} l'étiquette (10 × 15)</button>
+        {% if c.etiquette_imprimee_le %}<span class="discret">imprimée le {{ c.etiquette_imprimee_le|replace("T", " à ") }}</span>{% endif %}
         {% else %}<span class="discret">Étiquette non conservée : imprimée avant la mise en route de la copie automatique, ou pendant que l'outil était fermé. Pour la réimprimer, passer par le site Coliship.</span>{% endif %}</p>
       {% endif %}
     </section>
