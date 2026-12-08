@@ -34,6 +34,8 @@ Python, FastAPI, Jinja2, SQLite, httpx. Formulaires lus avec `parse_qs` (pas de 
 | `app/proforma.py` | Proformas de douane : remplit `modele_proforma.pdf`, numéros simples dans `99-FACTURES` |
 | `app/etsy.py` | API Etsy v3 (OAuth, commandes, envoi du suivi, avis, fiches) |
 | `app/analyse.py` | Découpage des adresses par l'IA (`claude -p`) |
+| `app/etapes.py` | Étape de chaque commande (colonnes de la page Commandes), rappels, stock à sortir, ordre de préparation |
+| `app/etiquettes.py` | Copie des étiquettes Coliship au vol, réimpression |
 | `app/fiche.py`, `vue.py`, `regles.py` | Fiche standard d'une commande, vue effective avec corrections, règles par pays et service |
 | `app/coliship.py`, `lots.py`, `xlsx.py` | Fichiers d'import et consignes pour les sites de La Poste |
 | `consignes-claude.md` | Mode d'emploi suivi par la fenêtre Claude qui pilote Chrome |
@@ -86,6 +88,10 @@ L'API Etsy ne donne pas `buyer_email` : la spécification dit « accès au cas p
 - Après chaque lecture des commandes (`recuperer`), `relever_emails` (dans `gestion.py`) confie à Claude une action `emails` : il lit l'e-mail sur la page Etsy de chaque commande à expédier qui n'en a pas (hors ignorées et non traitées), une seule relève à la fois. Consigne : section « Relève des e-mails » de `consignes-claude.md`.
 - Résultat stocké dans la colonne `email_etsy` (`-` = cherché, introuvable : pas de nouvelle recherche). `vue.effective` le prend quand Etsy ne donne rien. Une correction à la main reste prioritaire. Il passe ensuite dans Coliship, Delivengo et Colissimo Pro.
 - Limite : un « Tout traiter » lancé avant la fin de la relève part sans e-mail pour les colis Coliship UE.
+
+### Refonte de la page Commandes (fait le 8 décembre 2026, à vérifier en réel par Mehdi)
+
+Maquettes retenues : https://claude.ai/artifact/VAbjnzL6j2DhCEByRvFqBH. Quatre colonnes par étape (`etapes.py`) : à vérifier, à préparer, étiquette en cours, suivi à envoyer ; plus récentes en haut. Fiche en panneau latéral (`_panneau.html`, carte : `_carte.html`) enregistrée champ par champ par `POST /commande/{rid}/auto` : plus de bouton « Enregistrer » ni « Enregistrer le suivi ». Pas d'avertissement pour un téléphone absent (normal). Filtres par pays et service retirés. Mode préparation `/preparation` : d'abord ce qu'il faut sortir du stock (photos, quantité en pastille), puis un colis à la fois dans l'ordre d'impression des étiquettes (adresse en gros, 4 derniers chiffres de l'étiquette), « emballé » gardé dans le navigateur pour la journée. Ancien gabarit : `archives/avant-refonte-commandes-2026-12-08/accueil.html`.
 
 ### À faire ensuite, évoqué par Mehdi
 
