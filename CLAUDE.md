@@ -105,7 +105,7 @@ L'API Etsy ne donne pas `buyer_email` : la spécification dit « accès au cas p
 - Fiche élargie à 780 px, deux onglets : « Fiche » (inchangé, pour vérifier l'autocomplétion) et « Messages » avec le nombre de messages échangés (orange si le dernier vient du client, gris si 0). Bandeau « Dernier message du client, sans réponse » en haut de l'onglet Fiche. Gabarits `_onglets_fiche.html`, `_bandeau_message.html`, `_onglet_messages.html` (chargé par `GET /commande/{rid}/messages`), script `static/fiche-messages.js`. Même chose dans le panneau de Commandes et dans la surimpression des autres pages.
 - Réponse sans quitter la fiche : Proposer, Traduire mon texte français, brouillon enregistré à la volée, « Envoyer · Claude le poste sur Etsy » (même action que la page Messages, en JSON : `json=1`). Sans conversation, une conversation `commande-<n>` est créée au premier enregistrement.
 - Pièce jointe par bouton ou glisser-déposer : `POST /piece` la range dans `exports/pieces/`. 20 Mo au plus (limite d'Etsy), vérifié dans le navigateur, à la réception et à l'envoi.
-- Conversation d'essai `essai-4271177931` (3 faux messages en allemand) ajoutée dans la vraie base sur une commande en cours, à la demande de Mehdi, pour voir l'onglet. Toute conversation `essai-…` refuse l'envoi. À retirer ensuite (avec son accord).
+- Toute conversation `essai-…` refuse l'envoi (la conversation d'essai sur une vraie commande a été retirée le 8 décembre).
 
 ### Refonte de la page Commandes (fait le 8 décembre 2026, à vérifier en réel par Mehdi)
 
@@ -113,7 +113,7 @@ Maquettes retenues : https://claude.ai/artifact/VAbjnzL6j2DhCEByRvFqBH. Quatre c
 
 ### Fausses commandes d'essai (8 décembre au soir)
 
-- `outils\fausses_commandes.py creer` / `retirer` (Python du venv) : 7 commandes fictives « ESSAI … » (n° 900000001 à 900000007) réparties dans les 4 colonnes, plus une fausse conversation sur 900000003. Créées dans la vraie base le 8 décembre à la demande de Mehdi.
+- `outils\fausses_commandes.py creer` / `retirer` (Python du venv) : 7 commandes fictives « ESSAI … » (n° 900000001 à 900000007) réparties dans les 4 colonnes, plus une fausse conversation sur 900000003. Créées dans la vraie base le 8 décembre pour ses essais, retirées le soir même (le script et les garde-fous restent).
 - Garde-fous (`base.fausse`) : « Actualiser » ne les retire pas ; « Tout traiter » les passe à « Étiquette en cours » sans fichier ni fenêtre Claude ; l'envoi du suivi les passe en expédiées sans appel à Etsy ; proforma, facture pro, annulation, message et relève d'e-mail refusés. Test : `tests\test_fausses.py`.
 
 ### À faire ensuite, évoqué par Mehdi
