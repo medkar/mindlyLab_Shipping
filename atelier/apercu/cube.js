@@ -14,7 +14,7 @@
   // Autocollant affiché un peu plus petit que sur la feuille (17,4 mm) : sur les vrais
   // cubes de Mehdi, la marge noire autour est plus large (remarque du 9 décembre).
   const PAS = 19, PETIT = 18.85, ARRONDI_CORPS = 1.2;
-  const AUTOCOLLANT = 16.3, ARRONDI_AUTOCOLLANT = 1.3, RELIEF = 0.06;
+  const AUTOCOLLANT = 16.85, ARRONDI_AUTOCOLLANT = 1.3, RELIEF = 0.06;
 
   // Palette des cubes classiques de Mehdi (mesurée sur ses feuilles, voir rendu.py).
   const COULEURS = { U: "#ffffff", F: "#124eea", R: "#ff0000", B: "#00bb00", L: "#ff6400", D: "#ffff00" };

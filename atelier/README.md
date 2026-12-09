@@ -11,7 +11,7 @@ sans gêner l'outil. Il y sera branché quand il sera au point.
 - `rendu.py` : feuille complète (fond de chaque face, dessin découpé aux carrés arrondis),
   coloris `classique` (blanc, bleu, orange, vert, jaune, rouge, trait noir), `noir`, `blanc`.
 - `apercu/cube.html` : aperçu 3D (three.js r149 dans `ressources/vendor/`, licence MIT), s'ouvre en double-clic.
-  Cube de 57 mm, 27 petits cubes, autocollants affichés à 16,3 mm (marge noire comme sur ses cubes) ;
+  Cube de 57 mm, 27 petits cubes, autocollants affichés à 16,85 mm (marge noire comme sur ses cubes) ;
   palette classique de Mehdi, une face vue de face rend à peu près sa couleur ; glisser, molette, vues,
   rotation auto, fond clair/sombre. Couleurs unies pour l'instant ; chaque autocollant est repéré
   (`Cube.autocollants[face][ligne][col]`) et a ses coordonnées de texture prêtes pour la feuille.
