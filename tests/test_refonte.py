@@ -114,6 +114,9 @@ assert 'class="pastille-qte plusieurs">×2<' in e201
 e203 = re.search(r'data-ecran="c203".*?</section>', t, re.S).group(0)
 assert "Pas encore d'étiquette" in e203
 assert "Mode préparation" in cl.get("/commandes").text
+css = open(os.path.join(P, "app", "static", "style.css"), encoding="utf-8").read()
+assert ".ecran[hidden] { display:none; }" in css, "une slide a la fois : sinon tous les colis s'affichent cote a cote"
+assert "body.prepa { margin:0; background:#F6F6F3; height:100vh; overflow:hidden;" in css and "max-width:none" in css
 print("7 ok : mode préparation")
 
 # 8. Fiche en surimpression pour les liens de commande des autres pages
