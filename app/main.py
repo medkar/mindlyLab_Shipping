@@ -10,7 +10,6 @@ import datetime as dt
 import re
 import sys
 import threading
-import webbrowser
 from pathlib import Path
 from urllib.parse import parse_qs
 
@@ -20,7 +19,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import analyse, certificat, coliship, config, etapes, etiquettes, fiche, lots, photos, proforma, regles, telechargements, vue
+from . import analyse, certificat, coliship, config, etapes, etiquettes, fiche, lots, navigateur, photos, proforma, regles, telechargements, vue
 from . import base as base_donnees
 from .base import Base, fausse
 from .etsy import ErreurEtsy, Etsy, NonConnecte
@@ -1585,7 +1584,11 @@ def main() -> None:
     redemarrage = os.environ.pop("MINDLY_REDEMARRAGE", None) == "1"
     if not redemarrage and _deja_lance():
         print(f"  L'outil tourne déjà : ouverture de {URL_INTERFACE}")
-        webbrowser.open(URL_INTERFACE)
+        try:
+            profil = config.charger().profil_chrome
+        except Exception:  # noqa: BLE001
+            profil = config.PROFIL_CHROME
+        navigateur.ouvrir([URL_INTERFACE], profil)
         return
     _installer_composants_manquants()
     if redemarrage:
@@ -1600,7 +1603,8 @@ def main() -> None:
         if E.cfg:   # suivis envoyes avant un redemarrage, pas encore confirmes par Etsy
             lancer_verification((3, 10, 30))
     if not redemarrage:
-        threading.Timer(1.5, lambda: webbrowser.open(URL_INTERFACE)).start()
+        profil = E.cfg.profil_chrome if E.cfg else config.PROFIL_CHROME
+        threading.Timer(1.5, lambda: navigateur.ouvrir(navigateur.onglets_demarrage(URL_INTERFACE), profil)).start()
     print(f"\n  Outil d'expédition Mindly Lab : {URL_INTERFACE}")
     print("  Laisse cette fenêtre ouverte. Ferme-la pour arrêter l'outil.\n")
     uvicorn.run(app, host="127.0.0.1", port=config.PORT_INTERFACE, log_level="warning")

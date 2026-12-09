@@ -25,6 +25,9 @@ IMPRIMANTE_ETIQUETTES = "VEVOR Y468BT"
 # Imprimante des proformas (A4). Autre nom possible dans config.toml : [imprimantes] documents = "..."
 # « Copie 2 » est celle qui a le pilote Epson (la « Copie 1 » passe par le pilote IPP generique).
 IMPRIMANTE_DOCUMENTS = "EPSON ET-8500 Series (Copie 2)"
+# Profil Chrome connecte au compte Etsy de la boutique (« Mindly Lab », dossier « Profile 4 » de Chrome).
+# Autre profil possible dans config.toml : [navigateur] profil = "..."
+PROFIL_CHROME = "Profile 4"
 
 
 class ErreurConfig(Exception):
@@ -52,6 +55,7 @@ class Config:
     dossier_factures: Path | None = None
     imprimante_etiquettes: str = IMPRIMANTE_ETIQUETTES
     imprimante_documents: str = IMPRIMANTE_DOCUMENTS
+    profil_chrome: str = PROFIL_CHROME
 
     @property
     def fichier_jetons(self) -> Path:
@@ -106,6 +110,7 @@ def charger() -> Config:
     factures = os.environ.get("MINDLY_FACTURES_DIR") or str(data.get("dossiers", {}).get("factures", "")).strip()
     imprimante = str(data.get("imprimantes", {}).get("etiquettes", "")).strip() or IMPRIMANTE_ETIQUETTES
     documents = str(data.get("imprimantes", {}).get("documents", "")).strip() or IMPRIMANTE_DOCUMENTS
+    profil = str(data.get("navigateur", {}).get("profil", "")).strip() or PROFIL_CHROME
     return Config(dossier=d, keystring=ks, shared_secret=ss, redirect_uri=uri, modele_ia=modele,
                   dossier_factures=Path(factures) if factures else proforma.dossier_factures_par_defaut(),
-                  imprimante_etiquettes=imprimante, imprimante_documents=documents)
+                  imprimante_etiquettes=imprimante, imprimante_documents=documents, profil_chrome=profil)
