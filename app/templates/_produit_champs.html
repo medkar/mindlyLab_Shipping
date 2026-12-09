@@ -110,23 +110,27 @@
 </form>
 {% endmacro %}
 
-{% macro photos_commandes(f, lignes) %}
-<section class="fp-pc" aria-label="Photo dans les commandes">
-  <h3>Photo dans les commandes</h3>
-  <p class="discret">Montrée sur les cartes, dans la fiche de commande et en mode préparation. Clique sur une photo pour la choisir. Ne change rien sur Etsy.</p>
-  {% for l in lignes %}
-  <div class="fp-pc-ligne">
-    <div class="fp-pc-nom"><b>{{ l.libelle }}</b>
-      {% if l.choisie %}<small>photo choisie</small>{% elif l.ancienne %}<small>en attendant : photo de l'ancien module</small>{% else %}<small class="fp-pc-sans">aucune photo dans les commandes</small>{% endif %}
-    </div>
-    <div class="fp-pc-choix">
-      {% for i in l.images %}
-      <form class="fp-rapide" method="post" action="/produits/fiche/{{ f.id }}/photo-commande"><input type="hidden" name="combinaison" value="{{ l.combinaison }}"><button name="image" value="{{ i.id }}" class="fp-pc-img{{ ' on' if i.id == l.choisie }}" aria-pressed="{{ 'true' if i.id == l.choisie else 'false' }}" title="Montrer cette photo dans les commandes ({{ l.libelle }})"><img src="{{ i.petite }}" alt="Photo {{ loop.index }}"></button></form>
-      {% endfor %}
-      {% if l.choisie %}<form class="fp-rapide" method="post" action="/produits/fiche/{{ f.id }}/photo-commande"><input type="hidden" name="combinaison" value="{{ l.combinaison }}"><button name="image" value="" class="secondaire fp-pc-retirer">Retirer le choix</button></form>
-      {% elif l.ancienne %}<span class="fp-pc-ancienne"><img src="/photo/{{ l.ancienne }}" alt="Photo de l'ancien module"><small>ancien module</small></span>{% endif %}
-    </div>
-  </div>
-  {% endfor %}
+{% macro photos_commandes(f, pc) %}
+<section class="fp-pc" aria-label="Dans les commandes" data-url="/produits/fiche/{{ f.id }}/photo-commande">
+  <h3>Dans les commandes</h3>
+  <p class="discret">Nom et photo montrés sur les cartes, dans la fiche de commande et en mode préparation. Le nom est affiché tel quel. Ne change rien sur Etsy.</p>
+  <table class="fp-pc-table">
+    <thead><tr><th>Produit</th><th>Variation</th>{% if pc.socle %}<th>Socle</th>{% endif %}<th>Nom dans les commandes</th><th>Photo</th></tr></thead>
+    <tbody>
+    {% for l in pc.lignes %}
+    <tr class="fp-pc-ligne" data-combinaison="{{ l.combinaison }}" data-libelle="{{ l.libelle }}" data-choisie="{{ l.choisie }}">
+      <td class="fp-pc-produit" title="{{ pc.produit }}"><span>{{ pc.produit }}</span></td>
+      <td>{{ l.variation or "—" }}</td>
+      {% if pc.socle %}<td>{{ l.socle or "—" }}</td>{% endif %}
+      <td><input type="text" name="pc_nom" maxlength="60" value="{{ l.nom }}" placeholder="ex. Physique noir socle blanc" aria-label="Nom dans les commandes ({{ l.libelle }})"></td>
+      <td><div class="fp-pc-photo">
+        <span class="fp-pc-vignette">{% if l.photo %}<img src="/photo/{{ l.photo }}" alt="">{% else %}<span class="fp-pc-vide">aucune</span>{% endif %}</span>
+        <span class="fp-pc-actions"><button type="button" class="secondaire" data-pc-choisir>Choisir une photo</button>{% if l.source == "ancienne" %}<small>ancien module</small>{% endif %}</span>
+      </div></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <script type="application/json" class="fp-pc-images">{{ pc.images|tojson }}</script>
 </section>
 {% endmacro %}

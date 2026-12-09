@@ -24,7 +24,7 @@
         {% if a.photo_presente %}<a href="/photo/{{ a.photo }}" target="_blank" rel="noopener"><img src="/photo/{{ a.photo }}" alt=""></a>
         {% else %}<span class="manquante">Pas de photo</span>{% endif %}
         <b class="{{ 'plusieurs' if a.quantite > 1 }}">{{ a.quantite }}</b>
-        <figcaption>{{ a.intitule }}{% if a.variantes %}<br><span class="discret">{{ a.variantes }}</span>{% endif %}</figcaption>
+        <figcaption>{% if a.libelle_court %}<span title="{{ a.intitule }}{{ ' — ' ~ a.variantes if a.variantes }}">{{ a.libelle_court }}</span>{% else %}{{ a.intitule }}{% if a.variantes %}<br><span class="discret">{{ a.variantes }}</span>{% endif %}{% endif %}</figcaption>
       </figure>
       {% endfor %}
     </div>

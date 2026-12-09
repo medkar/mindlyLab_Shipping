@@ -259,30 +259,47 @@ print("8 ok : brouillon retiré, fiche supprimée")
 poster(f"/produits/fiche/{f1}/auto", description="Modif en cours")
 cl.post("/produits/relire")
 assert eff(1001)["description"] == "Modif en cours"
-# 10. Photo montree dans les commandes : choisie par variante parmi les photos Etsy de l'annonce
+# 10. « Dans les commandes » : nom et photo par variante (photo Etsy de l'annonce ou photo importee)
 from app import photos as PH, vue
 produits.telecharger = lambda url: bytes([255, 216, 255]) + b"0" * 64   # fausse photo JPG, aucun appel reseau
+JPG = bytes([255, 216, 255]) + b"1" * 64
 img = ANNONCES[1001]["images"][-1]["listing_image_id"]
+url = f"/produits/fiche/{f1}/photo-commande"
 t = cl.get(f"/produits?f={f1}&o=photos").text
-assert "Photo dans les commandes" in t and 'name="combinaison" value="noir"' in t and 'name="combinaison" value="blanc"' in t, t[-3000:]
+assert "Dans les commandes" in t and 'data-combinaison="noir"' in t and 'data-combinaison="blanc"' in t, t[-3000:]
+assert "data-pc-choisir" in t and f'"id": "{img}"' in t and 'name="pc_nom"' in t
+assert "<th>Socle</th>" in t and "<td>Noir</td>" in t   # propriete « Socle » : colonne Socle
 n_appels = len(APPELS)
-assert poster(f"/produits/fiche/{f1}/photo-commande", combinaison="noir", image=str(img)).json()["ok"]
+assert poster(url, combinaison="noir", image=str(img)).json()["ok"]
+assert poster(url, combinaison="noir", nom="  Essai noir ").json()["ok"]
 assert len(APPELS) == n_appels, "rien sur Etsy"
-assert cat.choix_photos() == {(1001, "noir"): img}
-assert PH.choix_fiche(1001, [["Socle", "Noir"]]) == f"f-{img}"
-assert PH.choix_fiche(1001, [["Socle", " noir "], ["Personnalisation", "Léa"]]) == f"f-{img}"
-assert PH.choix_fiche(1001, [["Socle", "Blanc"]]) is None and PH.choix_fiche(9999, []) is None
-assert cl.get(f"/photo/f-{img}").status_code == 200 and cl.get("/photo/f-abc").status_code == 404
-assert 'aria-pressed="true"' in cl.get(f"/produits?f={f1}&o=photos").text
+assert cat.choix_photos() == {(1001, "noir"): {"photo": f"f-{img}", "nom": "Essai noir"}}
+assert PH.infos_fiche(1001, [["Socle", " noir "], ["Personnalisation", "Léa"]]) == {"photo": f"f-{img}", "nom": "Essai noir"}
+assert PH.infos_fiche(1001, [["Socle", "Blanc"]]) is None and PH.infos_fiche(9999, []) is None
+assert cl.get(f"/photo/f-{img}").status_code == 200 and cl.get("/photo/f-..%2Fx").status_code == 404
+t = cl.get(f"/produits?f={f1}&o=photos").text
+assert 'value="Essai noir"' in t and f'data-choisie="{img}"' in t
 c = main.E.base.commande(401)
 c["fiche"]["articles"][0].update(listing_id=1001, variations=[["Socle", "Noir"]])
 a = vue.effective(c)["articles"][0]
-assert a["photo"] == f"f-{img}" and a["photo_presente"], a
-assert poster(f"/produits/fiche/{f1}/photo-commande", combinaison="zzz", image=str(img)).status_code == 400
-assert poster(f"/produits/fiche/{f1}/photo-commande", combinaison="blanc", image="123").status_code == 400
-assert poster(f"/produits/fiche/{f1}/photo-commande", combinaison="noir", image="").json()["ok"] and cat.choix_photos() == {}
+assert a["photo"] == f"f-{img}" and a["photo_presente"] and a["libelle_court"] == "Essai noir", a   # nom tel quel
+assert vue.effective(c)["articles_prepa"][0]["l"] == "Essai noir"
+# photo importee pour le socle blanc
+r = cl.post(f"{url}/import?combinaison=blanc", content=JPG).json()
+assert r["ok"], r
+pb = cat.choix_photos()[(1001, "blanc")]["photo"]
+assert pb.startswith("f-i-") and cl.get(f"/photo/{pb}").status_code == 200
+assert cl.post(f"{url}/import?combinaison=blanc", content=b"pas une image").status_code == 400
+assert cl.post(f"{url}/import?combinaison=zzz", content=JPG).status_code == 400
+assert poster(url, combinaison="zzz", image=str(img)).status_code == 400
+assert poster(url, combinaison="blanc", image="123").status_code == 400
+# retirer la photo garde le nom ; sans photo ni nom, la variante n'est plus gardee
+assert poster(url, combinaison="noir", image="").json()["ok"]
+assert cat.choix_photos()[(1001, "noir")] == {"photo": None, "nom": "Essai noir"}
 assert vue.effective(c)["articles"][0]["photo"] != f"f-{img}"
+poster(url, combinaison="noir", nom="")
+assert (1001, "noir") not in cat.choix_photos()
 r = cl.get("/produits/annonce/1001", follow_redirects=False)
 assert r.headers["location"] == f"/produits?f={f1}&o=photos"
-print("10 ok : photo des commandes choisie par variante, servie, retirée")
+print("10 ok : nom et photo des commandes par variante, photo importée, socle ajouté au nom")
 print("TOUT OK")

@@ -116,18 +116,22 @@ def effective(c: dict) -> dict:
     # pour les commandes lues avant l'ajout des photos ; d'ici la, le titre suffit).
     articles = [dict(a) for a in f.get("articles") or []]
     noms = photos.libelles()
+    courts = photos.libelles_courts()
     for a in articles:
-        # Photo choisie dans la page Produits, sinon celle de l'ancien module « Photos des produits ».
-        # Les noms (preparation, stock) viennent toujours de la combinaison de l'ancien module.
+        # Photo et nom reglés dans la page Produits (onglet Photos, « Dans les commandes »), nom affiche
+        # tel quel ; a defaut, ceux de l'ancien module « Photos des produits », socle ajoute au nom.
         a["cle_combo"] = photos.cle_article(a.get("listing_id"), a.get("intitule", ""), a.get("variations"))
-        a["photo"] = photos.choix_fiche(a.get("listing_id"), a.get("variations")) or a["cle_combo"]
+        infos = photos.infos_fiche(a.get("listing_id"), a.get("variations")) or {}
+        a["photo"] = infos.get("photo") or a["cle_combo"]
         a["photo_presente"] = bool(a["photo"] and photos.fichier(a["photo"]))
-        a["libelle_prepa"] = noms.get(a["cle_combo"]) or " – ".join(
+        court = courts.get(a["cle_combo"]) or ""
+        a["libelle_court"] = infos.get("nom") or " ".join(x for x in (court, photos.socle_de(a.get("variations"))) if x) if court else infos.get("nom") or ""
+        a["nom_stock"] = court or a["libelle_court"]   # slide du stock : sans le socle quand on le connait
+        a["libelle_prepa"] = a["libelle_court"] or noms.get(a["cle_combo"]) or " – ".join(
             x for x in (a.get("intitule", ""), a.get("variantes", "")) if x)
     f["articles"] = articles
     # Le recapitulatif compte par modele et variation (« Physique noir ») ; le socle n'y figure pas.
-    courts = photos.libelles_courts()
-    f["articles_prepa"] = [{"l": courts.get(a["cle_combo"]) or a["libelle_prepa"], "q": int(a.get("quantite") or 0),
+    f["articles_prepa"] = [{"l": a["nom_stock"] or a["libelle_prepa"], "q": int(a.get("quantite") or 0),
                             "p": a["photo"] if a["photo_presente"] else ""} for a in articles]
     f["statut"] = c["statut"]
     f["adresse_source"] = c.get("adresse_source")

@@ -466,12 +466,23 @@ form.consignes h3 { margin:0 0 8px; font-size:14px; }
 .fp-vide.grande { display:flex; align-items:center; justify-content:center; color:var(--discret); font-size:13px; }
 .fp-reste span { font-size:13px; } .fp-reste .ko { color:#9a3412; } .fp-reste .ok { color:#17613d; }
 @media (max-width:1100px) { .fp-page { flex-direction:column; } .fp-panneau { position:static; max-width:none; flex-basis:auto; width:100%; max-height:none; } .fp-creation-corps, .fp-choix { grid-template-columns:1fr; } .fp-mesures { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
-.fp-pc { margin-top:24px; } .fp-pc h3 { margin:0 0 4px; font-size:15px; } .fp-pc > p { margin:0 0 6px; font-size:13px; }
-.fp-pc-ligne { display:flex; gap:14px; padding:10px 0; border-top:1px solid #e5e2da; align-items:flex-start; }
-.fp-pc-nom { width:140px; flex:none; display:flex; flex-direction:column; gap:2px; font-size:14px; } .fp-pc-nom small { color:var(--discret); font-size:12px; } .fp-pc-nom .fp-pc-sans { color:#b42318; }
-.fp-pc-choix { display:flex; flex-wrap:wrap; gap:6px; align-items:center; } .fp-pc-choix form { margin:0; }
+.fp-pc { margin-top:24px; } .fp-pc h3 { margin:0 0 4px; font-size:15px; } .fp-pc > p { margin:0 0 8px; font-size:13px; }
+.fp-pc-table { width:100%; border-collapse:collapse; font-size:13.5px; table-layout:fixed; }
+.fp-pc-table th { text-align:left; font-size:12px; color:var(--discret); font-weight:600; padding:4px 6px; }
+.fp-pc-table td { padding:6px; border-top:1px solid #e5e2da; vertical-align:middle; }
+.fp-pc-table th:nth-child(1) { width:16%; } .fp-pc-table th:nth-last-child(2) { width:36%; } .fp-pc-table th:last-child { width:126px; }
+.fp-pc-produit { color:var(--discret); font-size:12.5px; } .fp-pc-produit span { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.fp-pc-table input[name=pc_nom] { width:100%; box-sizing:border-box; font:inherit; font-size:13px; padding:6px; border:1px solid #d6d4cd; border-radius:8px; background:#fff; }
+.fp-pc-photo { display:flex; flex-direction:column; gap:4px; align-items:flex-start; }
+.fp-pc-vignette { flex:none; width:48px; height:48px; border-radius:6px; overflow:hidden; background:#f0eee8; display:flex; align-items:center; justify-content:center; }
+.fp-pc-vignette img { width:100%; height:100%; object-fit:cover; } .fp-pc-vide { font-size:11px; color:#b42318; }
+.fp-pc-actions { display:flex; flex-direction:column; gap:2px; align-items:flex-start; } .fp-pc-actions button { padding:4px 8px; font-size:12px; white-space:nowrap; }
+.fp-pc-actions small { font-size:11px; color:var(--discret); }
+.fp-pc-dialog { border:none; border-radius:14px; padding:0; max-width:620px; width:calc(100% - 40px); box-shadow:0 20px 60px rgba(0,0,0,.25); }
+.fp-pc-dialog::backdrop { background:rgba(20,20,20,.45); }
+.fp-pc-cadre { padding:20px 22px; display:flex; flex-direction:column; gap:14px; } .fp-pc-cadre h3 { margin:0; font-size:16px; }
+.fp-pc-grille { display:flex; flex-wrap:wrap; gap:8px; } .fp-pc-grille .fp-pc-img img { width:96px; height:96px; }
+.fp-pc-import { aspect-ratio:auto; min-height:0; height:auto; padding:16px; } .fp-pc-pied { display:flex; justify-content:flex-end; gap:8px; } .fp-pc-pied [data-retirer] { margin-right:auto; }
 .fp-pc-img { position:relative; padding:0; border:4px solid transparent; border-radius:10px; background:none; cursor:pointer; line-height:0; } .fp-pc-img img { width:60px; height:60px; object-fit:cover; border-radius:6px; }
 .fp-pc-img:hover { border-color:#c9c6bd; } .fp-pc-img.on { border-color:#111; box-shadow:0 0 0 2px #fff, 0 0 0 4px #111; }
 .fp-pc-img.on::after { content:"✓"; position:absolute; top:-9px; right:-9px; width:20px; height:20px; border-radius:50%; background:#111; color:#fff; font-size:12px; line-height:20px; text-align:center; font-weight:700; }
-.fp-pc-retirer { padding:3px 8px; font-size:12px; }
-.fp-pc-ancienne { display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11px; color:var(--discret); margin-left:8px; } .fp-pc-ancienne img { width:60px; height:60px; object-fit:cover; border-radius:6px; opacity:.75; }

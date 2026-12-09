@@ -18,7 +18,7 @@
   <p class="cc-ligne">{{ c.nb_cubes }} cube{{ "s" if c.nb_cubes > 1 }} · {{ c.service_libelle }}</p>
   <div class="cc-photos">
     {% for a in c.articles %}{% if a.photo_presente %}
-    <span class="mini" title="{{ a.quantite }} × {{ a.intitule }}"><img src="/photo/{{ a.photo }}" alt="" loading="lazy"><b class="{{ 'plusieurs' if a.quantite > 1 }}">{{ a.quantite }}</b></span>
+    <span class="mini" title="{{ a.quantite }} × {{ a.libelle_court or a.intitule }}"><img src="/photo/{{ a.photo }}" alt="" loading="lazy"><b class="{{ 'plusieurs' if a.quantite > 1 }}">{{ a.quantite }}</b></span>
     {% endif %}{% endfor %}
   </div>
   {% if c.etape == "verifier" and c.raisons %}

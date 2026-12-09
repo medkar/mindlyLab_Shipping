@@ -88,19 +88,30 @@ def cles_valides() -> set[str]:
     return {c["cle"] for m in toutes() for c in m["cases"]}
 
 
-def choix_fiche(listing_id, variations) -> str | None:
-    """Cle de la photo choisie dans la page Produits pour cet article, ou None.
-    Remplacee par produits.installer ; sans elle, seules les photos de ce module servent."""
+def infos_fiche(listing_id, variations) -> dict | None:
+    """Reglages de la page Produits pour cet article : {"photo": cle ou None, "nom": nom dans les commandes}.
+    Remplacee par produits.installer ; sans elle, seul ce module sert."""
     return None
 
 
-def enregistrer_fiche(image_id: int, contenu: bytes) -> Path | None:
-    """Copie locale d'une photo Etsy choisie pour les commandes (servie meme sans connexion)."""
+def socle_de(variations) -> str:
+    """« socle noir », « socle blanc »… d'apres les variations de la commande ; "" sans socle."""
+    for nom, valeur in variations or []:
+        n, v = (nom or "").lower(), (valeur or "").strip()
+        if "stand" in n or "socle" in n:
+            bas = v.lower()
+            return "socle blanc" if ("white" in bas or "blanc" in bas) else "socle noir" if ("black" in bas or "noir" in bas) else f"socle {v}"
+    return ""
+
+
+def enregistrer_fiche(nom: str, contenu: bytes) -> Path | None:
+    """Copie locale d'une photo choisie pour les commandes (photo Etsy ou importee), servie sans connexion.
+    `nom` = numero de la photo Etsy, ou « i-<horodatage> » pour une photo importee."""
     ext = type_image(contenu)
-    if not ext:
+    if not ext or not re.fullmatch(r"[\w-]+", str(nom)):
         return None
     DOSSIER_FICHES.mkdir(parents=True, exist_ok=True)
-    cible = DOSSIER_FICHES / f"{int(image_id)}{ext}"
+    cible = DOSSIER_FICHES / f"{nom}{ext}"
     cible.write_bytes(contenu)
     return cible
 
@@ -108,7 +119,7 @@ def enregistrer_fiche(image_id: int, contenu: bytes) -> Path | None:
 def fichier(cle: str) -> Path | None:
     dossier = DOSSIER
     if cle.startswith("f-"):
-        if not cle[2:].isdigit():
+        if not re.fullmatch(r"[\w-]+", cle[2:]):
             return None
         dossier, cle = DOSSIER_FICHES, cle[2:]
     for ext in EXTENSIONS:

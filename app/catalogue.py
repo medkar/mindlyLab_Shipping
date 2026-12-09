@@ -125,6 +125,10 @@ class Catalogue:
         self.base = base
         with base._cx() as cx:
             cx.executescript(SCHEMA)
+            colonnes = {r[1] for r in cx.execute("PRAGMA table_info(photos_commandes)")}
+            for col in ("nom", "fichier"):
+                if col not in colonnes:
+                    cx.execute(f"ALTER TABLE photos_commandes ADD COLUMN {col} TEXT")
 
     def _tous(self, sql: str, args=()) -> list[dict]:
         with self.base._cx() as cx:
@@ -162,17 +166,28 @@ class Catalogue:
             cx.execute("DELETE FROM fiches WHERE id=?", (fid,))
 
     def choix_photos(self) -> dict:
-        """{(listing_id, combinaison): image_id} : photo choisie pour les commandes de chaque variante."""
-        return {(r["listing_id"], r["combinaison"]): r["image_id"]
-                for r in self._tous("SELECT listing_id, combinaison, image_id FROM photos_commandes")}
+        """{(listing_id, combinaison): {"photo": cle « f-… » ou None, "nom": nom dans les commandes}}."""
+        sortie = {}
+        for r in self._tous("SELECT * FROM photos_commandes"):
+            photo = f"f-{r['image_id']}" if r.get("image_id") else f"f-{r['fichier']}" if r.get("fichier") else None
+            sortie[(r["listing_id"], r["combinaison"])] = {"photo": photo, "nom": r.get("nom") or ""}
+        return sortie
 
-    def choisir_photo(self, listing_id: int, combinaison_: str, image_id: int | None) -> None:
+    def regler_variante(self, listing_id: int, combinaison_: str, *, photo: tuple | None = None, nom: str | None = None) -> None:
+        """Photo (("etsy", image_id), ("fichier", nom de fichier) ou ("aucune", None)) et/ou nom d'une variante
+        dans les commandes. Une variante sans photo ni nom n'est plus gardee."""
+        lid = int(listing_id)
         with self.base._cx() as cx:
-            if image_id:
-                cx.execute("INSERT OR REPLACE INTO photos_commandes (listing_id, combinaison, image_id, choisi_le) VALUES (?,?,?,?)",
-                           (int(listing_id), combinaison_, int(image_id), _maintenant()))
-            else:
-                cx.execute("DELETE FROM photos_commandes WHERE listing_id=? AND combinaison=?", (int(listing_id), combinaison_))
+            cx.execute("INSERT OR IGNORE INTO photos_commandes (listing_id, combinaison, choisi_le) VALUES (?,?,?)",
+                       (lid, combinaison_, _maintenant()))
+            if photo is not None:
+                genre, valeur = photo
+                cx.execute("UPDATE photos_commandes SET image_id=?, fichier=?, choisi_le=? WHERE listing_id=? AND combinaison=?",
+                           (int(valeur) if genre == "etsy" else None, valeur if genre == "fichier" else None,
+                            _maintenant(), lid, combinaison_))
+            if nom is not None:
+                cx.execute("UPDATE photos_commandes SET nom=? WHERE listing_id=? AND combinaison=?", (nom.strip() or None, lid, combinaison_))
+            cx.execute("DELETE FROM photos_commandes WHERE image_id IS NULL AND fichier IS NULL AND (nom IS NULL OR nom='')")
 
     def enregistrer_lecture(self, annonces: list[dict]) -> tuple[int, int]:
         """Met a jour les annonces lues sur Etsy, sans toucher aux modifications en cours.
