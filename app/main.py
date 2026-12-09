@@ -1103,8 +1103,8 @@ def _envoyer_suivis(ids: list[int] | None, jours: int = 0, notes: dict | None = 
             continue
         f = vue.effective(c)
         note = (notes or {}).get("fr" if (f.get("pays_iso") or "").upper() == "FR" else "en", "")
-        if fausse(rid):   # commande d'essai : on fait comme si, sans rien envoyer a Etsy
-            E.base.maj(rid, suivi_envoye_le=dt.datetime.now().isoformat(timespec="seconds"))
+        if fausse(rid):   # commande d'essai : on fait comme si, sans rien envoyer a Etsy, et elle passe en expediee
+            E.base.maj(rid, suivi_envoye_le=dt.datetime.now().isoformat(timespec="seconds"), a_expedier=0, alerte_etsy=None)
             E.base.journal("etsy", "Commande d'essai fictive : rien n'a été envoyé à Etsy", rid)
             faits.append(str(rid))
             continue
@@ -1114,7 +1114,7 @@ def _envoyer_suivis(ids: list[int] | None, jours: int = 0, notes: dict | None = 
             erreurs.append(f"commande {rid} : {e}")
             E.base.journal("etsy", f"Envoi du suivi refusé : {e}", rid)
             continue
-        E.base.maj(rid, suivi_envoye_le=dt.datetime.now().isoformat(timespec="seconds"))
+        E.base.maj(rid, suivi_envoye_le=dt.datetime.now().isoformat(timespec="seconds"), alerte_etsy=None)
         E.base.journal("etsy", f"Suivi {c['n_suivi']} envoyé à Etsy, date d'envoi {date_lisible}, " + ("avec message à l'acheteur, " if note.strip() else "") + "commande marquée expédiée", rid)
         faits.append(str(rid))
     if faits:
@@ -1123,6 +1123,73 @@ def _envoyer_suivis(ids: list[int] | None, jours: int = 0, notes: dict | None = 
         E.erreur = "Suivi non envoyé, " + " ; ".join(erreurs)
     if not faits and not erreurs:
         E.erreur = "Aucune commande cochée n'a de numéro de suivi à envoyer."
+    if faits:
+        lancer_verification()
+
+
+# ---------- verification sur Etsy apres l'envoi du suivi ----------
+ATTENTES_VERIFICATION = (2, 5, 10, 20, 40)   # secondes entre deux relectures d'Etsy
+ALERTE_NON_EXPEDIEE = ("Suivi envoyé, mais Etsy montre encore la commande ouverte : "
+                       "le suivi n'est pas passé. Renvoie-le, ou vérifie la commande sur Etsy.")
+_verrou_verification = threading.Lock()
+_relancer_verification = [False]
+
+
+def verifier_expediees(conclure: bool) -> int:
+    """Relit sur Etsy chaque commande dont le suivi a ete envoye et qui est encore « a expedier ».
+    Expediee chez Etsy : elle sort de « A expedier » (onglet Expediees). Encore ouverte et conclure :
+    alerte sur la carte, et le suivi redevient a envoyer. Renvoie le nombre de commandes encore a confirmer.
+    Une lecture d'Etsy qui echoue ne conclut rien."""
+    if not (E.etsy and E.base and E.etsy.est_connecte()):
+        return 0
+    restantes = 0
+    for c in E.base.commandes_a_expedier():
+        rid = c["etsy_receipt_id"]
+        if not c.get("suivi_envoye_le") or fausse(rid):
+            continue
+        try:
+            b = E.etsy.commande(rid)
+        except Exception:  # noqa: BLE001
+            restantes += 1
+            continue
+        statut = (b.get("status") or "").lower()
+        if b.get("is_shipped") or statut == "completed":
+            E.base.maj(rid, a_expedier=0, alerte_etsy=None)
+            E.base.journal("etsy", "Expédition confirmée par Etsy : commande passée dans « Expédiées »", rid)
+        elif statut in ("canceled", "fully refunded"):
+            E.base.maj(rid, a_expedier=0)
+            E.base.journal("etsy", f"Commande {statut} sur Etsy : retirée de « À expédier »", rid)
+        elif conclure:
+            E.base.maj(rid, suivi_envoye_le=None, alerte_etsy=ALERTE_NON_EXPEDIEE)
+            E.base.journal("etsy", "Vérification : la commande est encore ouverte sur Etsy, le suivi n'est pas passé", rid)
+            E.erreur = "Suivi pas passé sur Etsy pour au moins une commande : voir la carte en rouge dans « Suivi à envoyer »."
+        else:
+            restantes += 1
+    return restantes
+
+
+def _verifier_en_fond(attentes: tuple) -> None:
+    import time
+    if not _verrou_verification.acquire(blocking=False):
+        _relancer_verification[0] = True   # une verification tourne : elle repartira de zero pour les nouvelles
+        return
+    try:
+        while True:
+            _relancer_verification[0] = False
+            for i, attente in enumerate(attentes):
+                time.sleep(attente)
+                if not verifier_expediees(conclure=i == len(attentes) - 1) or _relancer_verification[0]:
+                    break
+            if not _relancer_verification[0]:
+                break
+            attentes = ATTENTES_VERIFICATION
+    finally:
+        _verrou_verification.release()
+
+
+def lancer_verification(attentes: tuple | None = None) -> None:
+    """Verification en fond : la page se met a jour seule quand Etsy confirme."""
+    threading.Thread(target=_verifier_en_fond, args=(attentes or ATTENTES_VERIFICATION,), daemon=True).start()
 
 
 @app.post("/etsy/suivi")
@@ -1513,6 +1580,8 @@ def main() -> None:
     etiquettes.demarrer(journal=lambda texte: E.base.journal("etiquette", texte) if E.base else print("  " + texte))
     if E.base:   # numeros de colis et depots de Claude relus chaque seconde : la page Commandes se met a jour seule
         threading.Thread(target=_surveiller, daemon=True).start()
+        if E.cfg:   # suivis envoyes avant un redemarrage, pas encore confirmes par Etsy
+            lancer_verification((3, 10, 30))
     if not redemarrage:
         threading.Timer(1.5, lambda: webbrowser.open(URL_INTERFACE)).start()
     print(f"\n  Outil d'expédition Mindly Lab : {URL_INTERFACE}")

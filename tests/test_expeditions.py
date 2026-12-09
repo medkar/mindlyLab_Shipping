@@ -207,7 +207,7 @@ assert abs((_dt.datetime.strptime(e6[1]["ship_date"],"%Y-%m-%dT%H:%M:%SZ")-_dt.d
 assert B.commande(1)["suivi_envoye_le"] and B.commande(6)["suivi_envoye_le"]
 n=len(envois); c.post("/etsy/suivi",data={"ids":"1 2"}); assert len(envois)==n      # pas de second envoi
 c.post("/commande/1",data=dict(action="suivi",n_suivi="AUTRE")); assert B.commande(1)["n_suivi"]=="8J12345678901"
-assert "expédiée sur Etsy" in c.get("/commandes").text
+assert "vérification sur Etsy" in c.get("/commandes").text   # en attente de la confirmation par Etsy
 print("LOTS ET SUIVI OK")
 # relance de Claude
 att=main._lots_chrome(); print("lots chrome", att); assert att and all(n.endswith(".json") for n in att)

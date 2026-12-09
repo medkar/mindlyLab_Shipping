@@ -46,6 +46,8 @@ COLONNES_PLUS = {
     # Impressions lancees depuis l'outil (etiquette Colissimo Pro / Delivengo sur la VEVOR, proforma sur l'Epson)
     "etiquette_imprimee_le": "TEXT",
     "proforma_imprimee_le": "TEXT",
+    # Suivi envoye mais commande encore ouverte sur Etsy a la verification : texte de l'alerte
+    "alerte_etsy": "TEXT",
 }
 
 
@@ -157,6 +159,8 @@ class Base:
             "alertes_vues": json.loads(l["alertes_vues"]) if "alertes_vues" in l.keys() and l["alertes_vues"] else [],
             "etiquette_imprimee_le": l["etiquette_imprimee_le"] if "etiquette_imprimee_le" in l.keys() else None,
             "proforma_imprimee_le": l["proforma_imprimee_le"] if "proforma_imprimee_le" in l.keys() else None,
+            "alerte_etsy": l["alerte_etsy"] if "alerte_etsy" in l.keys() else None,
+            "a_expedier": l["a_expedier"],
         }
 
     def commandes_a_expedier(self) -> list[dict]:

@@ -134,6 +134,7 @@ def effective(c: dict) -> dict:
     f["fichier_export"] = c.get("fichier_export")
     f["n_suivi"] = c.get("n_suivi")
     f["suivi_envoye_le"] = c.get("suivi_envoye_le")
+    f["alerte_etsy"] = c.get("alerte_etsy")
     f["etiquette_imprimee_le"] = c.get("etiquette_imprimee_le")
     f["proforma_imprimee_le"] = c.get("proforma_imprimee_le")
     return f

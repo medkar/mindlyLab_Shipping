@@ -24,6 +24,7 @@
   {% if c.etape == "verifier" and c.raisons %}
   <p class="cc-alerte">{{ c.raisons[0] }}{% if c.raisons|length > 1 %} <span>(+{{ c.raisons|length - 1 }})</span>{% endif %}</p>
   {% endif %}
+  {% if c.alerte_etsy and not c.suivi_envoye_le %}<p class="cc-alerte">{{ c.alerte_etsy }}</p>{% endif %}
   {% for r in c.rappels if r.genre != "proforma" %}<p class="cc-rappel r-{{ r.genre }}">{{ r.texte }}</p>{% endfor %}
   {% if c.proforma_requise %}<p class="cc-info">{% if c.n_facture %}Proforma n° {{ c.n_facture }}{% else %}Proforma à créer{% endif %}</p>{% endif %}
   {% if c.etape == "en_cours" %}
@@ -31,6 +32,6 @@
   {% endif %}
   {% if c.n_suivi %}
   <p class="cc-suivi mono">{{ c.n_suivi }}</p>
-  {% if c.suivi_envoye_le %}<p class="cc-ok">expédiée sur Etsy</p>{% endif %}
+  {% if c.suivi_envoye_le %}<p class="cc-ok">suivi envoyé, vérification sur Etsy…</p>{% endif %}
   {% endif %}
 </article>
