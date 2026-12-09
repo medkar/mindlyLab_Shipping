@@ -11,30 +11,33 @@ from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
 ICONE = RACINE / "app" / "static" / "mindly.ico"
-LANCEUR = RACINE / "lancer.bat"
-CMD = Path(os.environ["WINDIR"]) / "System32" / "cmd.exe"
+# pythonw : l'outil tourne sans terminal (lien « Arreter l'outil » dans le menu). -X utf8 et -B comme lancer.bat.
+PYTHONW = Path(os.environ["LOCALAPPDATA"]) / "mindly-expeditions" / "venv" / "Scripts" / "pythonw.exe"
 CIBLES = [
     Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Mindly Lab.lnk",
 ]
+# copie gardee par Windows quand le raccourci est epingle : mise a jour seulement si elle existe deja
+EPINGLE = Path(os.environ["APPDATA"]) / "Microsoft" / "Internet Explorer" / "Quick Launch" / "User Pinned" / "TaskBar" / "Mindly Lab.lnk"
 
 
 def creer(lnk: Path) -> None:
-    # cmd.exe comme cible : un raccourci vers un .bat ne peut pas etre epingle a la barre des taches
+    # un .exe comme cible (pas un .bat) : le raccourci peut etre epingle a la barre des taches
     script = f"""
 $s = (New-Object -ComObject WScript.Shell).CreateShortcut('{lnk}')
-$s.TargetPath = '{CMD}'
-$s.Arguments = '/c ""{LANCEUR}""'
+$s.TargetPath = '{PYTHONW}'
+$s.Arguments = '-X utf8 -B -m app.main'
 $s.WorkingDirectory = '{RACINE}'
 $s.IconLocation = '{ICONE},0'
 $s.Description = "Outil de la boutique Mindly Lab"
-$s.WindowStyle = 7
 $s.Save()
 """
     subprocess.run(["powershell", "-NoProfile", "-Command", script], check=True)
 
 
 if __name__ == "__main__":
-    for lnk in CIBLES:
+    if not PYTHONW.is_file():
+        raise SystemExit("Lance d'abord lancer.bat une fois (installation de l'outil).")
+    for lnk in CIBLES + ([EPINGLE] if EPINGLE.exists() else []):
         if lnk.parent.is_dir():
             creer(lnk)
             print("Raccourci créé :", lnk)

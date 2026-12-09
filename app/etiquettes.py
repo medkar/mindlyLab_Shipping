@@ -53,6 +53,35 @@ def fichiers_print() -> list[Path]:
     return sorted(base.glob("store_*/print.json")) if base.is_dir() else []
 
 
+def module_coliship() -> Path | None:
+    p = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Module ColiShip" / "Module ColiShip.exe"
+    return p if p.is_file() else None
+
+
+def module_coliship_ouvert() -> bool:
+    if os.name != "nt":
+        return False
+    r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Module ColiShip.exe", "/NH"], capture_output=True, text=True,
+                       creationflags=subprocess.CREATE_NO_WINDOW)
+    return "Module ColiShip.exe" in (r.stdout or "")
+
+
+def lancer_module_coliship() -> str:
+    """Au demarrage de l'outil : ouvre le Module ColiShip s'il ne l'est pas deja (il imprime les
+    etiquettes Coliship et l'outil en garde une copie). Renvoie ce qui a ete fait, pour le journal."""
+    exe = module_coliship()
+    if not exe:
+        return "Module ColiShip introuvable : pas lancé."
+    try:
+        if module_coliship_ouvert():
+            return ""
+        subprocess.Popen([str(exe)], cwd=str(exe.parent),
+                         creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+        return "Module ColiShip lancé."
+    except Exception as e:  # noqa: BLE001
+        return f"Module ColiShip non lancé : {e}"
+
+
 def outil_impression() -> Path | None:
     """PDFtoPrinter.exe livre avec le Module Coliship."""
     racine = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Module ColiShip" / "resources"

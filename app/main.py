@@ -1520,9 +1520,10 @@ def redemarrer():
 
     def relancer() -> None:
         time.sleep(0.7)  # laisse partir la reponse
-        env = dict(os.environ, MINDLY_REDEMARRAGE="1")
+        env = dict(os.environ, MINDLY_REDEMARRAGE="1", PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1")
         options = {}
-        if os.name == "nt":
+        # lance sans terminal (pythonw, icone Mindly Lab) : la nouvelle instance reste sans terminal
+        if os.name == "nt" and not sys.executable.lower().endswith("pythonw.exe"):
             options["creationflags"] = subprocess.CREATE_NEW_CONSOLE
         subprocess.Popen([sys.executable, "-m", "app.main"], cwd=str(ICI.parent), env=env, **options)
         os._exit(0)
@@ -1534,6 +1535,23 @@ def redemarrer():
 async function attendre(){ try{ const r=await fetch("/etat",{cache:"no-store"}); if(r.ok){ location.href="/"; return; } }catch(e){} setTimeout(attendre,1000); }
 setTimeout(attendre,2500);
 </script></body>""")
+
+
+@app.get("/arreter", response_class=HTMLResponse)
+def arreter():
+    """Arrete l'outil (lance sans terminal depuis l'icone, il n'y a pas de fenetre a fermer)."""
+    import os
+    import time
+
+    def finir() -> None:
+        time.sleep(0.7)  # laisse partir la reponse
+        os._exit(0)
+
+    threading.Thread(target=finir, daemon=True).start()
+    return HTMLResponse("""<!doctype html><meta charset="utf-8"><title>Outil arrêté</title>
+<body style="font:16px Segoe UI,sans-serif;padding:40px">L'outil est arrêté. Pour le relancer : icône Mindly Lab.
+<p style="color:#666;font-size:14px">Tant qu'il est arrêté, les étiquettes Coliship imprimées ne sont pas copiées et les résultats de Claude attendent le prochain lancement.</p>
+</body>""")
 
 
 def _serveur_retour_https() -> None:
@@ -1577,10 +1595,27 @@ def _deja_lance() -> bool:
         return False
 
 
+def _journal_sans_terminal() -> None:
+    """Lance sans terminal (pythonw) : messages et erreurs vont dans outil.log, a cote du venv
+    (%LOCALAPPDATA%/mindly-expeditions), pour comprendre un demarrage qui echoue."""
+    import os
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    d = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "mindly-expeditions"
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / "outil.log"
+    if f.exists() and f.stat().st_size > 1_000_000:
+        f.replace(d / "outil.ancien.log")
+    sortie = open(f, "a", encoding="utf-8", buffering=1)
+    sys.stdout = sys.stderr = sortie
+    print(f"--- démarrage {dt.datetime.now():%Y-%m-%d %H:%M:%S}")
+
+
 def main() -> None:
     import os
     import time
 
+    _journal_sans_terminal()
     redemarrage = os.environ.pop("MINDLY_REDEMARRAGE", None) == "1"
     if not redemarrage and _deja_lance():
         print(f"  L'outil tourne déjà : ouverture de {URL_INTERFACE}")
@@ -1604,6 +1639,12 @@ def main() -> None:
             lancer_verification((3, 10, 30))
     if not redemarrage:
         profil = E.cfg.profil_chrome if E.cfg else config.PROFIL_CHROME
+
+        def module_coliship() -> None:
+            texte = etiquettes.lancer_module_coliship()
+            if texte and E.base:
+                E.base.journal("etiquette", texte)
+        threading.Thread(target=module_coliship, daemon=True).start()
         threading.Timer(1.5, lambda: navigateur.ouvrir(navigateur.onglets_demarrage(URL_INTERFACE), profil)).start()
     print(f"\n  Outil d'expédition Mindly Lab : {URL_INTERFACE}")
     print("  Laisse cette fenêtre ouverte. Ferme-la pour arrêter l'outil.\n")
