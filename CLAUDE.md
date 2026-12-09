@@ -83,6 +83,7 @@ Le Module Coliship ne garde aucune étiquette : il écrit `%TEMP%\coliship-<n>.p
 - Boutons « Voir l'étiquette » et « Réimprimer l'étiquette » dans la fiche et dans l'encadré des commandes déjà traitées. Réimpression avec le `PDFtoPrinter.exe` du module sur la VEVOR Y468BT (`config.IMPRIMANTE_ETIQUETTES`, autre nom possible dans `config.toml` : `[imprimantes] etiquettes = "..."`). Proformas : EPSON ET-8500.
 - Les étiquettes imprimées avant, ou pendant que l'outil est fermé, ne sont pas récupérables (SSD avec TRIM) : site Coliship.
 - À vérifier à la prochaine étiquette Coliship : copie rangée sous le bon numéro, puis une réimpression.
+- Corrigé le 9 décembre au soir : `module_coliship_ouvert` décodait la sortie de `tasklist` en UTF-8 (espace insécable 0xFF de la console) et plantait. L'outil croyait le module fermé et en relançait une copie à chaque vrai démarrage. Le reste orphelin de cette copie captait les demandes d'impression de Coliship sans rien imprimer : deux CSV importés sans erreur (commande 4273206279, 18 h 07), aucune étiquette sortie. Sortie lue en octets maintenant.
 
 Tests sous Windows (8 décembre) : tous passent avec `PYTHONUTF8=1` (comme `lancer.bat`). `test_expeditions.py` a besoin d'`openpyxl`, absent du venv (outil de test seulement) : l'installer à part et le passer par `PYTHONPATH`.
 
