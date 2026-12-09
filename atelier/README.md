@@ -1,0 +1,18 @@
+# Atelier cubes (en développement, à part de l'outil)
+
+Génération de cubes à partir d'un thème : dessin des 6 faces en SVG, puis fichiers
+de fabrication pour la Cricut (JPG d'impression + PNG de découpe), plus tard aperçu
+3D et fiche produit. Rien ici n'est importé par l'outil (`app/`) : on peut le casser
+sans gêner l'outil. Il y sera branché quand il sera au point.
+
+- `gabarit.py` : géométrie de la feuille, mesurée sur le gabarit de Mehdi
+  (`1-RUBIK'S CUBES/1-PI/V2/gabarit decoupe.png`, 5000 × 3338 px à 770,66 dpi).
+  Le gabarit recalculé retombe sur l'original à 0,06 % des pixels près (bords des coins).
+- `rendu.py` : feuille complète (fond de chaque face, dessin découpé aux carrés arrondis),
+  coloris `classique` (blanc, bleu, orange, vert, jaune, rouge, trait noir), `noir`, `blanc`.
+- `essais/` : un fichier par essai, `python atelier/essais/<nom>.py` avec le Python du venv.
+- Sorties dans `atelier/sorties/<nom>/` (hors dépôt).
+
+Composant en plus, installé à part pour ne pas toucher au venv de l'outil :
+`python -m pip install --target "%LOCALAPPDATA%\mindly-expeditions\atelier-lib" resvg-py`
+(`rendu.py` ajoute ce dossier au chemin).

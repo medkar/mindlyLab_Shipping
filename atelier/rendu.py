@@ -1,0 +1,81 @@
+"""Rendu d'un cube : SVG de la feuille → JPG d'impression et PNG de découpe.
+
+Un « dessin » est une fonction dessin(face, encre) qui renvoie le SVG d'une
+face (coordonnées de la feuille, voir gabarit.py). Le rendu pose le fond de
+chaque face, découpe le dessin aux 9 carrés arrondis et assemble la feuille.
+"""
+import io
+import os
+import re
+import sys
+from pathlib import Path
+
+ICI = Path(__file__).resolve().parent
+_LIB = Path(os.environ.get("LOCALAPPDATA", "")) / "mindly-expeditions" / "atelier-lib"
+if _LIB.is_dir() and str(_LIB) not in sys.path:
+    sys.path.insert(0, str(_LIB))
+
+import resvg_py  # noqa: E402
+from PIL import Image  # noqa: E402
+
+import gabarit as G  # noqa: E402
+
+# Couleurs de fond par face (0 à 5) et couleur du trait.
+COLORIS = {
+    "classique": (["#ffffff", "#1450e6", "#ff6600", "#00b400", "#ffff00", "#ff0000"],
+                  "#000000"),
+    "noir": (["#000000"] * 6, "#ffffff"),
+    "blanc": (["#ffffff"] * 6, "#000000"),
+}
+
+POLICES = [r"C:\Windows\Fonts", str(ICI / "ressources" / "polices")]
+
+
+def logo(cx, cy, taille, couleur):
+    """Logo Mindly Lab (version verticale) centré en cx, cy, de hauteur taille."""
+    src = (ICI / "ressources" / "logo.svg").read_text(encoding="utf-8")
+    corps = src[src.index(">", src.index("<svg")) + 1:src.rindex("</svg>")]
+    corps = re.sub(r'fill="#1C1C1C"', f'fill="{couleur}"', corps)
+    l, h = 327.057, 330.449
+    k = taille / h
+    return (f'<g transform="translate({cx - l * k / 2:.1f},{cy - h * k / 2:.1f}) '
+            f'scale({k:.4f})">{corps}</g>')
+
+
+def feuille(dessin, coloris):
+    fonds, encre = COLORIS[coloris]
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" '
+             f'xmlns:xlink="http://www.w3.org/1999/xlink" '
+             f'width="{G.LARGEUR}" height="{G.HAUTEUR}" '
+             f'viewBox="0 0 {G.LARGEUR} {G.HAUTEUR}"><defs>']
+    for f in range(6):
+        parts.append(f'<clipPath id="c{f}">{G.chemin_carres(f)}</clipPath>')
+    parts.append('</defs><rect width="100%" height="100%" fill="#fff"/>')
+    for f in range(6):
+        x, y, l, h = G.cadre_face(f)
+        parts.append(f'<g clip-path="url(#c{f})">'
+                     f'<rect x="{x}" y="{y}" width="{l}" height="{h}" fill="{fonds[f]}"/>'
+                     f'{dessin(f, encre)}</g>')
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def png(svg):
+    return bytes(resvg_py.svg_to_bytes(svg_string=svg, font_dirs=POLICES))
+
+
+def enregistrer(dessin, nom, coloris=("classique", "noir")):
+    dossier = ICI / "sorties" / nom
+    dossier.mkdir(parents=True, exist_ok=True)
+    fichiers = []
+    for c in coloris:
+        svg = feuille(dessin, c)
+        (dossier / f"{c}.svg").write_text(svg, encoding="utf-8")
+        im = Image.open(io.BytesIO(png(svg))).convert("RGB")
+        chemin = dossier / f"{c}.jpg"
+        im.save(chemin, quality=95, dpi=(G.DPI, G.DPI))
+        fichiers.append(chemin)
+    im = Image.open(io.BytesIO(png(G.svg_gabarit())))
+    im.save(dossier / "gabarit decoupe.png", dpi=(G.DPI, G.DPI))
+    fichiers.append(dossier / "gabarit decoupe.png")
+    return fichiers

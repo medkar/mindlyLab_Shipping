@@ -183,6 +183,12 @@ Choix de Mehdi : maquette B (liste + fiche en panneau à onglets) et création p
 - Bouton « Imprimer n étiquettes et m proformas » dans la barre de Commandes (`POST /impressions`) : étiquettes Colissimo Pro / Delivengo conservées et proformas pas encore imprimées (colonnes `etiquette_imprimee_le`, `proforma_imprimee_le`). Boutons par fiche : « Imprimer l'étiquette (10 × 15) » (tous services) et « Imprimer la proforma ». Les étiquettes Coliship UE restent imprimées par le Module Coliship. Coliship hors UE (fichier `Colissimo_<date>.pdf` téléchargé du site : étiquette 10 × 15 puis 4 exemplaires de la CN23 en A4) : l'étiquette part sur la VEVOR et les pages A4 en portrait (`etiquettes.pages_documents`) partent telles quelles sur l'Epson, aussi bien par le bouton « Imprimer » que par celui de la fiche. Exemplaires imprimés (choix de Mehdi, `EXEMPLAIRES_DOUANE`, `EXEMPLAIRES_PROFORMA` dans `etiquettes.py`) : 3 CN23 sur les 4 du fichier, 2 feuillets de proforma sur 3 ; les fichiers restent complets.
 - Essai réel le 8 décembre : une ancienne étiquette Colissimo Pro et une Delivengo sur la VEVOR, une proforma « APERÇU » sur l'Epson, envoyées sans erreur. Résultat papier à confirmer par Mehdi.
 
+### Atelier cubes (9 décembre, en cours, à part de l'outil)
+
+- Idée de Mehdi : un thème tapé → dessin des 6 faces → aperçu sur un cube 3D → s'il valide, fichiers Cricut (JPG d'impression + PNG de découpe, même format que ses fichiers) et fiche produit. Pas de Gemini : les faces sont dessinées en SVG par Claude (texte exact, coloris calculés). Pas limité aux cubes scientifiques, polices libres.
+- Développé dans `atelier/` (voir `atelier/README.md`), jamais importé par `app/` tant que ce n'est pas au point : Mehdi utilise l'outil pendant ce temps.
+- Fait : gabarit mesuré, rendu, essai `molecules` (son modèle des groupes fonctionnels redessiné).
+
 ### À faire ensuite, évoqué par Mehdi
 
 - Produits phase 2 : création d'un nouveau produit avec l'IA (pitch d'une idée → fiche), assistance IA dans l'onglet « IA » de la fiche. À concevoir avec Mehdi.
