@@ -15,7 +15,7 @@
 
 <main class="pr-ecrans">
   <section class="ecran" data-ecran="stock">
-    <div class="pr-boite">
+    <div class="pr-boite pr-centre">
       <h1>{{ total }} cube{{ "s" if total > 1 }} à sortir <span class="discret">pour {{ colis|length }} colis{% if nb_verifier %}, dont {{ nb_verifier }} en attente d'adresse{% endif %}</span></h1>
       <div class="pr-stock">
         {% for s in stock %}
@@ -74,41 +74,36 @@
 
 <div class="pr-bas">
   <button type="button" class="secondaire pr-nav" id="pr-precedent">‹ Précédent</button>
-  <div class="pr-pastilles" id="pr-pastilles">
-    {% for c in colis %}<span data-pastille="c{{ c.etsy_receipt_id }}" class="{{ 'attente' if c.etape == 'verifier' }}"></span>{% endfor %}
+  <div class="pr-pastilles" id="pr-pastilles" aria-label="Slides">
+    <span data-pastille="stock" title="Cubes à sortir"></span>
+    {% for c in colis %}<span data-pastille="c{{ c.etsy_receipt_id }}" title="Colis {{ loop.index }}"></span>{% endfor %}
   </div>
-  <span class="discret">Espace = emballé</span>
+  <span class="discret">Espace = suivant</span>
   <button type="button" class="pr-nav principal" id="pr-suivant">C'est sorti, premier colis ›</button>
 </div>
 
 <script>
-  // Un ecran a la fois. « Emballe » est garde dans le navigateur pour la journee.
+  // Un ecran a la fois ; pastilles et barre indiquent seulement la slide affichee.
   const ecrans = [...document.querySelectorAll(".ecran")];
-  const cle = "emballes-" + new Date().toISOString().slice(0, 10);
-  const emballes = new Set(JSON.parse(localStorage.getItem(cle) || "[]"));
   let i = 0;
   function afficher(n) {
     i = Math.max(0, Math.min(ecrans.length - 1, n));
     ecrans.forEach((e, k) => { e.hidden = k !== i; });
     const nb = ecrans.length - 1;
     document.getElementById("pr-titre").textContent = i === 0 ? "Avant les colis : sortir le stock" : "Colis " + i + " sur " + nb;
-    document.getElementById("pr-avance").style.width = (nb ? (emballes.size / nb) * 100 : 0) + "%";
+    document.getElementById("pr-avance").style.width = (nb ? (i / nb) * 100 : 0) + "%";
     document.getElementById("pr-precedent").disabled = i === 0;
     const suivant = document.getElementById("pr-suivant");
     suivant.textContent = i === 0 ? "C'est sorti, premier colis ›" : (i === nb ? "Emballé, terminer" : "Emballé, colis suivant ›");
-    document.querySelectorAll("[data-pastille]").forEach(p => {
-      p.classList.toggle("fait", emballes.has(p.dataset.pastille));
-      p.classList.toggle("ici", p.dataset.pastille === ecrans[i].dataset.ecran);
-    });
+    document.querySelectorAll("[data-pastille]").forEach(p => p.classList.toggle("ici", p.dataset.pastille === ecrans[i].dataset.ecran));
   }
   function avancer() {
-    if (i > 0) { emballes.add(ecrans[i].dataset.ecran); localStorage.setItem(cle, JSON.stringify([...emballes])); }
     if (i === ecrans.length - 1) { location.href = "/commandes"; return; }
     afficher(i + 1);
   }
   document.getElementById("pr-suivant").addEventListener("click", avancer);
   document.getElementById("pr-precedent").addEventListener("click", () => afficher(i - 1));
-  document.querySelectorAll("[data-pastille]").forEach((p, k) => p.addEventListener("click", () => afficher(k + 1)));
+  document.querySelectorAll("[data-pastille]").forEach((p, k) => p.addEventListener("click", () => afficher(k)));
   document.addEventListener("keydown", ev => {
     if (ev.target.closest("input, textarea, select")) return;
     if (ev.key === " ") { ev.preventDefault(); avancer(); }
