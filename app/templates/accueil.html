@@ -158,48 +158,18 @@
     <button type="button" class="etsy" id="envoi-valider">Envoyer</button>
   </div>
   </dialog>
+<script src="/static/vivant.js?v={{ v }}"></script>
 <script>
   // ----- page vivante : l'outil signale chaque changement (/evenements), la page remplace sur place
   // ce qui a change, sans se recharger. La fiche ouverte reste ouverte, ce qui est en cours de
   // saisie n'est jamais ecrase. Apres un redemarrage de l'outil, la page se recharge en entier. -----
-  let signature = "{{ signature }}";
-  const instance = s => s.split(":")[0];
-  let enCours = false, encore = false;
-  async function rafraichir() {
-    if (enCours) { encore = true; return; }
-    enCours = true;
-    try {
-      const r = await fetch("/commandes?partiel=1", { cache: "no-store" });
-      if (r.ok) appliquer(new DOMParser().parseFromString(await r.text(), "text/html"));
-    } catch (err) {}
-    enCours = false;
-    if (encore) { encore = false; rafraichir(); }
-  }
-  function ecouter() {
-    const flux = new EventSource("/evenements");
-    flux.onmessage = ev => {
-      if (signature && instance(ev.data) !== instance(signature)) { location.reload(); return; }
-      if (ev.data !== signature) { signature = ev.data; rafraichir(); }
-    };
-  }
-  ecouter();
+  Vivant.ecouter("{{ signature }}", async () => {
+    const doc = await Vivant.charger("/commandes?partiel=1");
+    if (doc) appliquer(doc);
+  });
 
   function appliquer(doc) {
-    doc.querySelectorAll("[data-vivant][id]").forEach(neuf => {
-      const ancien = document.getElementById(neuf.id);
-      if (!ancien || ancien.outerHTML === neuf.outerHTML) return;
-      const coches = new Set([...ancien.querySelectorAll(".carte-cmd")].filter(c => c.querySelector(".coche")?.checked).map(c => c.dataset.rid));
-      const ouverts = [...ancien.querySelectorAll("details")].map(d => d.open);
-      const n = document.adoptNode(neuf);
-      ancien.replaceWith(n);
-      n.querySelectorAll(".carte-cmd").forEach(c => {
-        const k = c.querySelector(".coche");
-        if (k && coches.has(c.dataset.rid)) { k.checked = true; c.classList.add("cochee"); }
-      });
-      const details = n.querySelectorAll("details");
-      if (details.length === ouverts.length) details.forEach((d, i) => { d.open = ouverts[i]; });
-      n.querySelectorAll(".colonne").forEach(compterColonne);
-    });
+    Vivant.remplacerZones(doc).forEach(n => n.querySelectorAll(".colonne").forEach(compterColonne));
     const zone = document.getElementById("panneaux"), nz = doc.getElementById("panneaux");
     if (!zone || !nz) return;
     const vus = new Set();

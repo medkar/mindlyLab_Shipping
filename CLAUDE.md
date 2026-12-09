@@ -111,7 +111,7 @@ L'API Etsy ne donne pas `buyer_email` : la spécification dit « accès au cas p
 
 Maquettes retenues : https://claude.ai/artifact/VAbjnzL6j2DhCEByRvFqBH. Quatre colonnes par étape (`etapes.py`) : à vérifier, à préparer, étiquette en cours, suivi à envoyer ; plus récentes en haut. Fiche en panneau latéral (`_panneau.html`, carte : `_carte.html`) enregistrée champ par champ par `POST /commande/{rid}/auto` : plus de bouton « Enregistrer » ni « Enregistrer le suivi ». Pas d'avertissement pour un téléphone absent (normal). Filtres par pays et service retirés. Mode préparation `/preparation` : d'abord ce qu'il faut sortir du stock (photos, quantité en pastille), puis un colis à la fois dans l'ordre d'impression des étiquettes (adresse en gros, 4 derniers chiffres de l'étiquette), « emballé » gardé dans le navigateur pour la journée. Ancien gabarit : `archives/avant-refonte-commandes-2026-12-08/accueil.html`.
 
-### Page Commandes en direct (9 décembre, étape 1 sur 3)
+### Pages en direct (9 décembre, étapes 1 et 2 sur 3)
 
 - Plus besoin de recharger : la page reste branchée sur `/evenements` (Server-Sent Events). L'outil envoie une signature (`main.signature()` : instance, compteur d'écritures `base.GENERATION`, `E.version`, analyse en cours) dès qu'elle change. La page redemande alors `/commandes?partiel=1` (ne consomme ni les bandeaux ni la liste « déjà traitées ») et remplace sur place les zones `data-vivant` (menu, compteur, barre d'impression, lots Chrome, bandeau d'analyse, colonnes, ignorées, journal) et les fiches. Cases cochées et `<details>` ouverts sont gardés.
 - Fiche ouverte : le formulaire est remplacé, puis onglet (Fiche / Messages), défilement, champ actif avec son curseur et saisies pas encore enregistrées sont remis. Une fiche fermée est remplacée telle quelle. Écouteurs posés une seule fois sur le document.
@@ -119,7 +119,10 @@ Maquettes retenues : https://claude.ai/artifact/VAbjnzL6j2DhCEByRvFqBH. Quatre c
 - Ce qui vient de l'extérieur : le fil `_surveiller` (lancé par `main()`, pas dans les tests) relit chaque seconde les numéros de colis (`relever_suivi`, sous verrou) et le dépôt de la fenêtre Claude (`importer_depot`, sous verrou). Mesuré : un numéro Coliship déposé apparaît sur la page en 0,2 à 0,3 s.
 - Après un redémarrage de l'outil, la signature change d'instance : la page se recharge en entier (nouveau code).
 - Tests : `tests	est_vivant.py` (signature, page partielle, vrai serveur et flux). Essai Edge piloté par Playwright (hors dépôt) : saisie en cours, curseur, case cochée, onglet Messages et fenêtre d'envoi du suivi conservés pendant les mises à jour, aucune erreur JavaScript.
-- À faire ensuite (choix de Mehdi) : étape 2 page Aujourd'hui et compteurs du menu, étape 3 Messages. Pas de page de suivi d'avancement pour ce chantier.
+- Code commun : `static/vivant.js` (`Vivant.ecouter`, `charger`, `remplacerZones`), utilisé par `accueil.html` (Commandes, plus la gestion des fiches) et par `_cadre.html` (toutes les autres pages).
+- Étape 2 : la page Aujourd'hui est « vivante » (`vivante=True` dans `aujourdhui`) : tout son corps (`#corps`) est remplacé depuis `/?partiel=1`. Les autres pages du cadre remplacent en direct le menu et ses compteurs (`/menu?entree=…`) et le bandeau « travail en cours » (`/etat/bandeau`) ; elles gardent pour l'instant leur ancien rechargement complet sur `/etat/gestion` quand un travail de fond avance. Fiche en surimpression ouverte sur l'onglet Fiche : rafraîchie en direct (lecture seule).
+- Essai Edge : Aujourd'hui « suivis à envoyer » 1 → 2 en 0,27 s sans rechargement, surimpression gardée ouverte ; page Factures, compteur Commandes du menu 2 → 1 en 0,24 s.
+- À faire ensuite (choix de Mehdi) : étape 3 Messages (et retrait de l'ancien rechargement des autres pages). Pas de page de suivi d'avancement pour ce chantier.
 
 ### Pays dans la fiche (9 décembre)
 

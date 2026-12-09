@@ -18,11 +18,29 @@
 <main class="large">
 {% if message %}<p class="bandeau ok">{{ message }}</p>{% endif %}
 {% if erreur %}<p class="bandeau ko">{{ erreur }}</p>{% endif %}
-{% if travail_en_cours %}<p class="bandeau info">Travail en cours en arrière-plan, la page se met à jour toute seule.</p>{% endif %}
-{% block corps %}{% endblock %}
+<div id="bandeau-travail" data-vivant>{% if travail_en_cours %}<p class="bandeau info">Travail en cours en arrière-plan, la page se met à jour toute seule.</p>{% endif %}</div>
+{# Page « vivante » (Aujourd'hui) : tout le corps est remplace en direct. Sinon, seuls le menu et ce bandeau. #}
+<div id="corps" {% if vivante %}data-vivant{% endif %}>{% block corps %}{% endblock %}</div>
 </main>
+<script src="/static/vivant.js?v={{ v }}"></script>
 <script>
-  // Recharge la page quand un travail en arriere-plan a avance, sauf si un texte est en cours de saisie.
+  // Mise a jour en direct (voir vivant.js) : corps entier pour une page vivante, sinon menu et bandeau ;
+  // fiche en surimpression rafraichie si elle est ouverte sur l'onglet Fiche.
+  const pageVivante = {{ "true" if vivante else "false" }};
+  Vivant.ecouter("{{ signature }}", async () => {
+    const u = new URL(location.href);
+    u.searchParams.set("partiel", "1");
+    const doc = await Vivant.charger(pageVivante ? u.pathname + u.search : "/menu?entree={{ menu }}");
+    if (doc) Vivant.remplacerZones(doc);
+    if (!pageVivante) {
+      const b = await Vivant.charger("/etat/bandeau");
+      if (b) Vivant.remplacerZones(b);
+    }
+    if (vueRid !== null) await rafraichirVue();
+  });
+  {% if not vivante %}
+  // Autres pages (Messages, Factures...) : rechargement complet quand un travail de fond a avance,
+  // sauf texte en cours de saisie ou fiche ouverte (en attendant leur mise a jour en direct).
   let version = {{ version }}, saisie = false;
   document.addEventListener("input", () => { saisie = true; });
   async function suivre() {
@@ -33,6 +51,7 @@
     setTimeout(suivre, 4000);
   }
   setTimeout(suivre, 4000);
+  {% endif %}
   // Boutons « Traduire » : affichent ou masquent la traduction placee juste apres.
   document.querySelectorAll("[data-traduire]").forEach(b => b.addEventListener("click", () => {
     const cible = document.getElementById(b.dataset.traduire);
@@ -71,6 +90,22 @@
       vueBoite.querySelector("[data-vue-precedent]").disabled = i <= 0;
       vueBoite.querySelector("[data-vue-suivant]").disabled = i < 0 || i >= rids.length - 1;
     } catch (x) { location.href = "/commandes/historique?onglet=toutes&rid=" + rid; }
+  }
+  // Fiche en surimpression (lecture seule) : remplacee si elle a change, sauf sur l'onglet Messages.
+  async function rafraichirVue() {
+    const ancien = vueBoite.querySelector(".vue-cmd");
+    if (!ancien || ancien.classList.contains("mode-messages")) return;
+    const r = await fetch("/commande/" + vueRid + "/vue", { cache: "no-store" });
+    if (!r.ok) return;
+    const doc = new DOMParser().parseFromString(await r.text(), "text/html"), neuf = doc.querySelector(".vue-cmd");
+    if (!neuf || neuf.outerHTML === ancien.outerHTML || vueBoite.querySelector(".vue-cmd") !== ancien) return;
+    const corps = ancien.querySelector(".pn-corps"), haut = corps ? corps.scrollTop : 0;
+    const prec = ancien.querySelector("[data-vue-precedent]").disabled, suiv = ancien.querySelector("[data-vue-suivant]").disabled;
+    const n = document.adoptNode(neuf);
+    ancien.replaceWith(n);
+    if (n.querySelector(".pn-corps")) n.querySelector(".pn-corps").scrollTop = haut;
+    n.querySelector("[data-vue-precedent]").disabled = prec;
+    n.querySelector("[data-vue-suivant]").disabled = suiv;
   }
   function voisine(pas) {
     const rids = ridsDeLaPage(), i = rids.indexOf(vueRid);

@@ -542,10 +542,17 @@ def installer(M) -> None:
     def page(request: Request, gabarit: str, entree_menu: str, **ctx) -> HTMLResponse:
         importer_depot()
         base = {"message": E.message, "erreur": E.erreur, "derniere_recup": E.derniere_recup, "menu": entree_menu,
-                "version": E.version, "travail_en_cours": bool(etat["analyses"]) or etat["historique_en_cours"]}
+                "version": E.version, "travail_en_cours": bool(etat["analyses"]) or etat["historique_en_cours"],
+                "signature": M.signature()}
         base.update(ctx)
-        E.message = E.erreur = None
+        if request.query_params.get("partiel") != "1":   # la version partielle (mise a jour en direct) ne consomme rien
+            E.message = E.erreur = None
         return gabarits.TemplateResponse(request, gabarit, base)
+
+    @app.get("/menu", response_class=HTMLResponse)
+    def menu_seul(request: Request, entree: str = ""):
+        """Menu seul, avec ses compteurs : les pages qui ne se mettent pas a jour en entier le remplacent en direct."""
+        return gabarits.TemplateResponse(request, "_menu.html", {"menu": entree})
 
     async def formulaire(request: Request) -> dict:
         brut = (await request.body()).decode("utf-8")
@@ -846,7 +853,7 @@ def installer(M) -> None:
     def aujourdhui(request: Request):
         if E.erreur_config or not pret():
             return retour("/commandes")
-        if not E.deja_recupere:
+        if not E.deja_recupere and request.query_params.get("partiel") != "1":
             E.deja_recupere = True
             try:
                 M.recuperer()
@@ -886,7 +893,7 @@ def installer(M) -> None:
                     en_retard=en_retard, convs=convs,
                     semaine={"n": len(semaine), "ventes": round(sum(float(r["total"] or 0) for r in semaine), 2)},
                     avis=avis_recents(), lots_chrome=M._lots_chrome(), actions=m.actions_en_attente(),
-                    aujourdhui=dt.date.today())
+                    aujourdhui=dt.date.today(), vivante=True)
 
     def avis_recents() -> list[dict]:
         """Derniers avis de la boutique, relus au plus une fois par heure. Jamais bloquant."""
@@ -1473,6 +1480,13 @@ def installer(M) -> None:
     @app.get("/recherche")
     def recherche(q: str = ""):
         return retour(f"/commandes/historique?onglet=toutes&q={quote(q)}")
+
+    @app.get("/etat/bandeau", response_class=HTMLResponse)
+    def etat_bandeau():
+        """Bandeau « travail en cours » du cadre, remplace en direct sur les pages qui ne le sont pas en entier."""
+        travail = bool(etat["analyses"]) or etat["historique_en_cours"]
+        texte = '<p class="bandeau info">Travail en cours en arrière-plan, la page se met à jour toute seule.</p>' if travail else ""
+        return HTMLResponse(f'<div id="bandeau-travail" data-vivant>{texte}</div>')
 
     @app.get("/etat/gestion")
     def etat_gestion():

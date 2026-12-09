@@ -19,7 +19,8 @@ def rec(i, pays):
             "state": "", "zip": "12345", "country_iso": pays, "formatted_address": "TEST JANE DOE\n1 Test St\n12345 Testville\n" + pays,
             "buyer_email": "t@example.com", "created_timestamp": 1796000000, "subtotal": M(2500), "total_shipping_cost": M(600),
             "message_from_buyer": None, "is_gift": False, "transactions": [{"title": "Cube test", "quantity": 1, "price": M(2500), "variations": []}]}
-etsy.Etsy._get = lambda self, chemin, params=None: {"user_id": 1, "shop_id": 42} if chemin == "/users/me" else {"count": 2, "results": [rec(401, "IE"), rec(402, "DE")]}
+etsy.Etsy._get = lambda self, chemin, params=None: ({"user_id": 1, "shop_id": 42} if chemin == "/users/me" else
+    {"count": 0, "results": []} if "reviews" in chemin else {"count": 2, "results": [rec(401, "IE"), rec(402, "DE")]})
 analyse.appeler_claude = lambda entrees, dossier, modele="": []
 main.demarrer_etat(); assert main.E.cfg, main.E.erreur_config
 main.E.etsy._ecrire_jetons({"access_token": "1.x", "refresh_token": "r", "expires_in": 3600})
@@ -52,8 +53,25 @@ assert '<div id="panneaux">' in t and 'id="p401"' in t and 'id="p402"' in t
 assert main.E.message == "Bandeau à garder" and main.E.deja_traitees, "rien de consommé par la page partielle"
 t = cl.get("/commandes").text
 assert "Bandeau à garder" in t and main.E.message is None and main.E.deja_traitees is None
-assert 'let signature = "' + main.signature() + '"' in t and 'new EventSource("/evenements")' in t
+assert 'Vivant.ecouter("' + main.signature() + '"' in t and '/static/vivant.js' in t
+assert 'new EventSource("/evenements")' in open(os.path.join(P, "app", "static", "vivant.js"), encoding="utf-8").read()
 print("2 ok : page partielle")
+
+# 2 bis. Page Aujourd'hui (corps entier vivant), menu seul, bandeau, autres pages (menu seulement)
+from app import gestion
+main.E.message = "Bandeau à garder"
+t = cl.get("/?partiel=1").text
+assert re.search(r'<div id="corps" data-vivant>', t) and 'id="menu" data-vivant' in t and 'id="bandeau-travail" data-vivant' in t
+assert "const pageVivante = true" in t and main.E.message == "Bandeau à garder"
+t = cl.get("/").text
+assert "Bandeau à garder" in t and main.E.message is None and 'Vivant.ecouter("' in t and "/etat/gestion" not in t
+m = cl.get("/menu?entree=messages").text
+assert m.lstrip().startswith("{") is False and 'id="menu" data-vivant' in m and '<a href="/messages" class="on">' in m
+assert re.search(r'<a href="/commandes" class=""><span>Commandes</span><b>2</b>', m), m
+assert cl.get("/etat/bandeau").text == '<div id="bandeau-travail" data-vivant></div>'
+f = cl.get("/factures").text
+assert '<div id="corps" >' in f and "const pageVivante = false" in f and "/etat/gestion" in f and 'Vivant.ecouter("' in f
+print("2 bis ok : Aujourd'hui, menu et autres pages")
 
 # 3. Vrai serveur : le flux d'evenements envoie la signature, puis la nouvelle apres un changement ;
 #    le fil de surveillance reporte un numero Coliship arrive apres coup, sans que la page soit demandee
