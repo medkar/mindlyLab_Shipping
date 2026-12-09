@@ -1,6 +1,7 @@
-"""Client Etsy Open API v3 : connexion OAuth 2.0 + PKCE et lecture des commandes.
+"""Client Etsy Open API v3 : connexion OAuth 2.0 + PKCE, commandes, envoi du suivi, fiches produits.
 
-Etape 1 : lecture seule. Aucune fonction de ce fichier ne modifie la boutique.
+Seuls l'envoi du suivi et les fonctions des fiches produits modifient la boutique, et seulement
+apres un clic de Mehdi.
 """
 from __future__ import annotations
 
@@ -269,6 +270,94 @@ class Etsy:
     def paiements(self, receipt_id: int) -> dict:
         """Paiement(s) d'une commande (lecture seule) : montants et devises acheteur/boutique."""
         return self._get(f"/shops/{self.shop_id()}/receipts/{int(receipt_id)}/payments")
+
+    # ---------- fiches produits (droits listings_r / listings_w / listings_d) ----------
+    def _requete(self, methode: str, chemin: str, *, params=None, data=None, json_=None, files=None) -> dict:
+        """Appel qui peut modifier la boutique : seuls les clics de Mehdi y menent (page Produits)."""
+        j = self._lire_jetons()
+        if not j:
+            raise NonConnecte("Pas de connexion Etsy enregistrée.")
+        if j.get("expire_a", 0) < time.time() + 120:
+            self._rafraichir()
+        for essai in (1, 2, 3):
+            j = self._lire_jetons()
+            r = httpx.request(methode, API + chemin, params=params, data=data, json=json_, files=files,
+                              headers={**self._entetes_cle(), "Authorization": f"Bearer {j['access_token']}"},
+                              timeout=60)
+            if r.status_code == 401 and essai == 1:
+                self._rafraichir()
+                continue
+            if r.status_code == 429 and essai < 3:
+                time.sleep(1.5)
+                continue
+            break
+        if r.status_code not in (200, 201, 204):
+            raise ErreurEtsy(f"Etsy a répondu {r.status_code} sur {chemin} : {r.text[:300]}")
+        return r.json() if r.content else {}
+
+    def annonces_boutique(self) -> list[dict]:
+        """Toutes les annonces de la boutique (en ligne, brouillons, desactivees, epuisees, expirees),
+        avec photos et variantes (lecture seule)."""
+        sid = self.shop_id()
+        toutes: list[dict] = []
+        for etat in ("active", "draft", "inactive", "sold_out", "expired"):
+            debut = 0
+            while True:
+                page = self._get(f"/shops/{sid}/listings", {"state": etat, "limit": 100, "offset": debut,
+                                                             "includes": "Images,Inventory"})
+                lot = page.get("results", [])
+                toutes.extend(lot)
+                debut += len(lot)
+                if not lot or debut >= int(page.get("count", 0)) or debut >= 1000:
+                    break
+        return toutes
+
+    def annonce_complete(self, listing_id: int) -> dict:
+        """Une annonce relue apres publication : champs, photos et variantes."""
+        a = self._get(f"/listings/{int(listing_id)}", {"includes": "Images"})
+        a["inventory"] = self._get(f"/listings/{int(listing_id)}/inventory")
+        return a
+
+    def creer_brouillon(self, donnees: dict) -> dict:
+        """Cree une annonce en brouillon sur Etsy (gratuit, invisible des acheteurs)."""
+        return self._requete("POST", f"/shops/{self.shop_id()}/listings", data=donnees)
+
+    def modifier_annonce(self, listing_id: int, donnees: dict) -> dict:
+        """Modifie une annonce. state=active met en vente (frais de mise en vente d'Etsy pour un brouillon)."""
+        return self._requete("PATCH", f"/shops/{self.shop_id()}/listings/{int(listing_id)}", data=donnees)
+
+    def supprimer_annonce(self, listing_id: int) -> None:
+        self._requete("DELETE", f"/listings/{int(listing_id)}")
+
+    def maj_inventaire(self, listing_id: int, corps: dict) -> dict:
+        """Remplace les variantes (prix, stock, SKU) de l'annonce."""
+        return self._requete("PUT", f"/listings/{int(listing_id)}/inventory", json_=corps)
+
+    def envoyer_photo(self, listing_id: int, chemin: str) -> dict:
+        with open(chemin, "rb") as f:
+            contenu = f.read()
+        nom = os.path.basename(chemin)
+        return self._requete("POST", f"/shops/{self.shop_id()}/listings/{int(listing_id)}/images",
+                             files={"image": (nom, contenu, "image/png" if nom.lower().endswith(".png") else "image/jpeg")})
+
+    def supprimer_photo(self, listing_id: int, image_id: int) -> None:
+        self._requete("DELETE", f"/shops/{self.shop_id()}/listings/{int(listing_id)}/images/{int(image_id)}")
+
+    def reglages_boutique(self) -> dict:
+        """Ce que les fiches choisissent dans des listes : profils de livraison, politiques de retour,
+        sections, profils de preparation (delais)."""
+        sid = self.shop_id()
+        def lire(chemin):
+            try:
+                return self._get(f"/shops/{sid}/{chemin}").get("results", [])
+            except Exception:  # noqa: BLE001
+                return []
+        return {"livraison": lire("shipping-profiles"), "retours": lire("policies/return"),
+                "sections": lire("sections"), "preparation": lire("readiness-state-definitions")}
+
+    def categories(self) -> list[dict]:
+        """Arbre des categories vendeur d'Etsy (lecture seule, public)."""
+        return self._get("/seller-taxonomy/nodes").get("results", [])
 
     def annonces_actives(self) -> list[dict]:
         """Annonces actives de la boutique (lecture seule)."""

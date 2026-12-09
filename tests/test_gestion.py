@@ -30,7 +30,8 @@ PASSE=[rec(10,"IT",1,nom="Luca Moretti",is_shipped=True,status="Completed",shipm
 def fake_get(self,chemin,params=None):
     if chemin=="/users/me": return {"user_id":1,"shop_id":42}
     if chemin.endswith("/reviews"): return {"results":[{"rating":5,"review":"Super","create_timestamp":1796000000},{"rating":2,"review":"Abîmé","create_timestamp":1796000000}]}
-    if chemin.endswith("/listings/active"): return {"results":[{"listing_id":77,"title":"Cube Code","quantity":2,"price":M(2990),"views":120,"num_favorers":8}]}
+    if chemin.endswith("/listings"): return {"count":1,"results":[{"listing_id":77,"state":"active","title":"Cube Code","quantity":2,"price":M(2990),"views":120,"num_favorers":8}]} if (params or {}).get("state")=="active" else {"count":0,"results":[]}
+    if any(x in chemin for x in ("shipping-profiles","policies/return","/sections","readiness-state","seller-taxonomy")): return {"count":0,"results":[]}
     if (params or {}).get("was_shipped")=="false": return {"count":2,"results":A_EXP}
     return {"count":5,"results":A_EXP+PASSE}
 etsy.Etsy._get=fake_get
@@ -189,7 +190,7 @@ c.post("/reponses",data={"id":str(tid),"action":"archiver"}); assert not any(x["
 r=c.post("/reponses",data={"nom":"","quand":"","prompt":""}); assert "nouveau=1" in r.headers["location"]
 assert gestion.remplir_champs("Bonjour [prénom], suivi [n° de suivi]",{"prénom":"Anna","n° de suivi":""})=="Bonjour Anna, suivi [n° de suivi]"
 # --- produits
-t=c.get("/produits").text; assert "Cube Code" in t and "2, stock bas" in t and "29,90" in t
+t=c.get("/produits").text; assert "Cube Code" in t and 'class="fp-bas">2<' in t and "29,90" in t, t[:3000]
 # --- pages existantes toujours servies
 for u in ("/photos","/essai","/diagnostic","/etat","/etat/gestion"): assert c.get(u).status_code==200, u
 # --- tri : un message qui n'appelle pas de reponse quitte « Sans reponse », sauf premier message

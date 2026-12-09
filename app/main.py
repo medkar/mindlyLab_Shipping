@@ -1563,6 +1563,10 @@ from . import gestion  # noqa: E402
 
 gestion.installer(sys.modules[__name__])
 
+from . import produits  # noqa: E402
+
+produits.installer(sys.modules[__name__])
+
 
 def main() -> None:
     import os

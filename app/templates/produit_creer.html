@@ -1,0 +1,69 @@
+{% extends "_cadre.html" %}
+{% import "_produit_champs.html" as champs %}
+{% block titre %}Nouvelle fiche{% endblock %}
+{% block outils %}<a class="bouton secondaire" href="/produits?f={{ f.id }}">Reprendre plus tard</a>{% endblock %}
+{% block corps %}
+<div class="fp-creation">
+  <ol class="fp-etapes" aria-label="Étapes">
+    {% for k, nom in etapes %}
+    <li class="{{ 'faite' if loop.index0 < i }} {{ 'ici' if loop.index0 == i }}"><a data-nav href="/produits/creer/{{ f.id }}?etape={{ k }}"><span></span>{{ loop.index }} · {{ nom }}</a></li>
+    {% endfor %}
+  </ol>
+  <div class="fp-creation-corps">
+    <section class="carte fp-etape">
+      {% if modele %}<p class="discret">Réglages repris de « {{ modele[:80] }} ».</p>{% endif %}
+      {% if etape == "photos" %}
+        <h2>Photos</h2><p class="discret">Jusqu'à {{ C.PHOTOS_MAX }} photos. La première sert de vignette.</p>
+        {{ champs.photos(f, C) }}
+      {% elif etape == "titre" %}
+        <h2>Titre</h2><p class="discret">{{ C.TITRE_MAX }} caractères au plus. Les mots que l'acheteur tape, les plus importants au début.</p>
+        {{ champs.titre(f, C) }}
+      {% elif etape == "description" %}
+        <h2>Description</h2><p class="discret">Ce que c'est, dimensions, matière, ce qui est livré, entretien.</p>
+        {{ champs.description(f, 14) }}
+      {% elif etape == "prix" %}
+        <h2>Prix et variations</h2><p class="discret">Une variation (ex. Socle : Noir, Blanc) crée une ligne par choix, chacune avec son prix et son stock.</p>
+        {{ champs.prix(f) }}
+      {% elif etape == "tags" %}
+        <h2>Tags et matériaux</h2><p class="discret">{{ C.TAGS_MAX }} tags de {{ C.TAG_MAX }} caractères au plus. Les recherches des acheteurs, pas le titre recopié.</p>
+        {{ champs.tags(f, C) }}
+      {% elif etape == "livraison" %}
+        <h2>Livraison et catégorie</h2>
+        {{ champs.livraison(f, listes) }}
+      {% else %}
+        <h2>Vérification</h2>
+        {% if f.problemes %}
+        <p>Avant de créer la fiche sur Etsy :</p>
+        <ul class="fp-problemes">{% for p in f.problemes %}<li>{{ p }}</li>{% endfor %}</ul>
+        {% else %}
+        <p>Tout est prêt. Deux possibilités :</p>
+        {% endif %}
+        <div class="fp-actions-creation">
+          <form method="post" action="/produits/fiche/{{ f.id }}/publier"><button {{ "disabled" if f.problemes }}>Créer en brouillon sur Etsy</button>
+            <small>Gratuit, invisible des acheteurs. Tu la mets en vente quand tu veux.</small></form>
+          <form method="post" action="/produits/fiche/{{ f.id }}/publier"><input type="hidden" name="mettre_en_vente" value="1"><button class="etsy" {{ "disabled" if f.problemes or not f.photos }} data-confirmer="Créer la fiche et la mettre en vente sur Etsy ? Etsy facture 0,20 $ de frais de mise en vente.">Créer et mettre en vente</button>
+            <small>Visible tout de suite. Frais de mise en vente d'Etsy : 0,20 $.{% if not f.photos %} Il faut au moins une photo.{% endif %}</small></form>
+        </div>
+      {% endif %}
+      <div class="fp-nav-etapes">
+        {% if precedente %}<a data-nav class="bouton secondaire" href="/produits/creer/{{ f.id }}?etape={{ precedente }}">← {{ dict(etapes)[precedente] }}</a>{% else %}<span></span>{% endif %}
+        {% if suivante %}<a data-nav class="bouton" href="/produits/creer/{{ f.id }}?etape={{ suivante }}">{{ dict(etapes)[suivante] }} →</a>{% endif %}
+      </div>
+    </section>
+    <aside class="fp-apercu">
+      <section class="carte">
+        {% if f.photo %}<img src="{{ f.photo }}" alt="">{% else %}<div class="fp-vide grande">pas encore de photo</div>{% endif %}
+        <strong>{{ f.titre or "Titre à écrire" }}</strong>
+        <span class="discret">{{ f.prix_texte or "prix à fixer" }}{% if f.proprietes %} · {{ f.lignes|length }} choix de {{ f.proprietes[0]|lower }}{% endif %} · {{ f.photos|length }} photo{{ "s" if f.photos|length > 1 }}</span>
+      </section>
+      <section class="carte fp-reste">
+        <h3>Avant de créer</h3>
+        {% if f.problemes %}{% for p in f.problemes %}<span class="ko">{{ p }}</span>{% endfor %}{% else %}<span class="ok">Tout est prêt.</span>{% endif %}
+        <span class="discret">Brouillon enregistré dans l'outil au fil de la saisie.</span>
+      </section>
+      <form method="post" action="/produits/fiche/{{ f.id }}/supprimer"><button class="danger" data-confirmer="Retirer ce brouillon de l'outil ?">Retirer ce brouillon</button></form>
+    </aside>
+  </div>
+</div>
+<script src="/static/produits.js?v={{ v }}"></script>
+{% endblock %}

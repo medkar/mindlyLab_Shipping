@@ -41,7 +41,7 @@
       etat(form, action === "envoyer" ? "Ouverture de Claude…" : action === "enregistrer" ? "Enregistrement…" : "…");
       let d;
       try {
-        const r = await fetch(form.action, { method: "POST", body: corps });
+        const r = await fetch(form.getAttribute("action"), { method: "POST", body: corps });
         d = await r.json();
       } catch (e) { d = { erreur: "Pas de réponse de l'outil." }; }
       if (d.erreur) { etat(form, d.erreur, true); return; }

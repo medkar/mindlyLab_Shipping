@@ -1,0 +1,25 @@
+{% extends "_cadre.html" %}
+{% block titre %}Nouvelle fiche{% endblock %}
+{% block outils %}<a class="bouton secondaire" href="/produits">Retour aux fiches</a>{% endblock %}
+{% block corps %}
+<div class="fp-choix">
+  <section class="carte fp-option">
+    <h2>J'ai déjà le produit</h2>
+    <p>Je crée sa fiche pas à pas : photos, titre, description, prix et variations, tags, livraison. Rien ne part sur Etsy avant la dernière étape.</p>
+    <form method="post" action="/produits/nouvelle">
+      <label class="fp-champ">Reprendre les réglages d'une fiche existante
+        <select name="modele">
+          <option value="">Aucune, je pars de zéro</option>
+          {% for m in modeles %}<option value="{{ m.id }}" {{ "selected" if loop.first }}>{{ m.titre[:90] }}</option>{% endfor %}
+        </select></label>
+      <p class="discret">Repris : livraison, délai de préparation, retours, section, catégorie, matériaux, poids, dimensions et variations (avec leurs prix). Pas les textes ni les photos.</p>
+      <button type="submit">Commencer</button>
+    </form>
+  </section>
+  <section class="carte fp-option fp-grise" aria-disabled="true">
+    <h2>Nouveau produit, à partir d'une idée <span class="fp-ia">IA · bientôt</span></h2>
+    <p>Je décris mon idée, l'IA m'aide à en faire un produit et sa fiche : nom, positionnement, textes, tags, prix.</p>
+    <button type="button" disabled>Bientôt</button>
+  </section>
+</div>
+{% endblock %}

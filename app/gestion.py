@@ -549,6 +549,8 @@ def installer(M) -> None:
             E.message = E.erreur = None
         return gabarits.TemplateResponse(request, gabarit, base)
 
+    M.page_cadre, M.mg, M.pret = page, mg, pret   # pour app/produits.py
+
     @app.get("/menu", response_class=HTMLResponse)
     def menu_seul(request: Request, entree: str = ""):
         """Menu seul, avec ses compteurs : les pages qui ne se mettent pas a jour en entier le remplacent en direct."""
@@ -1201,40 +1203,7 @@ def installer(M) -> None:
                 E.erreur = f"Essai impossible : {e}"
         return retour(f"/reponses?t={tid}")
 
-    # ----- produits -----
-    @app.get("/produits", response_class=HTMLResponse)
-    def produits(request: Request, relire: int = 0):
-        if not pret():
-            return retour("/commandes")
-        # La version partielle (mise a jour en direct) ne relit jamais Etsy
-        if request.query_params.get("partiel") != "1" and (relire or etat["produits"] is None or time.time() - etat["produits_le"] > 900):
-            try:
-                fiches = []
-                for a in E.etsy.annonces_actives():
-                    prix = a.get("price") or {}
-                    fiches.append({"id": a.get("listing_id"), "titre": a.get("title") or "", "stock": a.get("quantity"),
-                                   "prix": round(prix.get("amount", 0) / (prix.get("divisor") or 100), 2) if prix else None,
-                                   "devise": prix.get("currency_code", ""), "vues": a.get("views"), "favoris": a.get("num_favorers"),
-                                   "url": a.get("url") or f"https://www.etsy.com/listing/{a.get('listing_id')}",
-                                   "photo": M.photos.cle_article(a.get("listing_id"), a.get("title") or "", None)})
-                ventes: dict = {}
-                limite = dt.date.today() - dt.timedelta(days=30)
-                for l in mg().lignes_commandes():
-                    try:
-                        if dt.datetime.strptime(l["fiche"].get("date_commande", ""), "%d/%m/%Y").date() < limite:
-                            continue
-                    except ValueError:
-                        continue
-                    for art in l["fiche"].get("articles") or []:
-                        ventes[art.get("listing_id")] = ventes.get(art.get("listing_id"), 0) + int(art.get("quantite") or 0)
-                for x in fiches:
-                    x["ventes_30j"] = ventes.get(x["id"], 0)
-                    x["photo_presente"] = bool(x["photo"] and M.photos.fichier(x["photo"]))
-                etat["produits"], etat["produits_le"] = sorted(fiches, key=lambda x: -x["ventes_30j"]), time.time()
-            except Exception as e:  # noqa: BLE001
-                E.erreur = f"Lecture des fiches impossible : {e}"
-                etat["produits"] = etat["produits"] or []
-        return page(request, "produits.html", "produits", fiches=etat["produits"] or [], vivante=True, droits_manquants=E.etsy.droits_manquants(), lu_le=_joli(dt.datetime.fromtimestamp(etat["produits_le"]).isoformat()) if etat["produits_le"] else "")
+    # ----- produits : app/produits.py (fiches, creation, publication) -----
 
     # ----- factures pour clients professionnels -----
     def _argent(m) -> float:

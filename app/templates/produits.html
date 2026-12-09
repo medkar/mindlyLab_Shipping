@@ -1,21 +1,96 @@
 {% extends "_cadre.html" %}
+{% import "_produit_champs.html" as champs %}
 {% block titre %}Produits{% endblock %}
-{% block outils %}<a class="bouton secondaire" href="/produits?relire=1">Relire sur Etsy</a>{% endblock %}
+{% block outils %}<form method="post" action="/produits/relire?retour={{ lien(q=q, filtre=filtre, f=choisie.id if choisie else 0, o=onglet)|urlencode }}"><button type="submit" class="secondaire">Relire sur Etsy</button></form>
+<a class="bouton" href="/produits/nouvelle">Nouvelle fiche</a>{% endblock %}
 {% block corps %}
 {% if droits_manquants %}<p class="bandeau info">Pour gérer les fiches depuis l'outil (brouillons, création, modification), Etsy doit accorder de nouveaux droits : <a href="/connexion">reconnecte l'outil à Etsy</a> et valide l'autorisation sur la page d'Etsy.</p>{% endif %}
-<p class="discret">Fiches actives de la boutique, lues sur Etsy{% if lu_le %} le {{ lu_le }}{% endif %}. Cette page est en lecture seule pour l'instant : la modification des fiches et la création de brouillons avec Claude viendront à l'étape suivante.</p>
-<section class="carte sans-marge">
-  {% if fiches %}
-  <table class="liste">
-    <tr><th>Produit</th><th>Prix</th><th>Stock</th><th>Ventes, 30 j</th><th>Vues</th><th>Favoris</th><th></th></tr>
-    {% for x in fiches %}
-    <tr><td><span class="produit">{% if x.photo_presente %}<img src="/photo/{{ x.photo }}" alt="">{% endif %}<b>{{ x.titre[:80] }}</b></span></td>
-      <td>{% if x.prix is not none %}{{ "%.2f"|format(x.prix)|replace(".", ",") }} {{ x.devise }}{% endif %}</td>
-      <td>{% if x.stock is not none and x.stock <= 3 %}<span class="etat annulee">{{ x.stock }}, stock bas</span>{% else %}{{ x.stock }}{% endif %}</td>
-      <td>{{ x.ventes_30j }}</td><td>{{ x.vues if x.vues is not none else "" }}</td><td>{{ x.favoris if x.favoris is not none else "" }}</td>
-      <td><a href="{{ x.url }}" target="_blank" rel="noopener">Voir sur Etsy</a></td></tr>
-    {% endfor %}
-  </table>
-  {% else %}<p class="marge discret">Aucune fiche lue.</p>{% endif %}
-</section>
+<div class="fp-page {{ 'avec-panneau' if choisie }}">
+  <section class="fp-liste" aria-label="Fiches">
+    <div class="fp-barre">
+      <nav class="fp-filtres" aria-label="Filtres">
+        {% for k, libelle in filtres %}{% if nb[k] or k == "toutes" or k == filtre %}
+        <a data-nav href="{{ lien(q=q, filtre=k) }}" class="{{ 'on' if k == filtre }}">{{ libelle }} <b>{{ nb[k] }}</b></a>
+        {% endif %}{% endfor %}
+      </nav>
+      <form class="fp-cherche" method="get" action="/produits" role="search">
+        <input type="hidden" name="filtre" value="{{ filtre }}">
+        <input type="search" name="q" value="{{ q }}" placeholder="Chercher une fiche, un tag…" aria-label="Chercher une fiche">
+      </form>
+    </div>
+    {% if lu_le %}<p class="discret">Lues sur Etsy le {{ lu_le }}.</p>{% endif %}
+    {% if fiches %}
+    <div class="fp-tableau">
+      <table class="liste fp-table">
+        <thead><tr><th>Fiche</th><th>État</th><th>Prix</th><th>Stock</th><th>Ventes 30 j</th><th>Vues</th><th>Favoris</th></tr></thead>
+        <tbody>
+        {% for x in fiches %}
+          <tr class="{{ 'choisie' if choisie and x.id == choisie.id }}">
+            <td><a data-nav class="fp-nom" href="{{ lien(q=q, filtre=filtre, f=x.id, o=onglet) }}">
+              {% if x.photo %}<img src="{{ x.photo }}" alt="" loading="lazy">{% else %}<span class="fp-vide"></span>{% endif %}
+              <span><b>{{ x.titre or "Sans titre" }}</b>{% if x.nb_modifs %}<small class="fp-modif">{{ x.nb_modifs }} modification{{ "s" if x.nb_modifs > 1 }} à publier</small>{% endif %}{% if x.erreur %}<small class="fp-err">publication refusée</small>{% endif %}</span></a></td>
+            <td><span class="fp-etat-fiche e-{{ x.etat }}">{{ x.etat_libelle }}</span></td>
+            <td>{{ x.prix_texte }}</td>
+            <td class="{{ 'fp-bas' if x.etat == 'active' and x.stock <= stock_bas }}">{{ x.stock }}</td>
+            <td>{{ x.ventes if x.listing_id else "" }}</td>
+            <td>{{ x.vues if x.vues is not none else "" }}</td>
+            <td>{{ x.favoris if x.favoris is not none else "" }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="carte discret">{% if q %}Aucune fiche ne correspond.{% elif nb.toutes %}Aucune fiche dans ce filtre.{% else %}Aucune fiche lue. « Relire sur Etsy » lit les annonces de la boutique.{% endif %}</p>
+    {% endif %}
+  </section>
+
+  {% if choisie %}{% set f = choisie %}
+  <aside class="fp-panneau" aria-label="Fiche {{ f.titre }}">
+    <div class="fp-tete">
+      {% if f.photo %}<img src="{{ f.photo }}" alt="">{% endif %}
+      <div><strong>{{ f.titre or "Sans titre" }}</strong>
+        <span class="fp-etat-fiche e-{{ f.etat }}">{{ f.etat_libelle }}</span>{% if f.url %} <a href="{{ f.url }}" target="_blank" rel="noopener">Voir sur Etsy</a>{% endif %}</div>
+      <a data-nav class="bouton secondaire fp-fermer" href="{{ lien(q=q, filtre=filtre) }}" aria-label="Fermer la fiche">✕</a>
+    </div>
+
+    {% if f.nouvelle %}
+    <p class="bandeau info">Fiche en cours de création, pas encore sur Etsy.</p>
+    <p><a class="bouton" href="/produits/creer/{{ f.id }}?etape=photos">Continuer la création</a></p>
+    {% else %}
+    <nav class="fp-onglets" role="tablist">
+      {% for k, libelle in onglets %}<a data-nav role="tab" href="{{ lien(q=q, filtre=filtre, f=f.id, o=k) }}" class="{{ 'on' if k == onglet }}" aria-selected="{{ 'true' if k == onglet else 'false' }}">{{ libelle }}{% if k == "photos" %} {{ f.photos|length }}{% endif %}</a>{% endfor %}
+      <span class="fp-ia" aria-disabled="true" title="L'assistant IA arrivera plus tard">IA · bientôt</span>
+    </nav>
+    <div class="fp-contenu">
+      {% if onglet == "contenu" %}{{ champs.titre(f, C) }}{{ champs.description(f) }}{{ champs.tags(f, C) }}
+      {% elif onglet == "prix" %}{{ champs.prix(f) }}
+      {% elif onglet == "photos" %}{{ champs.photos(f, C) }}
+      {% elif onglet == "livraison" %}{{ champs.livraison(f, listes) }}{% endif %}
+    </div>
+    {% endif %}
+
+    {% if f.erreur %}<p class="bandeau ko">Dernière publication refusée : {{ f.erreur }}</p>{% endif %}
+    {% if f.problemes and (f.nb_modifs or f.nouvelle) %}<ul class="fp-problemes">{% for p in f.problemes %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+
+    <div class="fp-pied">
+      <span class="fp-statut" aria-live="polite">{% if f.nouvelle %}Brouillon enregistré dans l'outil.{% elif f.nb_modifs %}Enregistré dans l'outil. {{ f.nb_modifs }} modification{{ "s" if f.nb_modifs > 1 }} pas encore sur Etsy.{% else %}À jour avec Etsy.{% endif %}</span>
+      {% set ici = lien(q=q, filtre=filtre, f=f.id, o=onglet)|urlencode %}
+      {% if not f.nouvelle %}
+        {% if f.nb_modifs %}
+        <form method="post" action="/produits/fiche/{{ f.id }}/annuler?retour={{ ici }}"><button class="secondaire" data-confirmer="Annuler les {{ f.nb_modifs }} modification(s) pas encore publiées ?">Annuler les modifications</button></form>
+        <form method="post" action="/produits/fiche/{{ f.id }}/publier?retour={{ ici }}"><button class="etsy" {{ "disabled" if f.problemes }}>Publier les modifications</button></form>
+        {% endif %}
+        {% if f.etat == "active" %}
+        <form method="post" action="/produits/fiche/{{ f.id }}/etat?retour={{ ici }}"><input type="hidden" name="etat" value="inactive"><button class="secondaire" data-confirmer="Désactiver cette fiche ? Elle disparaît de la boutique jusqu'à sa remise en vente.">Désactiver</button></form>
+        {% elif f.etat in ("inactive", "draft", "expired", "sold_out") %}
+        <form method="post" action="/produits/fiche/{{ f.id }}/etat?retour={{ ici }}"><input type="hidden" name="etat" value="active"><button class="secondaire" {{ "disabled" if f.nb_modifs }} title="{{ 'Publie d\'abord les modifications' if f.nb_modifs else '' }}" data-confirmer="Mettre en vente sur Etsy ? Etsy peut facturer des frais de mise en vente (0,20 $ pour un brouillon, une fiche expirée ou épuisée).">Mettre en vente</button></form>
+        {% endif %}
+      {% endif %}
+      <form method="post" action="/produits/fiche/{{ f.id }}/supprimer"><button class="danger" data-confirmer="{{ 'Retirer ce brouillon de l\'outil ?' if f.nouvelle else 'Supprimer définitivement cette fiche sur Etsy ? Cette action ne se rattrape pas.' }}">{{ "Retirer le brouillon" if f.nouvelle else "Supprimer" }}</button></form>
+    </div>
+  </aside>
+  {% endif %}
+</div>
+<script src="/static/produits.js?v={{ v }}"></script>
 {% endblock %}

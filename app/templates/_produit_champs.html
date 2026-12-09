@@ -1,0 +1,111 @@
+{# Groupes de champs d'une fiche produit, partages par le panneau (produits.html) et la creation pas a pas
+   (produit_creer.html). Chaque groupe est un formulaire enregistre tout seul (produits.js) : rien ne part
+   sur Etsy. #}
+{% macro debut(f) %}<form class="fp-form" method="post" action="/produits/fiche/{{ f.id }}/auto" data-auto="/produits/fiche/{{ f.id }}/auto">{% endmacro %}
+
+{% macro choix(nom, valeur, options, vide="") %}
+<select name="{{ nom }}">
+  {% if vide %}<option value="">{{ vide }}</option>{% endif %}
+  {% for v, libelle in options %}<option value="{{ v }}" {{ "selected" if v == valeur }}>{{ libelle }}</option>{% endfor %}
+  {% if valeur and valeur not in options|map("first")|list %}<option value="{{ valeur }}" selected>n° {{ valeur }}</option>{% endif %}
+</select>
+{% endmacro %}
+
+{% macro titre(f, C) %}
+{{ debut(f) }}
+  <label class="fp-champ">Titre <span class="fp-compte {{ 'trop' if f.titre|length > C.TITRE_MAX }}">{{ f.titre|length }} / {{ C.TITRE_MAX }}</span>
+    <input type="text" name="titre" value="{{ f.titre }}" placeholder="Ce que l'acheteur tape dans la recherche, le plus important au début"></label>
+</form>
+{% endmacro %}
+
+{% macro description(f, lignes=10) %}
+{{ debut(f) }}
+  <label class="fp-champ">Description
+    <textarea name="description" rows="{{ lignes }}">{{ f.description }}</textarea></label>
+</form>
+{% endmacro %}
+
+{% macro tags(f, C) %}
+{{ debut(f) }}
+  <label class="fp-champ">Tags <span class="fp-compte {{ 'trop' if f.tags|length > C.TAGS_MAX }}">{{ f.tags|length }} / {{ C.TAGS_MAX }}</span>
+    <input type="text" name="tags" value="{{ f.tags|join(', ') }}" placeholder="séparés par des virgules, {{ C.TAG_MAX }} caractères au plus chacun"></label>
+  {% if f.tags %}<div class="fp-puces">{% for t in f.tags %}<span class="{{ 'trop' if t|length > C.TAG_MAX }}">{{ t }}</span>{% endfor %}</div>{% endif %}
+  <label class="fp-champ">Matériaux
+    <input type="text" name="materiaux" value="{{ f.materiaux|join(', ') }}" placeholder="séparés par des virgules"></label>
+</form>
+{% endmacro %}
+
+{% macro prix(f) %}
+{% if f.nouvelle %}
+{{ debut(f) }}
+  <div class="fp-deux">
+    <label class="fp-champ">Variation (facultatif)
+      <input type="text" name="variation_nom" value="{{ f.proprietes[0] if f.proprietes else '' }}" placeholder="ex. Socle"></label>
+    <label class="fp-champ">Choix proposés
+      <input type="text" name="variation_valeurs" value="{{ f.lignes|map(attribute='valeurs')|map('first')|join(', ') if f.proprietes else '' }}" placeholder="ex. Noir, Blanc"></label>
+  </div>
+</form>
+{% endif %}
+{{ debut(f) }}
+  <input type="hidden" name="nb_lignes" value="{{ f.lignes|length }}">
+  <table class="fp-variantes">
+    <thead><tr>{% if f.proprietes %}<th>{{ f.proprietes|join(" / ") }}</th>{% endif %}<th>Prix (€)</th><th>Stock</th><th>SKU</th><th>Proposée</th></tr></thead>
+    <tbody>
+    {% for l in f.lignes %}{% set i = loop.index0 %}
+      <tr>
+        {% if f.proprietes %}<td>{{ l.valeurs|join(" / ") }}</td>{% endif %}
+        <td><input type="text" inputmode="decimal" name="v{{ i }}_prix" value="{{ '%.2f'|format(l.prix)|replace('.', ',') if l.prix is not none else '' }}" aria-label="Prix"></td>
+        <td><input type="text" inputmode="numeric" name="v{{ i }}_quantite" value="{{ l.quantite }}" aria-label="Stock"></td>
+        <td><input type="text" name="v{{ i }}_sku" value="{{ l.sku }}" aria-label="SKU"></td>
+        <td><input type="checkbox" name="v{{ i }}_actif" {{ "checked" if l.actif }} aria-label="Proposée à la vente"></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</form>
+{% if not f.nouvelle %}<p class="discret">Pour ajouter ou retirer une variation (nouveau choix de socle…), passe par Etsy pour l'instant : l'outil modifie les prix, le stock et les SKU des variations existantes.</p>{% endif %}
+{% endmacro %}
+
+{% macro photos(f, C) %}
+<div class="fp-photos">
+  {% for p in f.photos_vues %}
+  <figure class="{{ 'premiere' if loop.first }}">
+    {% if p.petite %}<img src="{{ p.petite }}" alt="Photo {{ loop.index }}" loading="lazy">{% else %}<span class="fp-sans-photo">photo envoyée, visible après relecture</span>{% endif %}
+    <figcaption>
+      {% if loop.first %}<span class="fp-vignette">vignette</span>{% else %}
+      <form class="fp-rapide" method="post" action="/produits/fiche/{{ f.id }}/photos"><input type="hidden" name="jeton" value="{{ p.jeton }}"><button name="action" value="premiere" class="secondaire" title="Mettre en premier (vignette)">1re</button><button name="action" value="gauche" class="secondaire" aria-label="Avancer">‹</button></form>{% endif %}
+      <form class="fp-rapide" method="post" action="/produits/fiche/{{ f.id }}/photos"><input type="hidden" name="jeton" value="{{ p.jeton }}">{% if not loop.last %}<button name="action" value="droite" class="secondaire" aria-label="Reculer">›</button>{% endif %}<button name="action" value="retirer" class="danger" aria-label="Retirer la photo">Retirer</button></form>
+      {% if p.jeton.startswith("l:") %}<span class="fp-a-envoyer">à envoyer</span>{% endif %}
+    </figcaption>
+  </figure>
+  {% endfor %}
+  {% if f.photos_vues|length < C.PHOTOS_MAX %}
+  <label class="fp-ajout"><input type="file" accept=".jpg,.jpeg,.png,.gif" multiple data-photos="/produits/fiche/{{ f.id }}/photo" hidden><span>+ Ajouter des photos</span><small>JPG, PNG ou GIF, 20 Mo au plus · ou glisse-les ici</small></label>
+  {% endif %}
+</div>
+<p class="discret">{{ f.photos|length }} / {{ C.PHOTOS_MAX }} photos. La première est la vignette dans les résultats d'Etsy. Rien n'est envoyé à Etsy avant la publication.</p>
+{% endmacro %}
+
+{% macro livraison(f, L) %}
+{{ debut(f) }}
+  <div class="fp-deux">
+    <label class="fp-champ">Profil de livraison {{ choix("livraison", f.livraison, L.livraison, "À choisir") }}</label>
+    <label class="fp-champ">Délai de préparation {{ choix("preparation", f.preparation, L.preparation, "À choisir") }}</label>
+    <label class="fp-champ">Retours {{ choix("retours", f.retours, L.retours, "Aucune politique") }}</label>
+    <label class="fp-champ">Section de la boutique {{ choix("section", f.section, L.sections, "Aucune") }}</label>
+  </div>
+  <label class="fp-champ">Catégorie Etsy {{ choix("categorie", f.categorie, L.categories, "À choisir") }}</label>
+  <div class="fp-deux">
+    <label class="fp-champ">Qui l'a fabriqué {{ choix("who_made", f.who_made, L.qui) }}</label>
+    <label class="fp-champ">Quand {{ choix("when_made", f.when_made, L.quand) }}</label>
+  </div>
+  <div class="fp-mesures">
+    <label class="fp-champ">Poids <input type="text" inputmode="decimal" name="poids" value="{{ f.poids if f.poids is not none else '' }}"></label>
+    <label class="fp-champ">Unité {{ choix("unite_poids", f.unite_poids, L.unites_poids, "—") }}</label>
+    <label class="fp-champ">Longueur <input type="text" inputmode="decimal" name="longueur" value="{{ f.longueur if f.longueur is not none else '' }}"></label>
+    <label class="fp-champ">Largeur <input type="text" inputmode="decimal" name="largeur" value="{{ f.largeur if f.largeur is not none else '' }}"></label>
+    <label class="fp-champ">Hauteur <input type="text" inputmode="decimal" name="hauteur" value="{{ f.hauteur if f.hauteur is not none else '' }}"></label>
+    <label class="fp-champ">Unité {{ choix("unite_dim", f.unite_dim, L.unites_dim, "—") }}</label>
+  </div>
+</form>
+{% endmacro %}

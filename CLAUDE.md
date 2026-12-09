@@ -29,10 +29,11 @@ Python, FastAPI, Jinja2, SQLite, httpx. Formulaires lus avec `parse_qs` (pas de 
 | Fichier | Rôle |
 |---|---|
 | `app/main.py` | Page « Commandes à expédier » (`/commandes`), proformas, lots Coliship / Colissimo Pro / Delivengo, « Tout traiter », envoi du suivi sur Etsy, diagnostic, redémarrage |
-| `app/gestion.py` | Tout le reste, branché par `gestion.installer(main)` : accueil « Aujourd'hui » (`/`), historique et recherche, annulation, messagerie, réponses types, produits, factures pro |
+| `app/gestion.py` | Tout le reste, branché par `gestion.installer(main)` : accueil « Aujourd'hui » (`/`), historique et recherche, annulation, messagerie, réponses types, factures pro |
 | `app/facture_pro.py` | PDF des factures pro (fpdf2, police Inter et logo dans `app/static`), numérotation |
 | `app/proforma.py` | Proformas de douane : remplit `modele_proforma.pdf`, numéros simples dans `99-FACTURES` |
 | `app/etsy.py` | API Etsy v3 (OAuth, commandes, envoi du suivi, avis, fiches) |
+| `app/produits.py`, `app/catalogue.py` | Page Produits : liste et fiche en panneau, modifications gardées dans l'outil puis publiées sur Etsy, création pas à pas |
 | `app/analyse.py` | Découpage des adresses par l'IA (`claude -p`) |
 | `app/etapes.py` | Étape de chaque commande (colonnes de la page Commandes), rappels, stock à sortir, ordre de préparation |
 | `app/etiquettes.py` | Copie des étiquettes Coliship au vol, réimpression |
@@ -118,7 +119,7 @@ Maquettes retenues : https://claude.ai/artifact/VAbjnzL6j2DhCEByRvFqBH. Quatre c
 - Compteur d'écritures : `base._Connexion` (fabrique des connexions SQLite) l'avance à chaque `with base._cx()` qui a modifié quelque chose. Tout ce qui écrit en base est donc vu, d'où que ça vienne.
 - Ce qui vient de l'extérieur : le fil `_surveiller` (lancé par `main()`, pas dans les tests) relit chaque seconde les numéros de colis (`relever_suivi`, sous verrou) et le dépôt de la fenêtre Claude (`importer_depot`, sous verrou). Mesuré : un numéro Coliship déposé apparaît sur la page en 0,2 à 0,3 s.
 - Après un redémarrage de l'outil, la signature change d'instance : la page se recharge en entier (nouveau code).
-- Tests : `tests	est_vivant.py` (signature, page partielle, vrai serveur et flux). Essai Edge piloté par Playwright (hors dépôt) : saisie en cours, curseur, case cochée, onglet Messages et fenêtre d'envoi du suivi conservés pendant les mises à jour, aucune erreur JavaScript.
+- Tests : `tests\test_vivant.py` (signature, page partielle, vrai serveur et flux). Essai Edge piloté par Playwright (hors dépôt) : saisie en cours, curseur, case cochée, onglet Messages et fenêtre d'envoi du suivi conservés pendant les mises à jour, aucune erreur JavaScript.
 - Code commun : `static/vivant.js` (`Vivant.ecouter`, `charger`, `remplacerZones`), utilisé par `accueil.html` (Commandes, plus la gestion des fiches) et par `_cadre.html` (toutes les autres pages).
 - Étape 2 : la page Aujourd'hui est « vivante » (`vivante=True` dans `aujourdhui`) : tout son corps (`#corps`) est remplacé depuis `/?partiel=1`. Les autres pages du cadre remplacent en direct le menu et ses compteurs (`/menu?entree=…`) et le bandeau « travail en cours » (`/etat/bandeau`) ; elles gardent pour l'instant leur ancien rechargement complet sur `/etat/gestion` quand un travail de fond avance. Fiche en surimpression ouverte sur l'onglet Fiche : rafraîchie en direct (lecture seule).
 - Essai Edge : Aujourd'hui « suivis à envoyer » 1 → 2 en 0,27 s sans rechargement, surimpression gardée ouverte ; page Factures, compteur Commandes du menu 2 → 1 en 0,24 s.
@@ -129,7 +130,7 @@ Maquettes retenues : https://claude.ai/artifact/VAbjnzL6j2DhCEByRvFqBH. Quatre c
 
 - L'envoi du suivi passe directement par l'API Etsy (pas par Claude). Avant, la carte restait grisée dans « Suivi à envoyer » jusqu'au prochain « Actualiser ».
 - Maintenant, après chaque envoi, un fil relit chaque commande sur Etsy (`main.verifier_expediees`, attentes `ATTENTES_VERIFICATION` : 2, 5, 10, 20, 40 s). Si Etsy la dit expédiée (`is_shipped` ou statut `completed`), elle passe à `a_expedier=0` : elle sort de la page et apparaît dans « Expédiées », avec une ligne dans le journal. Annulée ou remboursée chez Etsy : elle est retirée aussi. Encore ouverte à la dernière relecture : alerte rouge sur la carte (colonne `alerte_etsy`), le suivi redevient à envoyer (case à cocher). Une lecture d'Etsy qui échoue ne conclut rien. Même vérification au démarrage de l'outil (3, 10, 30 s).
-- Pendant la vérification, la carte affiche « suivi envoyé, vérification sur Etsy… ». Fausses commandes : expédiées tout de suite, sans appel à Etsy. Test : `tests	est_verification_suivi.py`.
+- Pendant la vérification, la carte affiche « suivi envoyé, vérification sur Etsy… ». Fausses commandes : expédiées tout de suite, sans appel à Etsy. Test : `tests\test_verification_suivi.py`.
 
 ### Pays dans la fiche (9 décembre)
 
@@ -141,6 +142,19 @@ Maquettes retenues : https://claude.ai/artifact/VAbjnzL6j2DhCEByRvFqBH. Quatre c
 ### Journal (9 décembre)
 
 - Retiré de la page Commandes : page à part `/journal` (`journal.html`, 300 dernières lignes, en direct, n° de commande cliquable vers la fiche en surimpression), lien dans le pied du menu au-dessus de « Photos des produits ». Le chemin des données locales y est affiché.
+
+### Produits : gestion des fiches (9 décembre, phase 1 sans IA, jamais essayée sur le vrai Etsy)
+
+Choix de Mehdi : maquette B (liste + fiche en panneau à onglets) et création pas à pas. « Nouvelle fiche » propose deux voies : fiche classique (produit déjà là) et « nouveau produit avec l'IA » (grisée, à concevoir à la toute fin avec lui). Maquettes : artefact des 3 interfaces produits.
+
+- Droits Etsy ajoutés (`etsy.DROITS`) : `listings_r listings_w listings_d`. **Mehdi doit se reconnecter** (`/connexion`) : sans cela Etsy répond 403 et la page Produits reste vide (bandeau qui le dit). `etsy.droits_manquants()`.
+- `catalogue.py` : table `fiches` (copie brute Etsy `brut` + modifications locales `modifs`). Une modification égale à la valeur Etsy est retirée. Relire Etsy garde les modifications ; une annonce disparue d'Etsy est retirée sauf si elle a des modifications. Validation (`problemes`) : titre 140 caractères, 13 tags de 20 caractères, 20 photos, prix, quantité, etc.
+- `produits.py` : `/produits` (filtres, recherche, fiche `?f=` en panneau, onglets Contenu, Prix et stock, Photos, Livraison ; onglet « IA · bientôt » grisé). Enregistrement champ par champ dans l'outil (`/produits/fiche/{id}/auto`), rien ne part sur Etsy avant « Publier sur Etsy ». Photos ajoutées (bouton ou glisser-déposer) rangées dans `exports/produits/<id>/`, ordre et vignette réglables. Mettre en vente / désactiver, annuler les modifications, supprimer (confirmation ; brouillon local : photos gardées dans `exports/produits`).
+- Création : `/produits/nouvelle` (option : reprendre les réglages d'une fiche existante comme modèle), puis `/produits/creer/{id}` en étapes : photos, titre, description, prix et variantes, tags, livraison, vérification avec aperçu. Deux boutons : « Créer en brouillon sur Etsy » (gratuit) ou « Créer et mettre en vente » (0,20 $ de frais Etsy, une photo exigée).
+- Publication (`catalogue.publier`) : brouillon créé (son n° est gardé tout de suite, une reprise après échec ne recrée pas l'annonce), champs (PATCH), photos (envoi, suppression, ordre par `image_ids`), inventaire (prix, quantités, variantes, PUT JSON), mise en vente éventuelle, puis relecture.
+- Tests : `tests\test_produits.py` (faux Etsy). Essai Chrome piloté par Playwright (hors dépôt) : panneau sans rechargement, enregistrement, saisie gardée pendant une mise à jour en direct, photo ajoutée puis mise en vignette, prix et livraison, confirmation, création pas à pas.
+- **Non vérifié sur le vrai Etsy** (rien n'a été publié) : format des tags et matériaux (chaînes séparées par des virgules), ordre des photos par `image_ids`, variantes personnalisées (propriétés 513/514) avec de nouvelles valeurs, exigences d'Etsy (profil de livraison, délai de préparation) à la création. Premier essai conseillé : une modification de titre sur une fiche, puis la création d'un brouillon.
+- Corrigé au passage : `fetch(form.action)` envoyait vers « [object RadioNodeList] » quand un bouton du formulaire s'appelle `action`. Touchait aussi l'onglet Messages des fiches (`fiche-messages.js` : Proposer, Traduire, brouillon, Envoyer). Utiliser `getAttribute("action")`.
 
 ### Mode préparation (9 décembre)
 
@@ -166,7 +180,7 @@ Maquettes retenues : https://claude.ai/artifact/VAbjnzL6j2DhCEByRvFqBH. Quatre c
 
 ### À faire ensuite, évoqué par Mehdi
 
-- Gestion des produits : créer et supprimer des fiches, brouillons de fiches générés par l'IA (API Etsy si possible, Chrome sinon). La page « Produits » est aujourd'hui en lecture seule.
+- Produits phase 2 : création d'un nouveau produit avec l'IA (pitch d'une idée → fiche), assistance IA dans l'onglet « IA » de la fiche. À concevoir avec Mehdi.
 - Définir avec lui les cas de réponses types (trois de départ : papier cadeau, où est mon colis, remerciement).
 - À archiver par Mehdi : la conversation d'essai « ESSAI fictif (à archiver) » dans Messages.
 
