@@ -466,3 +466,11 @@ form.consignes h3 { margin:0 0 8px; font-size:14px; }
 .fp-vide.grande { display:flex; align-items:center; justify-content:center; color:var(--discret); font-size:13px; }
 .fp-reste span { font-size:13px; } .fp-reste .ko { color:#9a3412; } .fp-reste .ok { color:#17613d; }
 @media (max-width:1100px) { .fp-page { flex-direction:column; } .fp-panneau { position:static; max-width:none; flex-basis:auto; width:100%; max-height:none; } .fp-creation-corps, .fp-choix { grid-template-columns:1fr; } .fp-mesures { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
+.fp-pc { margin-top:24px; } .fp-pc h3 { margin:0 0 4px; font-size:15px; } .fp-pc > p { margin:0 0 6px; font-size:13px; }
+.fp-pc-ligne { display:flex; gap:14px; padding:10px 0; border-top:1px solid #e5e2da; align-items:flex-start; }
+.fp-pc-nom { width:140px; flex:none; display:flex; flex-direction:column; gap:2px; font-size:14px; } .fp-pc-nom small { color:var(--discret); font-size:12px; } .fp-pc-nom .fp-pc-sans { color:#b42318; }
+.fp-pc-choix { display:flex; flex-wrap:wrap; gap:6px; align-items:center; } .fp-pc-choix form { margin:0; }
+.fp-pc-img { padding:0; border:2px solid transparent; border-radius:8px; background:none; cursor:pointer; line-height:0; } .fp-pc-img img { width:60px; height:60px; object-fit:cover; border-radius:6px; }
+.fp-pc-img:hover { border-color:#c9c6bd; } .fp-pc-img.on { border-color:var(--texte); }
+.fp-pc-retirer { padding:3px 8px; font-size:12px; }
+.fp-pc-ancienne { display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11px; color:var(--discret); margin-left:8px; } .fp-pc-ancienne img { width:60px; height:60px; object-fit:cover; border-radius:6px; opacity:.75; }

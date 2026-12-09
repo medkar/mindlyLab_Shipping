@@ -12,6 +12,8 @@ import re
 from pathlib import Path
 
 DOSSIER = Path(__file__).parent.parent / "photos"
+# Copies des photos Etsy choisies dans la page Produits pour les commandes (cle « f-<image_id> »)
+DOSSIER_FICHES = DOSSIER / "fiches"
 EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp")
 TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
 
@@ -86,9 +88,31 @@ def cles_valides() -> set[str]:
     return {c["cle"] for m in toutes() for c in m["cases"]}
 
 
+def choix_fiche(listing_id, variations) -> str | None:
+    """Cle de la photo choisie dans la page Produits pour cet article, ou None.
+    Remplacee par produits.installer ; sans elle, seules les photos de ce module servent."""
+    return None
+
+
+def enregistrer_fiche(image_id: int, contenu: bytes) -> Path | None:
+    """Copie locale d'une photo Etsy choisie pour les commandes (servie meme sans connexion)."""
+    ext = type_image(contenu)
+    if not ext:
+        return None
+    DOSSIER_FICHES.mkdir(parents=True, exist_ok=True)
+    cible = DOSSIER_FICHES / f"{int(image_id)}{ext}"
+    cible.write_bytes(contenu)
+    return cible
+
+
 def fichier(cle: str) -> Path | None:
+    dossier = DOSSIER
+    if cle.startswith("f-"):
+        if not cle[2:].isdigit():
+            return None
+        dossier, cle = DOSSIER_FICHES, cle[2:]
     for ext in EXTENSIONS:
-        p = DOSSIER / f"{cle}{ext}"
+        p = dossier / f"{cle}{ext}"
         if p.is_file():
             return p
     return None

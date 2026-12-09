@@ -109,3 +109,24 @@
   </div>
 </form>
 {% endmacro %}
+
+{% macro photos_commandes(f, lignes) %}
+<section class="fp-pc" aria-label="Photo dans les commandes">
+  <h3>Photo dans les commandes</h3>
+  <p class="discret">Montrée sur les cartes, dans la fiche de commande et en mode préparation. Clique sur une photo pour la choisir. Ne change rien sur Etsy.</p>
+  {% for l in lignes %}
+  <div class="fp-pc-ligne">
+    <div class="fp-pc-nom"><b>{{ l.libelle }}</b>
+      {% if l.choisie %}<small>photo choisie</small>{% elif l.ancienne %}<small>en attendant : photo de l'ancien module</small>{% else %}<small class="fp-pc-sans">aucune photo dans les commandes</small>{% endif %}
+    </div>
+    <div class="fp-pc-choix">
+      {% for i in l.images %}
+      <form class="fp-rapide" method="post" action="/produits/fiche/{{ f.id }}/photo-commande"><input type="hidden" name="combinaison" value="{{ l.combinaison }}"><button name="image" value="{{ i.id }}" class="fp-pc-img{{ ' on' if i.id == l.choisie }}" aria-pressed="{{ 'true' if i.id == l.choisie else 'false' }}" title="Montrer cette photo dans les commandes ({{ l.libelle }})"><img src="{{ i.petite }}" alt="Photo {{ loop.index }}"></button></form>
+      {% endfor %}
+      {% if l.choisie %}<form class="fp-rapide" method="post" action="/produits/fiche/{{ f.id }}/photo-commande"><input type="hidden" name="combinaison" value="{{ l.combinaison }}"><button name="image" value="" class="secondaire fp-pc-retirer">Retirer le choix</button></form>
+      {% elif l.ancienne %}<span class="fp-pc-ancienne"><img src="/photo/{{ l.ancienne }}" alt="Photo de l'ancien module"><small>ancien module</small></span>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</section>
+{% endmacro %}

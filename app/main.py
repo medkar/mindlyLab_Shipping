@@ -1422,7 +1422,7 @@ def page_photos(request: Request):
 
 @app.get("/photo/{cle}")
 def photo(cle: str):
-    p = photos.fichier(cle) if cle in photos.cles_valides() else None
+    p = photos.fichier(cle) if (cle.startswith("f-") or cle in photos.cles_valides()) else None
     if not p:
         return Response(status_code=404)
     return FileResponse(p, media_type=photos.TYPES[p.suffix.lower()], headers={"Cache-Control": "no-cache"})

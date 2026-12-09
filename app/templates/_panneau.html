@@ -38,7 +38,7 @@
       {% for a in c.articles %}
       <figure>
         {% if a.photo_presente %}<a href="/photo/{{ a.photo }}" target="_blank" rel="noopener"><img src="/photo/{{ a.photo }}" alt=""></a>
-        {% else %}<a class="manquante" href="/photos#{{ a.photo }}">Photo à ajouter</a>{% endif %}
+        {% else %}<a class="manquante" href="{{ '/produits/annonce/%s' % a.listing_id if a.listing_id else '/produits' }}">Photo à choisir</a>{% endif %}
         <b class="{{ 'plusieurs' if a.quantite > 1 }}">{{ a.quantite }}</b>
         <figcaption>{{ a.intitule }}{% if a.variantes %}<br><span class="discret">{{ a.variantes }}</span>{% endif %}</figcaption>
       </figure>

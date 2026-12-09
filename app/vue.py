@@ -117,14 +117,17 @@ def effective(c: dict) -> dict:
     articles = [dict(a) for a in f.get("articles") or []]
     noms = photos.libelles()
     for a in articles:
-        a["photo"] = photos.cle_article(a.get("listing_id"), a.get("intitule", ""), a.get("variations"))
+        # Photo choisie dans la page Produits, sinon celle de l'ancien module « Photos des produits ».
+        # Les noms (preparation, stock) viennent toujours de la combinaison de l'ancien module.
+        a["cle_combo"] = photos.cle_article(a.get("listing_id"), a.get("intitule", ""), a.get("variations"))
+        a["photo"] = photos.choix_fiche(a.get("listing_id"), a.get("variations")) or a["cle_combo"]
         a["photo_presente"] = bool(a["photo"] and photos.fichier(a["photo"]))
-        a["libelle_prepa"] = noms.get(a["photo"]) or " – ".join(
+        a["libelle_prepa"] = noms.get(a["cle_combo"]) or " – ".join(
             x for x in (a.get("intitule", ""), a.get("variantes", "")) if x)
     f["articles"] = articles
     # Le recapitulatif compte par modele et variation (« Physique noir ») ; le socle n'y figure pas.
     courts = photos.libelles_courts()
-    f["articles_prepa"] = [{"l": courts.get(a["photo"]) or a["libelle_prepa"], "q": int(a.get("quantite") or 0),
+    f["articles_prepa"] = [{"l": courts.get(a["cle_combo"]) or a["libelle_prepa"], "q": int(a.get("quantite") or 0),
                             "p": a["photo"] if a["photo_presente"] else ""} for a in articles]
     f["statut"] = c["statut"]
     f["adresse_source"] = c.get("adresse_source")

@@ -65,7 +65,7 @@
     <div class="fp-contenu">
       {% if onglet == "contenu" %}{{ champs.titre(f, C) }}{{ champs.description(f) }}{{ champs.tags(f, C) }}
       {% elif onglet == "prix" %}{{ champs.prix(f) }}
-      {% elif onglet == "photos" %}{{ champs.photos(f, C) }}
+      {% elif onglet == "photos" %}{{ champs.photos(f, C) }}{% if photos_commandes %}{{ champs.photos_commandes(f, photos_commandes) }}{% endif %}
       {% elif onglet == "livraison" %}{{ champs.livraison(f, listes) }}{% endif %}
     </div>
     {% endif %}

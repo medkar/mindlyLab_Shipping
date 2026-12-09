@@ -259,4 +259,30 @@ print("8 ok : brouillon retiré, fiche supprimée")
 poster(f"/produits/fiche/{f1}/auto", description="Modif en cours")
 cl.post("/produits/relire")
 assert eff(1001)["description"] == "Modif en cours"
+# 10. Photo montree dans les commandes : choisie par variante parmi les photos Etsy de l'annonce
+from app import photos as PH, vue
+produits.telecharger = lambda url: bytes([255, 216, 255]) + b"0" * 64   # fausse photo JPG, aucun appel reseau
+img = ANNONCES[1001]["images"][-1]["listing_image_id"]
+t = cl.get(f"/produits?f={f1}&o=photos").text
+assert "Photo dans les commandes" in t and 'name="combinaison" value="noir"' in t and 'name="combinaison" value="blanc"' in t, t[-3000:]
+n_appels = len(APPELS)
+assert poster(f"/produits/fiche/{f1}/photo-commande", combinaison="noir", image=str(img)).json()["ok"]
+assert len(APPELS) == n_appels, "rien sur Etsy"
+assert cat.choix_photos() == {(1001, "noir"): img}
+assert PH.choix_fiche(1001, [["Socle", "Noir"]]) == f"f-{img}"
+assert PH.choix_fiche(1001, [["Socle", " noir "], ["Personnalisation", "Léa"]]) == f"f-{img}"
+assert PH.choix_fiche(1001, [["Socle", "Blanc"]]) is None and PH.choix_fiche(9999, []) is None
+assert cl.get(f"/photo/f-{img}").status_code == 200 and cl.get("/photo/f-abc").status_code == 404
+assert 'aria-pressed="true"' in cl.get(f"/produits?f={f1}&o=photos").text
+c = main.E.base.commande(401)
+c["fiche"]["articles"][0].update(listing_id=1001, variations=[["Socle", "Noir"]])
+a = vue.effective(c)["articles"][0]
+assert a["photo"] == f"f-{img}" and a["photo_presente"], a
+assert poster(f"/produits/fiche/{f1}/photo-commande", combinaison="zzz", image=str(img)).status_code == 400
+assert poster(f"/produits/fiche/{f1}/photo-commande", combinaison="blanc", image="123").status_code == 400
+assert poster(f"/produits/fiche/{f1}/photo-commande", combinaison="noir", image="").json()["ok"] and cat.choix_photos() == {}
+assert vue.effective(c)["articles"][0]["photo"] != f"f-{img}"
+r = cl.get("/produits/annonce/1001", follow_redirects=False)
+assert r.headers["location"] == f"/produits?f={f1}&o=photos"
+print("10 ok : photo des commandes choisie par variante, servie, retirée")
 print("TOUT OK")

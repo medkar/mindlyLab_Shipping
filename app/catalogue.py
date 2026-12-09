@@ -22,6 +22,11 @@ CREATE TABLE IF NOT EXISTS fiches (
     erreur TEXT,                 -- derniere publication refusee
     cree_le TEXT, maj_le TEXT, lu_le TEXT
 );
+-- Photo montree dans les commandes pour chaque variante d'une annonce (choisie parmi ses photos Etsy)
+CREATE TABLE IF NOT EXISTS photos_commandes (
+    listing_id INTEGER, combinaison TEXT, image_id INTEGER, choisi_le TEXT,
+    PRIMARY KEY (listing_id, combinaison)
+);
 """
 
 ETATS = {"active": "En ligne", "draft": "Brouillon Etsy", "inactive": "Désactivée", "sold_out": "Épuisée",
@@ -156,6 +161,19 @@ class Catalogue:
         with self.base._cx() as cx:
             cx.execute("DELETE FROM fiches WHERE id=?", (fid,))
 
+    def choix_photos(self) -> dict:
+        """{(listing_id, combinaison): image_id} : photo choisie pour les commandes de chaque variante."""
+        return {(r["listing_id"], r["combinaison"]): r["image_id"]
+                for r in self._tous("SELECT listing_id, combinaison, image_id FROM photos_commandes")}
+
+    def choisir_photo(self, listing_id: int, combinaison_: str, image_id: int | None) -> None:
+        with self.base._cx() as cx:
+            if image_id:
+                cx.execute("INSERT OR REPLACE INTO photos_commandes (listing_id, combinaison, image_id, choisi_le) VALUES (?,?,?,?)",
+                           (int(listing_id), combinaison_, int(image_id), _maintenant()))
+            else:
+                cx.execute("DELETE FROM photos_commandes WHERE listing_id=? AND combinaison=?", (int(listing_id), combinaison_))
+
     def enregistrer_lecture(self, annonces: list[dict]) -> tuple[int, int]:
         """Met a jour les annonces lues sur Etsy, sans toucher aux modifications en cours.
         Une annonce qui n'existe plus sur Etsy disparait, sauf si elle a des modifications.
@@ -184,6 +202,27 @@ class Catalogue:
 
 
 # ---------- fiche effective ----------
+def _norme(v) -> str:
+    return " ".join(str(v or "").lower().split())
+
+
+def combinaison(valeurs) -> str:
+    """Cle d'une variante : ses valeurs (« Black / Noir »), sans casse ni ordre. "" = annonce sans variante."""
+    return " | ".join(sorted(_norme(v) for v in valeurs if _norme(v)))
+
+
+def combinaison_article(lignes: list[list[str]], variations) -> str | None:
+    """Variante de l'annonce qui correspond a un article commande. `lignes` = valeurs de chaque variante
+    de l'annonce ; `variations` = [[nom, valeur], ...] de la commande (personnalisation eventuelle ignoree).
+    La variante la plus precise gagne ; None si aucune ne correspond."""
+    vals = {_norme(v) for _, v in (variations or [])}
+    meilleure = None
+    for valeurs in lignes:
+        if all(_norme(v) in vals for v in valeurs) and (meilleure is None or len(valeurs) > len(meilleure)):
+            meilleure = valeurs
+    return None if meilleure is None else combinaison(meilleure)
+
+
 def effective(r: dict) -> dict:
     """La fiche telle qu'elle sera apres publication : Etsy + modifications de l'outil."""
     base = depuis_etsy(r["brut"]) if r.get("brut") else dict(VIDE)

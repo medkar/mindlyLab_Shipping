@@ -15,7 +15,9 @@ from urllib.parse import parse_qs, urlencode
 from fastapi import Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
+from . import base as B
 from . import catalogue as C
+from . import photos as P
 
 FILTRES = [("toutes", "Toutes"), ("active", "En ligne"), ("draft", "Brouillons"), ("inactive", "Désactivées"),
            ("autres", "Épuisées, expirées"), ("modifiees", "Modifiées"), ("stock_bas", "Stock bas")]
@@ -27,6 +29,16 @@ EXTENSIONS_PHOTO = {".jpg", ".jpeg", ".png", ".gif"}
 # Champs repris de l'annonce choisie comme modele pour une fiche nouvelle (tout sauf textes et photos)
 REPRIS_DU_MODELE = ("livraison", "retours", "section", "categorie", "preparation", "who_made", "when_made",
                     "materiaux", "poids", "unite_poids", "longueur", "largeur", "hauteur", "unite_dim", "proprietes")
+
+
+def telecharger(url: str) -> bytes:
+    """Photo Etsy (adresse publique du CDN d'Etsy). Remplacee dans les tests."""
+    import httpx
+    if not url.startswith("https://"):
+        raise ValueError("adresse de photo absente")
+    r = httpx.get(url, timeout=20, follow_redirects=True)
+    r.raise_for_status()
+    return r.content
 
 
 def installer(M) -> None:
@@ -98,6 +110,56 @@ def installer(M) -> None:
             "unites_poids": [(u, u) for u in C.UNITES_POIDS], "unites_dim": [(u, u) for u in C.UNITES_DIM],
         }
 
+    # ----- photo montree dans les commandes, par variante -----
+    def index_photos() -> dict:
+        """Variantes et photos Etsy de chaque annonce, et photos choisies. Refait apres toute ecriture en base."""
+        if etat.get("index_g") != B.GENERATION[0] or etat.get("index") is None:
+            annonces = {}
+            for r in cat().toutes():
+                if r["listing_id"] and r["brut"]:
+                    d = C.depuis_etsy(r["brut"])
+                    annonces[r["listing_id"]] = {"lignes": [l["valeurs"] for l in d["lignes"]], "proprietes": d["proprietes"],
+                                                 "titre": r["brut"].get("title") or "", "images": r["brut"].get("images") or []}
+            etat["index"] = {"annonces": annonces, "choix": cat().choix_photos()}
+            etat["index_g"] = B.GENERATION[0]
+        return etat["index"]
+
+    def photo_article(listing_id, variations) -> str | None:
+        """Cle « f-<image_id> » de la photo choisie pour cet article commande, ou None."""
+        try:
+            lid = int(listing_id)
+            idx = index_photos()
+        except Exception:  # noqa: BLE001  (pas de base, numero absent : l'ancien module prend le relais)
+            return None
+        a = idx["annonces"].get(lid)
+        combo = C.combinaison_article(a["lignes"], variations) if a else None
+        img = idx["choix"].get((lid, combo)) if combo is not None else None
+        return f"f-{img}" if img and P.fichier(f"f-{img}") else None
+
+    P.choix_fiche = photo_article
+
+    def photos_commandes(f: dict | None) -> list[dict]:
+        """Une ligne par variante de l'annonce Etsy, avec ses photos Etsy et la photo choisie."""
+        if not f or not f.get("listing_id"):
+            return []
+        a = index_photos()["annonces"].get(f["listing_id"])
+        if not a or not a["images"]:
+            return []
+        choix = index_photos()["choix"]
+        images = [{"id": i["listing_image_id"], "petite": i.get("url_170x135") or i.get("url_570xN") or ""}
+                  for i in a["images"] if i.get("listing_image_id")]
+        sortie, vues = [], set()
+        for valeurs in a["lignes"]:
+            combo = C.combinaison(valeurs)
+            if combo in vues:
+                continue
+            vues.add(combo)
+            ancienne = P.cle_article(f["listing_id"], a["titre"], list(zip(a["proprietes"], valeurs)))
+            sortie.append({"combinaison": combo, "libelle": ", ".join(valeurs) or "Toutes les commandes",
+                           "choisie": choix.get((f["listing_id"], combo)), "images": images,
+                           "ancienne": ancienne if ancienne and P.fichier(ancienne) else None})
+        return sortie
+
     def toutes_les_fiches() -> list[dict]:
         ventes = ventes_30j()
         fiches = []
@@ -143,6 +205,7 @@ def installer(M) -> None:
         return M.page_cadre(request, "produits.html", "produits", fiches=visibles, nb=nb, filtres=FILTRES, filtre=filtre, q=q,
                             choisie=choisie, onglet=o, onglets=ONGLETS, listes=listes(choisie, fiches), lien=lien,
                             lu_le=etat["lu_le"], droits_manquants=E.etsy.droits_manquants(), stock_bas=STOCK_BAS,
+                            photos_commandes=photos_commandes(choisie) if o == "photos" else [],
                             C=C, vivante=True)
 
     @app.post("/produits/relire")
@@ -203,6 +266,41 @@ def installer(M) -> None:
         cible.write_bytes(donnees)
         cat().maj(fid, modifs=C.appliquer(r, {"photos": f["photos"] + [f"l:{cible.name}"]}))
         return JSONResponse({"ok": True})
+
+    @app.post("/produits/fiche/{fid}/photo-commande")
+    async def choisir_photo_commande(request: Request, fid: int):
+        """Photo montree dans les commandes pour une variante : une des photos Etsy de l'annonce.
+        Copiee dans photos/fiches pour s'afficher sans connexion. Rien ne change sur Etsy."""
+        r, err = fiche_ou_404(fid)
+        if err:
+            return err
+        form = await formulaire(request)
+        lignes = photos_commandes(C.effective(r))
+        ligne = next((l for l in lignes if l["combinaison"] == form.get("combinaison", "")), None)
+        if not ligne:
+            return JSONResponse({"ok": False, "erreur": "Variante inconnue."}, status_code=400)
+        image = form.get("image", "")
+        if not image:
+            cat().choisir_photo(r["listing_id"], ligne["combinaison"], None)
+            return JSONResponse({"ok": True})
+        brute = next((i for i in index_photos()["annonces"][r["listing_id"]]["images"] if str(i.get("listing_image_id")) == image), None)
+        if not brute:
+            return JSONResponse({"ok": False, "erreur": "Photo inconnue sur cette annonce."}, status_code=400)
+        if not P.fichier(f"f-{image}"):
+            try:
+                contenu = telecharger(brute.get("url_570xN") or brute.get("url_fullxfull") or "")
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"ok": False, "erreur": f"Photo non téléchargée depuis Etsy : {e}"}, status_code=502)
+            if not P.enregistrer_fiche(int(image), contenu):
+                return JSONResponse({"ok": False, "erreur": "Etsy n'a pas renvoyé une image JPG, PNG ou WebP."}, status_code=502)
+        cat().choisir_photo(r["listing_id"], ligne["combinaison"], int(image))
+        return JSONResponse({"ok": True})
+
+    @app.get("/produits/annonce/{listing_id}")
+    def aller_annonce(listing_id: int):
+        """Depuis une commande : ouvre la fiche de l'annonce sur l'onglet Photos."""
+        r = next((x for x in cat().toutes() if x["listing_id"] == listing_id), None)
+        return RedirectResponse(f"/produits?f={r['id']}&o=photos" if r else "/produits", status_code=303)
 
     @app.post("/produits/fiche/{fid}/photos")
     async def ranger_photos(request: Request, fid: int):
