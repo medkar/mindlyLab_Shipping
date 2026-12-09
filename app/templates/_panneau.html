@@ -26,7 +26,6 @@
         <span class="discret">Lève les points ci-dessus. Un champ vide reste à remplir.</span>
       </div>
     </div>
-    <p class="pn-passe" hidden></p>
     {% if c.alertes_vues %}<p class="pn-vues discret">Déjà vérifié : {{ c.alertes_vues|join(" · ") }}</p>{% endif %}
     {% if c.a_message_cadeau %}
     <div class="pn-cadeau"><strong>Message cadeau.</strong> Carte à télécharger sur <a href="https://www.etsy.com/your/orders/sold?order_id={{ rid }}" target="_blank" rel="noopener">Etsy</a> et à joindre.</div>
@@ -69,7 +68,7 @@
         <label>Code postal<input name="code_postal" value="{{ c.code_postal }}"></label>
         <label>Commune<input name="commune" value="{{ c.commune }}"></label>
         <label>État<input name="etat_province" value="{{ c.etat_province }}"></label>
-        <label>Pays<select name="pays_iso" data-recharge>{% if c.pays_iso not in noms_pays %}<option value="{{ c.pays_iso }}" selected>{{ c.pays_iso }}</option>{% endif %}{% for iso, nom in noms_pays|dictsort(by="value") %}<option value="{{ iso }}" {% if iso == c.pays_iso %}selected{% endif %}>{{ nom }} ({{ iso }})</option>{% endfor %}</select></label>
+        <label>Pays<select name="pays_iso">{% if c.pays_iso not in noms_pays %}<option value="{{ c.pays_iso }}" selected>{{ c.pays_iso }}</option>{% endif %}{% for iso, nom in noms_pays|dictsort(by="value") %}<option value="{{ iso }}" {% if iso == c.pays_iso %}selected{% endif %}>{{ nom }} ({{ iso }})</option>{% endfor %}</select></label>
         <label class="case"><input type="checkbox" name="professionnel" {% if c.professionnel %}checked{% endif %}> Adresse professionnelle</label>
         <label>E-mail<input name="email" value="{{ c.email }}"></label>
         <label>Téléphone<input name="telephone" value="{{ c.telephone }}"></label>

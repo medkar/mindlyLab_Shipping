@@ -1,5 +1,5 @@
 {% set cm = compteurs_menu() %}
-<nav class="menu" aria-label="Menu principal">
+<nav class="menu" id="menu" data-vivant aria-label="Menu principal">
   <div class="marque">Mindly Lab</div>
   <a href="/" class="{{ 'on' if menu == 'accueil' }}"><span>Aujourd'hui</span></a>
   <a href="/commandes" class="{{ 'on' if menu == 'commandes' }}"><span>Commandes</span>{% if cm.commandes %}<b>{{ cm.commandes }}</b>{% endif %}</a>

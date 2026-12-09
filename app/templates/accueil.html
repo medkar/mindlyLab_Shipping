@@ -25,7 +25,7 @@
 {% if erreur %}<p class="bandeau ko">{{ erreur }}</p>{% endif %}
 {% if vue == "commandes" %}
 <div class="onglets" role="tablist">
-  <a href="/commandes" class="on">À expédier <b>{{ commandes|length }}</b></a>
+  <a href="/commandes" class="on">À expédier <b id="nb-a-expedier" data-vivant>{{ commandes|length }}</b></a>
   <a href="/commandes/historique?onglet=expediees">Expédiées</a>
   <a href="/commandes/historique?onglet=annulees">Annulées</a>
   <a href="/commandes/historique?onglet=toutes">Toutes</a>
@@ -48,7 +48,8 @@
   </section>
 
 {% else %}
-  <div class="barre-cmd">
+  {# Zones « data-vivant » : remplacees en direct quand l'outil signale un changement (script en bas). #}
+  <div class="barre-cmd" id="barre-cmd" data-vivant>
     <span><strong>{{ commandes|length }}</strong> à expédier · <strong>{{ nb_cubes }}</strong> cubes à emballer</span>
     <span class="pousse"></span>
     {% set imp = impressions or {} %}{% set ne, np = (imp.etiquettes or [])|length, (imp.proformas or [])|length %}
@@ -56,6 +57,7 @@
     {% if nb_cubes %}<a class="bouton" href="/preparation">Mode préparation</a>{% endif %}
   </div>
 
+  <div id="lots-chrome" data-vivant>
   {% if lots_chrome %}
   <section class="carte export">
     <h2>{{ lots_chrome|length }} lot(s) en cours dans Chrome</h2>
@@ -63,6 +65,7 @@
     <p class="discret">Lots : {{ lots_chrome|join(", ") }}. L'encadré disparaît quand les numéros de suivi sont saisis.</p>
   </section>
   {% endif %}
+  </div>
   {% if deja_traitees %}
   <section class="carte note">
     <h2>{{ deja_traitees|length }} commande(s) déjà traitée(s), ignorée(s)</h2>
@@ -90,11 +93,11 @@
     {% endif %}
   </section>
   {% endif %}
-  <p id="bandeau-analyse" class="bandeau info" {% if not analyse_en_cours %}hidden{% endif %}>Analyse des adresses en cours par Claude. La page se mettra à jour toute seule.</p>
-
-  {% if not commandes %}<p class="carte">Aucune commande à expédier sur Etsy pour le moment.</p>{% endif %}
+  <p id="bandeau-analyse" data-vivant class="bandeau info" {% if not analyse_en_cours %}hidden{% endif %}>Analyse des adresses en cours par Claude. La page se met à jour toute seule.</p>
 
   <form method="post" id="lot"><input type="hidden" name="ids" id="ids"></form>
+  <div id="zone-colonnes" data-vivant>
+  {% if not commandes %}<p class="carte">Aucune commande à expédier sur Etsy pour le moment.</p>{% endif %}
   <div class="colonnes">
     {% for cle, titre in titres_colonnes %}
     {% set liste = colonnes[cle] %}
@@ -117,18 +120,21 @@
     </section>
     {% endfor %}
   </div>
+  </div>
 
-  {% for c in commandes %}{% include "_panneau.html" %}{% endfor %}
+  <div id="panneaux">{% for c in commandes %}{% include "_panneau.html" %}{% endfor %}</div>
   <div class="voile" id="voile" hidden></div>
 
+  <div id="ignorees" data-vivant>
   {% if colonnes.ignoree %}
   <details class="carte"><summary>{{ colonnes.ignoree|length }} commande(s) ignorée(s)</summary>
     <ul>{% for c in colonnes.ignoree %}<li><button type="button" class="lien" data-ouvrir="{{ c.etsy_receipt_id }}">n° {{ c.etsy_receipt_id }}</button> · {{ c.nom or c.etsy_nom }} · {{ c.pays_iso }}</li>{% endfor %}</ul>
   </details>
   {% endif %}
+  </div>
   <details class="carte">
     <summary>Journal</summary>
-    <table class="journal">
+    <table class="journal" id="journal" data-vivant>
       {% for j in journal %}
       <tr><td>{{ j.quand|replace("T", " ") }}</td><td>{{ j.action }}</td><td>{% if j.etsy_receipt_id %}n° {{ j.etsy_receipt_id }} · {% endif %}{{ j.detail }}</td></tr>
       {% endfor %}
@@ -153,116 +159,184 @@
   </div>
   </dialog>
 <script>
-  // ----- suivi de l'analyse en arriere-plan : recharge quand elle a avance, sauf panneau ouvert -----
-  let version = {{ version }};
-  const panneauOuvert = () => document.querySelector(".panneau:not([hidden])");
-  async function suivre() {
+  // ----- page vivante : l'outil signale chaque changement (/evenements), la page remplace sur place
+  // ce qui a change, sans se recharger. La fiche ouverte reste ouverte, ce qui est en cours de
+  // saisie n'est jamais ecrase. Apres un redemarrage de l'outil, la page se recharge en entier. -----
+  let signature = "{{ signature }}";
+  const instance = s => s.split(":")[0];
+  let enCours = false, encore = false;
+  async function rafraichir() {
+    if (enCours) { encore = true; return; }
+    enCours = true;
     try {
-      const e = await (await fetch("/etat")).json();
-      const b = document.getElementById("bandeau-analyse");
-      if (e.version !== version) {
-        if (!panneauOuvert()) { location.reload(); return; }
-        b.hidden = false; b.textContent = "L'analyse a avancé : la page se mettra à jour quand tu fermeras la fiche.";
-      } else { b.hidden = !e.analyse_en_cours; }
+      const r = await fetch("/commandes?partiel=1", { cache: "no-store" });
+      if (r.ok) appliquer(new DOMParser().parseFromString(await r.text(), "text/html"));
     } catch (err) {}
-    setTimeout(suivre, 3000);
+    enCours = false;
+    if (encore) { encore = false; rafraichir(); }
   }
-  setTimeout(suivre, 2000);
+  function ecouter() {
+    const flux = new EventSource("/evenements");
+    flux.onmessage = ev => {
+      if (signature && instance(ev.data) !== instance(signature)) { location.reload(); return; }
+      if (ev.data !== signature) { signature = ev.data; rafraichir(); }
+    };
+  }
+  ecouter();
+
+  function appliquer(doc) {
+    doc.querySelectorAll("[data-vivant][id]").forEach(neuf => {
+      const ancien = document.getElementById(neuf.id);
+      if (!ancien || ancien.outerHTML === neuf.outerHTML) return;
+      const coches = new Set([...ancien.querySelectorAll(".carte-cmd")].filter(c => c.querySelector(".coche")?.checked).map(c => c.dataset.rid));
+      const ouverts = [...ancien.querySelectorAll("details")].map(d => d.open);
+      const n = document.adoptNode(neuf);
+      ancien.replaceWith(n);
+      n.querySelectorAll(".carte-cmd").forEach(c => {
+        const k = c.querySelector(".coche");
+        if (k && coches.has(c.dataset.rid)) { k.checked = true; c.classList.add("cochee"); }
+      });
+      const details = n.querySelectorAll("details");
+      if (details.length === ouverts.length) details.forEach((d, i) => { d.open = ouverts[i]; });
+      n.querySelectorAll(".colonne").forEach(compterColonne);
+    });
+    const zone = document.getElementById("panneaux"), nz = doc.getElementById("panneaux");
+    if (!zone || !nz) return;
+    const vus = new Set();
+    [...nz.children].forEach(neuf => {
+      vus.add(neuf.id);
+      const ancien = document.getElementById(neuf.id);
+      if (!ancien) zone.appendChild(document.adoptNode(neuf));
+      else if (ancien.hidden) { if (ancien.outerHTML !== neuf.outerHTML) ancien.replaceWith(document.adoptNode(neuf)); }
+      else majPanneauOuvert(ancien, neuf);
+    });
+    [...zone.children].forEach(p => { if (!vus.has(p.id)) { if (!p.hidden) fermer(); p.remove(); } });
+  }
+
+  // Fiche ouverte : formulaire remplace, puis onglet, defilement, champ actif et saisies non
+  // encore enregistrees remis comme avant.
+  function majPanneauOuvert(ancien, neuf) {
+    const fa = ancien.querySelector("form.fiche"), fn = neuf.querySelector("form.fiche");
+    if (!fa || !fn || fa.outerHTML === fn.outerHTML) return;
+    const actif = fa.contains(document.activeElement) ? document.activeElement : null;
+    let selection = null;
+    try { if (actif && actif.selectionStart != null) selection = [actif.selectionStart, actif.selectionEnd]; } catch (err) {}
+    const saisies = [];
+    fa.querySelectorAll("input[name], textarea[name], select[name]").forEach(el => {
+      if (el.type === "checkbox") { if (el.checked !== el.defaultChecked) saisies.push([el.name, el.checked]); }
+      else if (el.tagName === "SELECT") { const d = [...el.options].find(o => o.defaultSelected); if (d && el.value !== d.value) saisies.push([el.name, el.value]); }
+      else if (el.value !== el.defaultValue) saisies.push([el.name, el.value]);
+    });
+    const corps = fa.querySelector(".pn-corps"), haut = corps ? corps.scrollTop : 0, hautPanneau = ancien.scrollTop;
+    const etat = fa.querySelector(".pn-etat")?.textContent;
+    const n = document.adoptNode(fn);
+    fa.replaceWith(n);
+    for (const [nom, v] of saisies) {
+      const el = n.querySelector(`[name="${nom}"]`);
+      if (!el) continue;
+      if (el.type === "checkbox") el.checked = v; else el.value = v;
+    }
+    if (ancien.classList.contains("mode-messages"))
+      n.querySelectorAll(".pn-onglets [data-onglet]").forEach(b => b.classList.toggle("on", b.dataset.onglet === "messages"));
+    const nc = n.querySelector(".pn-corps");
+    if (nc) nc.scrollTop = haut;
+    ancien.scrollTop = hautPanneau;
+    if (etat && n.querySelector(".pn-etat")) n.querySelector(".pn-etat").textContent = etat;
+    if (actif && actif.name) {
+      const el = n.querySelector(`[name="${actif.name}"]`);
+      if (el) { el.focus({ preventScroll: true }); try { if (selection) el.setSelectionRange(...selection); } catch (err) {} }
+    }
+  }
 
   // ----- fiche laterale : ouvrir, fermer, precedente / suivante, Echap, adresse #c<rid> -----
-  const panneaux = [...document.querySelectorAll(".panneau")];
-  const ordre = [...document.querySelectorAll(".carte-cmd")].map(c => c.dataset.rid);
+  const panneauOuvert = () => document.querySelector(".panneau:not([hidden])");
   const voile = document.getElementById("voile");
-  let aRecharger = false;
   function ouvrir(rid) {
-    panneaux.forEach(p => { p.hidden = p.dataset.rid !== String(rid); });
     const p = document.getElementById("p" + rid);
     if (!p) return;
+    document.querySelectorAll(".panneau").forEach(x => { x.hidden = x !== p; });
     voile.hidden = false;
     history.replaceState(null, "", "#c" + rid);
     p.querySelector(".pn-fermer").focus();
   }
   function fermer() {
-    panneaux.forEach(p => { p.hidden = true; });
+    document.querySelectorAll(".panneau").forEach(p => { p.hidden = true; });
     voile.hidden = true;
     history.replaceState(null, "", location.pathname);
-    if (aRecharger) location.reload();
   }
   function voisin(rid, pas) {
+    const ordre = [...document.querySelectorAll(".carte-cmd")].map(c => c.dataset.rid);
     const i = ordre.indexOf(String(rid));
     if (i < 0 || !ordre.length) return;
     ouvrir(ordre[(i + pas + ordre.length) % ordre.length]);
   }
-  document.querySelectorAll("[data-ouvrir]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); ouvrir(b.dataset.ouvrir); }));
-  document.querySelectorAll(".carte-cmd").forEach(c => c.addEventListener("click", ev => {
-    if (ev.target.closest("input, a, button")) return;
-    ouvrir(c.dataset.rid);
-  }));
-  panneaux.forEach(p => {
-    p.querySelector("[data-fermer]").addEventListener("click", fermer);
-    p.querySelector("[data-precedent]").addEventListener("click", () => voisin(p.dataset.rid, -1));
-    p.querySelector("[data-suivant]").addEventListener("click", () => voisin(p.dataset.rid, 1));
-  });
   voile.addEventListener("click", fermer);
   document.addEventListener("keydown", ev => { if (ev.key === "Escape" && panneauOuvert() && !ev.target.closest("textarea") && !document.getElementById("envoi-etsy").open) fermer(); });
   if (location.hash.startsWith("#c")) ouvrir(location.hash.slice(2));
 
-  // ----- enregistrement automatique : chaque champ quitte part tout seul -----
-  document.querySelectorAll("form.fiche").forEach(f => {
-    const etat = f.querySelector(".pn-etat");
-    f.addEventListener("change", async ev => {
-      const champ = ev.target;
-      if (!champ.name || champ.readOnly) return;
-      const corps = new URLSearchParams();
-      if (champ.name === "n_suivi") {
-        corps.set("n_suivi", champ.value);
-      } else {
-        for (const [k, v] of new FormData(f)) if (k !== "n_suivi" && k !== "action") corps.append(k, v);
-      }
-      etat.textContent = "Enregistrement…";
-      try {
-        const r = await fetch(f.dataset.auto, { method: "POST", body: corps });
-        const d = await r.json();
-        if (d.ok && champ.hasAttribute("data-recharge")) { location.reload(); return; }   // pays : service et douane changent
-        if (d.ok) { etat.textContent = "Enregistré."; majFiche(f.closest(".panneau"), d); }
-        else { etat.textContent = d.erreur; }
-      } catch (err) { etat.textContent = "Non enregistré : l'outil ne répond pas."; }
-    });
+  // Un seul ecouteur par evenement, sur le document : les elements remplaces en direct en profitent.
+  const lot = document.getElementById("lot");
+  document.addEventListener("click", ev => {
+    const t = ev.target;
+    const o = t.closest("[data-ouvrir]");
+    if (o) { ouvrir(o.dataset.ouvrir); return; }
+    if (t.closest("[data-fermer]")) { fermer(); return; }
+    const pas = t.closest("[data-precedent]") ? -1 : t.closest("[data-suivant]") ? 1 : 0;
+    if (pas) { voisin(t.closest(".panneau").dataset.rid, pas); return; }
+    const v = t.closest("[data-verifie]");
+    if (v) { verifier(v); return; }
+    const b = t.closest(".col-action[data-colonne]");
+    if (b) { actionColonne(b, ev); return; }
+    const e = t.closest("button[data-envoi-etsy]");
+    if (e) {
+      if (e.form.dataset.envoiOk) return;
+      ev.preventDefault();
+      demanderEnvoi([document.getElementById("c" + e.closest(".panneau").dataset.rid)].filter(Boolean), e.form, e);
+      return;
+    }
+    const carte = t.closest(".carte-cmd");
+    if (carte && !t.closest("input, a, button")) ouvrir(carte.dataset.rid);
   });
 
-  // Etape, encadre « A verifier » et bouton « C'est verifie » mis a jour tout de suite ;
-  // la carte change de colonne a la fermeture de la fiche.
-  function majFiche(p, d) {
-    const carte = document.getElementById("c" + p.dataset.rid);
-    const change = carte && !carte.classList.contains("e-" + d.etape);
-    if (change) aRecharger = true;
-    const badge = p.querySelector(".pn-etape");
-    if (badge && d.etape_libelle) { badge.className = "pn-etape e-" + d.etape; badge.textContent = "Étape " + d.etape_libelle; }
-    const boite = p.querySelector(".pn-alerte");
-    if (boite) {
-      boite.hidden = !d.raisons.length;
-      const ul = boite.querySelector("ul");
-      ul.replaceChildren(...d.raisons.map(t => Object.assign(document.createElement("li"), { textContent: t })));
-      boite.querySelector(".pn-verifie").hidden = !d.alertes.length;
+  // ----- enregistrement automatique : chaque champ quitte part tout seul ; le reste de la page
+  // (etape, colonne, alertes) suit par la mise a jour en direct -----
+  document.addEventListener("change", async ev => {
+    const champ = ev.target;
+    if (champ.matches(".coche")) {
+      champ.closest(".carte-cmd").classList.toggle("cochee", champ.checked);
+      compterColonne(champ.closest(".colonne"));
+      return;
     }
-    const passe = p.querySelector(".pn-passe");
-    if (passe) {
-      passe.hidden = !change;
-      passe.textContent = change ? `Passe en « ${d.etape_libelle} » : la carte changera de colonne quand tu fermeras la fiche.` : "";
+    const f = champ.closest("form.fiche");
+    if (!f || !champ.name || champ.readOnly) return;
+    const rid = f.closest(".panneau").dataset.rid;
+    const corps = new URLSearchParams();
+    if (champ.name === "n_suivi") {
+      corps.set("n_suivi", champ.value);
+    } else {
+      for (const [k, v] of new FormData(f)) if (k !== "n_suivi" && k !== "action") corps.append(k, v);
     }
-  }
-  document.querySelectorAll("[data-verifie]").forEach(b => b.addEventListener("click", async () => {
-    b.disabled = true;
+    const etat = txt => { const e = document.querySelector(`#p${rid} .pn-etat`); if (e) e.textContent = txt; };
+    etat("Enregistrement…");
     try {
-      const d = await (await fetch(b.dataset.verifie, { method: "POST" })).json();
-      if (d.ok) majFiche(b.closest(".panneau"), d);
-    } catch (err) {}
+      const d = await (await fetch(f.dataset.auto, { method: "POST", body: corps })).json();
+      etat(d.ok ? "Enregistré." : d.erreur);
+    } catch (err) { etat("Non enregistré : l'outil ne répond pas."); }
+  });
+  async function verifier(b) {
+    b.disabled = true;
+    try { await fetch(b.dataset.verifie, { method: "POST" }); } catch (err) {}
     b.disabled = false;
-  }));
+  }
 
   // ----- actions de colonne : cartes cochees de la colonne, ou toutes -----
-  const lot = document.getElementById("lot");
-  document.querySelectorAll(".col-action[data-colonne]").forEach(b => b.addEventListener("click", ev => {
+  function compterColonne(col) {
+    const b = col && col.querySelector(".col-action[data-colonne]");
+    if (!b) return;
+    const n = col.querySelectorAll(".coche:checked").length, tous = col.querySelectorAll(".carte-cmd:not(.expediee)").length;
+    b.textContent = b.textContent.replace(/\(\d+\)$/, "(" + (n || tous) + ")");
+  }
+  function actionColonne(b, ev) {
     const col = document.querySelector(`.colonne[data-etape="${b.dataset.colonne}"]`);
     let cartes = [...col.querySelectorAll(".carte-cmd")].filter(c => !c.classList.contains("expediee"));
     const cochees = cartes.filter(c => c.querySelector(".coche")?.checked);
@@ -272,14 +346,7 @@
       ev.preventDefault();
       demanderEnvoi(cartes.filter(c => c.dataset.etsy === "1"), lot, b);
     }
-  }));
-  document.querySelectorAll(".coche").forEach(c => c.addEventListener("change", () => {
-    c.closest(".carte-cmd").classList.toggle("cochee", c.checked);
-    const col = c.closest(".colonne"), b = col.querySelector(".col-action[data-colonne]");
-    if (!b) return;
-    const n = col.querySelectorAll(".coche:checked").length, tous = col.querySelectorAll(".carte-cmd:not(.expediee)").length;
-    b.textContent = b.textContent.replace(/\(\d+\)$/, "(" + (n || tous) + ")");
-  }));
+  }
 
   // ----- fenetre « Envoyer le suivi sur Etsy » (inchangee) -----
   const fenetre = document.getElementById("envoi-etsy");
@@ -332,11 +399,6 @@
     fenetre.close();
     formulaire.requestSubmit(bouton);
   });
-  document.querySelectorAll("button[data-envoi-etsy]").forEach(b => b.addEventListener("click", ev => {
-    if (b.form.dataset.envoiOk) return;
-    ev.preventDefault();
-    demanderEnvoi([document.getElementById("c" + b.closest(".panneau").dataset.rid)], b.form, b);
-  }));
 </script>
 {% endif %}
 </main>

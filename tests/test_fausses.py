@@ -75,7 +75,7 @@ print("1 bis ok : C'est vérifié, et fiche à jour après un champ rempli")
 
 # 1 ter. Pays dans la fiche : modifiable, le service et la douane suivent
 t = cl.get("/commandes").text
-assert '<select name="pays_iso" data-recharge>' in t and '<option value="FR" selected>France (FR)</option>' in t
+assert '<select name="pays_iso">' in t and '<option value="FR" selected>France (FR)</option>' in t
 def champs_de(rid, **k):
     f = vue.effective(B.commande(rid))
     d = {x: f.get(x) or "" for x in ("prenom", "nom", "societe", "numero_voie", "batiment", "complement", "code_postal",

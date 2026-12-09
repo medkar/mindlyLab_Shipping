@@ -688,7 +688,13 @@ def installer(M) -> None:
         E.base.journal("emails", f"Relève des e-mails : {trouves} trouvé(s)")
 
     # ----- depot des resultats de Claude -----
+    verrou_depot = threading.Lock()
+
     def importer_depot() -> None:
+        with verrou_depot:   # pages et fil de surveillance : un fichier n'est importe qu'une fois
+            _importer_depot()
+
+    def _importer_depot() -> None:
         dossier = racine / DEPOT
         if not E.base or not dossier.is_dir():
             return
@@ -703,6 +709,8 @@ def installer(M) -> None:
             faits.mkdir(exist_ok=True)
             fichier.replace(faits / f"{dt.datetime.now().strftime('%Y%m%d-%H%M%S')}-{fichier.name}")
             E.version += 1
+
+    M.importer_depot = importer_depot   # aussi appele chaque seconde par le fil de surveillance
 
     def traiter_resultat(m: Magasin, donnees: dict) -> None:
         aid = donnees.get("action_id")

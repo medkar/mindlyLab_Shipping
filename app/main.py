@@ -16,11 +16,12 @@ from urllib.parse import parse_qs
 
 import uvicorn
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from . import analyse, certificat, coliship, config, etapes, etiquettes, fiche, lots, photos, proforma, regles, telechargements, vue
+from . import base as base_donnees
 from .base import Base, fausse
 from .etsy import ErreurEtsy, Etsy, NonConnecte
 
@@ -138,12 +139,13 @@ def _analyser(cibles: list[dict]) -> None:
 
 
 # ---------- pages ----------
-def _page(request: Request, **ctx) -> HTMLResponse:
+def _page(request: Request, partiel: bool = False, **ctx) -> HTMLResponse:
     base = {"message": E.message, "erreur": E.erreur, "derniere_recup": E.derniere_recup,
-            "analyse_en_cours": E.analyse_en_cours, "version": E.version}
+            "analyse_en_cours": E.analyse_en_cours, "version": E.version, "signature": signature()}
     base.update(ctx)
-    E.message = None
-    E.erreur = None
+    if not partiel:   # la page partielle (mise a jour en direct) laisse les bandeaux a la vraie page
+        E.message = None
+        E.erreur = None
     base["note_fr"], base["note_en"] = NOTE_FR, NOTE_EN
     base["menu"] = "commandes"
     return gabarits.TemplateResponse(request, "accueil.html", base)
@@ -162,7 +164,8 @@ def accueil(request: Request):
     assert E.etsy and E.base
     if not E.etsy.est_connecte():
         return _page(request, vue="connexion", redirect_uri=E.cfg.redirect_uri)
-    if not E.deja_recupere:
+    partiel = request.query_params.get("partiel") == "1"   # mise a jour en direct : rien de consomme
+    if not E.deja_recupere and not partiel:
         E.deja_recupere = True
         try:
             recuperer()
@@ -182,6 +185,7 @@ def accueil(request: Request):
     commandes.sort(key=lambda f: -int(f["etsy_receipt_id"]))  # plus recentes en haut de chaque colonne
     return _page(
         request,
+        partiel=partiel,
         vue="commandes",
         commandes=commandes,
         colonnes=etapes.colonnes(commandes),
@@ -189,7 +193,7 @@ def accueil(request: Request):
         nb_cubes=etapes.total_cubes(etapes.a_preparer(commandes)),
         dernier_export=E.dernier_export,
         dernier_lot=E.dernier_lot,
-        deja_traitees=_prendre_deja_traitees(),
+        deja_traitees=None if partiel else _prendre_deja_traitees(),
         lots_chrome=_lots_chrome(),
         services=regles.SERVICES,
         journal=E.base.dernier_journal(20),
@@ -215,6 +219,53 @@ def preparation(request: Request):
     return gabarits.TemplateResponse(request, "preparation.html", {
         "colis": colis, "stock": etapes.stock(colis), "total": etapes.total_cubes(colis),
         "compte": compte, "nb_verifier": sum(1 for f in colis if f["etape"] == "verifier")})
+
+
+# ---------- mise a jour en direct de la page Commandes ----------
+INSTANCE = f"{dt.datetime.now():%H%M%S%f}"   # change a chaque redemarrage : la page se recharge alors en entier
+
+
+def signature() -> str:
+    """Change des que quelque chose a change : ecriture en base, analyse, depot de Claude."""
+    return f"{INSTANCE}:{base_donnees.GENERATION[0]}-{E.version}-{int(bool(E.analyse_en_cours))}"
+
+
+def _surveiller(intervalle: float = 1.0) -> None:
+    """Fil de fond : va chercher ce qui arrive de l'exterieur (numeros de colis du Module Coliship
+    et de Telechargements, resultats deposes par la fenetre Claude) pour que la page le montre."""
+    import time
+    while True:
+        time.sleep(intervalle)
+        try:
+            relever_suivi()
+            importer = globals().get("importer_depot")   # installe par gestion
+            if importer:
+                importer()
+        except Exception:  # noqa: BLE001  le prochain passage reessaiera
+            pass
+
+
+@app.get("/evenements")
+async def evenements(request: Request):
+    """Flux d'evenements (Server-Sent Events) : envoie la signature chaque fois qu'elle change."""
+    import asyncio
+
+    async def flux():
+        dernier, calme = None, 0.0
+        yield "retry: 1000\n\n"
+        while not await request.is_disconnected():
+            s = signature()
+            if s != dernier:
+                dernier, calme = s, 0.0
+                yield f"data: {s}\n\n"
+            elif calme >= 15:
+                calme = 0.0
+                yield ": attente\n\n"
+            await asyncio.sleep(0.25)
+            calme += 0.25
+
+    return StreamingResponse(flux(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
 @app.get("/etat")
@@ -550,8 +601,17 @@ DOSSIER_COLISHIP_SURVEILLE = ICI.parent / "coliship" / "a-importer"
 DOSSIER_COLISHIP_SUIVI = ICI.parent / "coliship" / "suivi"
 
 
+_verrou_suivi = threading.Lock()
+
+
 def relever_suivi() -> int:
-    """Reporte sur les commandes les numeros de colis ecrits par le Module Coliship."""
+    """Reporte sur les commandes les numeros de colis (Module Coliship, Telechargements). Appelee par
+    les pages et par le fil de surveillance : un seul passage a la fois."""
+    with _verrou_suivi:
+        return _relever_suivi()
+
+
+def _relever_suivi() -> int:
     if not E.base:
         return 0
     try:
@@ -1451,6 +1511,8 @@ def main() -> None:
         threading.Thread(target=_serveur_retour_https, daemon=True).start()
     # Copie des etiquettes Coliship au moment de leur impression (le module les efface ensuite).
     etiquettes.demarrer(journal=lambda texte: E.base.journal("etiquette", texte) if E.base else print("  " + texte))
+    if E.base:   # numeros de colis et depots de Claude relus chaque seconde : la page Commandes se met a jour seule
+        threading.Thread(target=_surveiller, daemon=True).start()
     if not redemarrage:
         threading.Timer(1.5, lambda: webbrowser.open(URL_INTERFACE)).start()
     print(f"\n  Outil d'expédition Mindly Lab : {URL_INTERFACE}")

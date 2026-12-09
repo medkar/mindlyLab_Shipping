@@ -66,12 +66,25 @@ def _maintenant() -> str:
     return dt.datetime.now().isoformat(timespec="seconds")
 
 
+# Compteur de modifications : avance a chaque ecriture validee, quelle qu'en soit l'origine
+# (page, fil d'analyse, releve des suivis...). La page Commandes s'en sert pour se mettre a jour.
+GENERATION = [0]
+
+
+class _Connexion(sqlite3.Connection):
+    def __exit__(self, typ, val, tb):
+        r = super().__exit__(typ, val, tb)
+        if typ is None and self.total_changes:
+            GENERATION[0] += 1
+        return r
+
+
 class Base:
     def __init__(self, chemin: Path):
         self.chemin = chemin
 
     def _cx(self) -> sqlite3.Connection:
-        cx = sqlite3.connect(self.chemin, timeout=15)
+        cx = sqlite3.connect(self.chemin, timeout=15, factory=_Connexion)
         cx.row_factory = sqlite3.Row
         return cx
 
