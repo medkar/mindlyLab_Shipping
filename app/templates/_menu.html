@@ -7,6 +7,7 @@
   <a href="/reponses" class="{{ 'on' if menu == 'reponses' }}"><span>Réponses types</span></a>
   <a href="/factures" class="{{ 'on' if menu == 'factures' }}"><span>Factures</span></a>
   <a href="/produits" class="{{ 'on' if menu == 'produits' }}"><span>Produits</span></a>
+  <a href="/atelier" target="_blank" rel="noopener" title="Démarre l'atelier si besoin et l'ouvre dans un nouvel onglet"><span>Atelier cubes</span><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:.6"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
   <div class="pied">
     {% if derniere_recup %}<span>Etsy lu le {{ derniere_recup }}</span>{% endif %}
     <a href="/journal" class="{{ 'on' if menu == 'journal' }}">Journal</a>

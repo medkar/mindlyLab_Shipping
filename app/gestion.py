@@ -963,6 +963,20 @@ def installer(M) -> None:
         return page(request, "journal.html", "journal", journal=E.base.dernier_journal(300),
                     dossier=str(E.cfg.dossier) if E.cfg else "", vivante=True)
 
+    # ----- atelier cubes (à part de l'outil, ouvert dans un nouvel onglet) -----
+    @app.get("/atelier")
+    def ouvrir_atelier():
+        from . import atelier
+        pret_, message = atelier.demarrer()
+        if pret_:
+            if message and E.base:
+                E.base.journal("atelier", message)
+            return RedirectResponse(atelier.URL, status_code=303)
+        return HTMLResponse("<!DOCTYPE html><meta charset='utf-8'><title>Atelier cubes</title>"
+                            "<body style='font:15px Segoe UI,sans-serif;margin:40px;max-width:640px'>"
+                            f"<h2>L'atelier n'a pas démarré</h2><p>{message}</p>"
+                            "<p><a href='/atelier'>Réessayer</a></p></body>", status_code=500)
+
     # ----- historique et recherche -----
     @app.get("/commandes/historique", response_class=HTMLResponse)
     def historique(request: Request, onglet: str = "expediees", q: str = "", rid: int = 0):

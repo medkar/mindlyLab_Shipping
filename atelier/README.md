@@ -1,6 +1,6 @@
 # Atelier cubes (en développement, à part de l'outil)
 
-**Chat avec le designer** : `atelier/lancer-atelier.bat` → http://127.0.0.1:8770/
+**Chat avec le designer** : bouton « Atelier cubes » du menu de l'outil (démarre l'atelier si besoin, nouvel onglet), ou `atelier/lancer-atelier.bat` → http://127.0.0.1:8770/
 (port 8764 = outil de la boutique, 8765 = retour de connexion Etsy). « Nouveau cube » :
 un thème (et des précisions) ; le designer (Claude Code, `claude -p` sur l'abonnement,
 sans fenêtre) écrit `design.py`, lance le rendu, regarde le résultat, se corrige et
