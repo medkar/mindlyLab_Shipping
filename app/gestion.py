@@ -890,8 +890,12 @@ def installer(M) -> None:
         etat["historique_en_cours"] = True
         threading.Thread(target=synchroniser_historique, args=(nombre,), daemon=True).start()
 
-    # ----- page Aujourd'hui -----
-    @app.get("/", response_class=HTMLResponse)
+    # ----- page Aujourd'hui (l'accueil « / » est la page Commandes, choix de Mehdi le 9 decembre) -----
+    @app.get("/")
+    def accueil():
+        return retour("/commandes")
+
+    @app.get("/aujourdhui", response_class=HTMLResponse)
     def aujourdhui(request: Request):
         if E.erreur_config or not pret():
             return retour("/commandes")

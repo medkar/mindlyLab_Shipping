@@ -1505,7 +1505,7 @@ def redemarrer():
     return HTMLResponse("""<!doctype html><meta charset="utf-8"><title>Redémarrage</title>
 <body style="font:16px Segoe UI,sans-serif;padding:40px">Redémarrage de l'outil en cours…
 <script>
-async function attendre(){ try{ const r=await fetch("/etat",{cache:"no-store"}); if(r.ok){ location.href="/"; return; } }catch(e){} setTimeout(attendre,1000); }
+async function attendre(){ try{ const r=await fetch("/etat",{cache:"no-store"}); if(r.ok){ location.href="/commandes"; return; } }catch(e){} setTimeout(attendre,1000); }
 setTimeout(attendre,2500);
 </script></body>""")
 

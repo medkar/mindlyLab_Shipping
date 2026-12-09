@@ -30,7 +30,7 @@ Python, FastAPI, Jinja2, SQLite, httpx. Formulaires lus avec `parse_qs` (pas de 
 | Fichier | Rôle |
 |---|---|
 | `app/main.py` | Page « Commandes à expédier » (`/commandes`), proformas, lots Coliship / Colissimo Pro / Delivengo, « Tout traiter », envoi du suivi sur Etsy, diagnostic, redémarrage |
-| `app/gestion.py` | Tout le reste, branché par `gestion.installer(main)` : accueil « Aujourd'hui » (`/`), historique et recherche, annulation, messagerie, réponses types, factures pro |
+| `app/gestion.py` | Tout le reste, branché par `gestion.installer(main)` : page « Aujourd'hui » (`/aujourdhui` ; l'accueil `/` mène à Commandes depuis le 9 décembre, ordre du menu inchangé), historique et recherche, annulation, messagerie, réponses types, factures pro |
 | `app/facture_pro.py` | PDF des factures pro (fpdf2, police Inter et logo dans `app/static`), numérotation |
 | `app/proforma.py` | Proformas de douane : remplit `modele_proforma.pdf`, numéros simples dans `99-FACTURES` |
 | `app/etsy.py` | API Etsy v3 (OAuth, commandes, envoi du suivi, avis, fiches) |

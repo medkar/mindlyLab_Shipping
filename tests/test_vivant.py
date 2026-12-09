@@ -60,10 +60,10 @@ print("2 ok : page partielle")
 # 2 bis. Page Aujourd'hui (corps entier vivant), menu seul, bandeau, autres pages (menu seulement)
 from app import gestion
 main.E.message = "Bandeau à garder"
-t = cl.get("/?partiel=1").text
+t = cl.get("/aujourdhui?partiel=1").text
 assert re.search(r'<div id="corps" data-vivant>', t) and 'id="menu" data-vivant' in t and 'id="bandeau-travail" data-vivant' in t
 assert "const pageVivante = true" in t and main.E.message == "Bandeau à garder"
-t = cl.get("/").text
+t = cl.get("/aujourdhui").text
 assert "Bandeau à garder" in t and main.E.message is None and 'Vivant.ecouter("' in t and "/etat/gestion" not in t
 m = cl.get("/menu?entree=messages").text
 assert m.lstrip().startswith("{") is False and 'id="menu" data-vivant' in m and '<a href="/messages" class="on">' in m

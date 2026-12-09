@@ -56,9 +56,10 @@ def suivre(r):
     assert r.status_code==303, (r.status_code, r.text[:500]); return c.get(r.headers["location"])
 
 # --- accueil
-r=c.get("/"); assert r.status_code==200, r.text[:1500]
+assert c.get("/",follow_redirects=False).headers["location"]=="/commandes"   # accueil = Commandes
+r=c.get("/aujourdhui"); assert r.status_code==200, r.text[:1500]
 attendre(lambda: not main.E.analyse_en_cours)
-t=c.get("/").text
+t=c.get("/aujourdhui").text
 for s in ["Aujourd'hui","commande(s) à préparer","message(s) sans réponse","suivi(s) à envoyer","Anna Keller","avis 2/5","d'ici demain",'href="/messages"','class="menu"']:
     assert s in t, s
 assert "<strong>2</strong> commande(s) à préparer" in t and "<strong>2</strong> commande(s) à expédier d'ici demain" in t, t[t.find("taches"):][:1500]
@@ -111,7 +112,7 @@ assert "n° 2" in t, "commande reliee par le nom"
 assert not list(depot.glob("*.json")) and list((depot/"faits").glob("*.json"))
 mg=gestion.Magasin(main.E.base)
 assert mg.conversation("556")["statut"]=="repondu" and mg.conversation("556")["receipt_id"]==12 and mg.nb_a_repondre()==1
-assert "<b>1</b>" in c.get("/").text
+assert "<b>1</b>" in c.get("/aujourdhui").text
 # --- messages dans les fiches en surimpression
 # onglets Fiche / Messages : nombre de messages echanges, orange si le dernier vient du client, gris si aucun
 v=c.get("/commande/12/vue").text; assert 'data-onglet="messages">Messages <b class="">2</b>' in v and "pn-attend" not in v and 'data-messages="/commande/12/messages"' in v, v[:3000]
