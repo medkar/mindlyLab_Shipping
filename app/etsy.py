@@ -19,9 +19,11 @@ from .config import Config
 URL_AUTORISATION = "https://www.etsy.com/oauth/connect"
 URL_JETON = "https://api.etsy.com/v3/public/oauth/token"
 API = "https://api.etsy.com/v3/application"
-# transactions_w servira a l'envoi du suivi (etape 6) : demande des maintenant
-# pour ne pas avoir a refaire l'autorisation.
-DROITS = "transactions_r transactions_w shops_r"
+# transactions_w : envoi du suivi. listings_r / listings_w / listings_d : gestion des fiches produits
+# (brouillons, creation, modification, suppression), ajoutes le 9 decembre 2026.
+DROITS = "transactions_r transactions_w shops_r listings_r listings_w listings_d"
+# Droits des connexions faites avant que l'outil note les droits accordes
+DROITS_ANCIENS = "transactions_r transactions_w shops_r"
 
 
 class ErreurEtsy(Exception):
@@ -59,6 +61,7 @@ class Etsy:
             "expire_a": time.time() + int(rep.get("expires_in", 3600)),
             "shop_id": anciens.get("shop_id"),
             "user_id": anciens.get("user_id"),
+            "droits": anciens.get("droits"),   # garde au renouvellement du jeton
         }
         tmp = self.cfg.fichier_jetons.with_suffix(".tmp")
         tmp.write_text(json.dumps(j), encoding="utf-8")
@@ -114,6 +117,16 @@ class Etsy:
         if r.status_code != 200:
             raise ErreurEtsy(f"Etsy a refusé la connexion ({r.status_code}) : {r.text[:300]}")
         self._ecrire_jetons(r.json())
+        self._maj_jetons(droits=DROITS)
+
+    def droits_manquants(self) -> list[str]:
+        """Droits demandes par l'outil mais pas accordes lors de la derniere connexion a Etsy :
+        il faut alors se reconnecter (lien /connexion) pour qu'Etsy les accorde."""
+        j = self._lire_jetons() or {}
+        if not j.get("refresh_token"):
+            return []
+        accordes = set((j.get("droits") or DROITS_ANCIENS).split())
+        return [d for d in DROITS.split() if d not in accordes]
 
     def _rafraichir(self) -> None:
         j = self._lire_jetons()

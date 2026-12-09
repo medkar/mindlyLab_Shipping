@@ -2,6 +2,7 @@
 {% block titre %}Produits{% endblock %}
 {% block outils %}<a class="bouton secondaire" href="/produits?relire=1">Relire sur Etsy</a>{% endblock %}
 {% block corps %}
+{% if droits_manquants %}<p class="bandeau info">Pour gérer les fiches depuis l'outil (brouillons, création, modification), Etsy doit accorder de nouveaux droits : <a href="/connexion">reconnecte l'outil à Etsy</a> et valide l'autorisation sur la page d'Etsy.</p>{% endif %}
 <p class="discret">Fiches actives de la boutique, lues sur Etsy{% if lu_le %} le {{ lu_le }}{% endif %}. Cette page est en lecture seule pour l'instant : la modification des fiches et la création de brouillons avec Claude viendront à l'étape suivante.</p>
 <section class="carte sans-marge">
   {% if fiches %}

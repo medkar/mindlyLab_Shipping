@@ -90,4 +90,14 @@ assert not B.commande(402)["alerte_etsy"]
 assert attendre(lambda: B.commande(402)["a_expedier"] == 0)
 assert attendre(lambda: not main._verrou_verification.locked())
 print("3 ok : renvoi confirmé")
+
+# 4. Droits Etsy : une connexion faite avant l'ajout des droits « annonces » demande une reconnexion
+assert main.E.etsy.droits_manquants() == ["listings_r", "listings_w", "listings_d"]
+t = cl.get("/produits?partiel=1").text
+assert 'href="/connexion"' in t and "nouveaux droits" in t
+assert "listings_w" in main.E.etsy.url_autorisation()
+main.E.etsy._maj_jetons(droits=etsy.DROITS)
+main.E.etsy._ecrire_jetons({"access_token": "2.x", "expires_in": 3600})   # renouvellement : les droits restent
+assert main.E.etsy.droits_manquants() == [] and 'href="/connexion"' not in cl.get("/produits?partiel=1").text
+print("4 ok : droits des annonces demandés, reconnexion proposée une seule fois")
 print("TOUT OK")

@@ -1234,7 +1234,7 @@ def installer(M) -> None:
             except Exception as e:  # noqa: BLE001
                 E.erreur = f"Lecture des fiches impossible : {e}"
                 etat["produits"] = etat["produits"] or []
-        return page(request, "produits.html", "produits", fiches=etat["produits"] or [], vivante=True, lu_le=_joli(dt.datetime.fromtimestamp(etat["produits_le"]).isoformat()) if etat["produits_le"] else "")
+        return page(request, "produits.html", "produits", fiches=etat["produits"] or [], vivante=True, droits_manquants=E.etsy.droits_manquants(), lu_le=_joli(dt.datetime.fromtimestamp(etat["produits_le"]).isoformat()) if etat["produits_le"] else "")
 
     # ----- factures pour clients professionnels -----
     def _argent(m) -> float:
