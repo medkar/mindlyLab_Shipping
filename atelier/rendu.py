@@ -47,19 +47,32 @@ def logo(cx, cy, taille, couleur):
             f'scale({k:.4f})">{corps}</g>')
 
 
-def feuille(dessin, coloris):
+DEBORD = 22   # aperçu : marge autour de chaque face, sous la moitié de l'espace entre faces (48 px)
+
+
+def feuille(dessin, coloris, decoupe=True):
+    """SVG de la feuille. decoupe=False (aperçu 3D) : pas de blanc entre les carrés,
+    le fond et le dessin continuent dans les espaces et un peu autour de la face,
+    pour qu'aucun blanc ne déborde sur le bord des autocollants en 3D."""
     fonds, encre = COLORIS[coloris]
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" '
              f'xmlns:xlink="http://www.w3.org/1999/xlink" '
              f'width="{G.LARGEUR}" height="{G.HAUTEUR}" '
              f'viewBox="0 0 {G.LARGEUR} {G.HAUTEUR}"><defs>']
     for f in range(6):
-        parts.append(f'<clipPath id="c{f}">{G.chemin_carres(f)}</clipPath>')
+        if decoupe:
+            forme = G.chemin_carres(f)
+        else:
+            x, y, l, h = G.cadre_face(f)
+            forme = (f'<rect x="{x - DEBORD}" y="{y - DEBORD}" '
+                     f'width="{l + 2 * DEBORD}" height="{h + 2 * DEBORD}"/>')
+        parts.append(f'<clipPath id="c{f}">{forme}</clipPath>')
     parts.append('</defs><rect width="100%" height="100%" fill="#fff"/>')
     for f in range(6):
         x, y, l, h = G.cadre_face(f)
         parts.append(f'<g clip-path="url(#c{f})">'
-                     f'<rect x="{x}" y="{y}" width="{l}" height="{h}" fill="{fonds[f]}"/>'
+                     f'<rect x="{x - DEBORD}" y="{y - DEBORD}" width="{l + 2 * DEBORD}" '
+                     f'height="{h + 2 * DEBORD}" fill="{fonds[f]}"/>'
                      f'{dessin(f, encre)}</g>')
     parts.append("</svg>")
     return "".join(parts)
@@ -83,7 +96,7 @@ def enregistrer(dessin, nom, coloris=("classique", "noir")):
     im = Image.open(io.BytesIO(png(G.svg_gabarit())))
     im.save(dossier / "gabarit decoupe.png", dpi=(G.DPI, G.DPI))
     fichiers.append(dossier / "gabarit decoupe.png")
-    fichiers.append(apercu(dossier, coloris))
+    fichiers.append(apercu(dossier, dessin, coloris))
     return fichiers
 
 
@@ -94,7 +107,7 @@ FACES_CUBE = ["U", "F", "L", "B", "D", "R"]
 LARGEUR_APERCU = 3000
 
 
-def apercu(dossier, coloris):
+def apercu(dossier, dessin, coloris):
     """Aperçu 3D du dessin : apercu.html (double-clic) + apercu.js (feuilles en image).
 
     Les images sont dans un script et non en fichiers : Chrome refuse les images
@@ -102,8 +115,9 @@ def apercu(dossier, coloris):
     """
     feuilles = {}
     for c in coloris:
-        im = Image.open(dossier / f"{c}.jpg")
-        im = im.resize((LARGEUR_APERCU, round(LARGEUR_APERCU * G.HAUTEUR / G.LARGEUR)), Image.LANCZOS)
+        svg = feuille(dessin, c, decoupe=False)
+        im = Image.open(io.BytesIO(bytes(resvg_py.svg_to_bytes(
+            svg_string=svg, font_dirs=POLICES, width=LARGEUR_APERCU)))).convert("RGB")
         tampon = io.BytesIO()
         im.save(tampon, "JPEG", quality=90)
         feuilles[c] = "data:image/jpeg;base64," + base64.b64encode(tampon.getvalue()).decode()
