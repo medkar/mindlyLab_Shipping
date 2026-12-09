@@ -21,8 +21,11 @@ from PIL import Image  # noqa: E402
 import gabarit as G  # noqa: E402
 
 # Couleurs de fond par face (0 à 5) et couleur du trait.
+# Classique : palette mesurée sur les feuilles de Mehdi (1-PI/V2/classic.jpg, identique
+# sur ses autres modèles) : blanc, bleu, orange, vert, jaune, rouge.
+PALETTE_CLASSIQUE = ["#ffffff", "#124eea", "#ff6400", "#00bb00", "#ffff00", "#ff0000"]
 COLORIS = {
-    "classique": (["#ffffff", "#1450e6", "#ff6600", "#00b400", "#ffff00", "#ff0000"],
+    "classique": (PALETTE_CLASSIQUE,
                   "#000000"),
     "noir": (["#000000"] * 6, "#ffffff"),
     "blanc": (["#ffffff"] * 6, "#000000"),

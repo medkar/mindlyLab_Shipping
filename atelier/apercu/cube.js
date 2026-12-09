@@ -11,10 +11,16 @@
 (function () {
   "use strict";
 
-  const PAS = 19, PETIT = 18.85, ARRONDI_CORPS = 1.7;
-  const AUTOCOLLANT = 17.4, ARRONDI_AUTOCOLLANT = 1.35, RELIEF = 0.06;
+  // Autocollant affiché un peu plus petit que sur la feuille (17,4 mm) : sur les vrais
+  // cubes de Mehdi, la marge noire autour est plus large (remarque du 9 décembre).
+  const PAS = 19, PETIT = 18.85, ARRONDI_CORPS = 1.2;
+  const AUTOCOLLANT = 16.3, ARRONDI_AUTOCOLLANT = 1.3, RELIEF = 0.06;
 
-  const COULEURS = { U: "#ffffff", F: "#1450e6", R: "#ff0000", B: "#00b400", L: "#ff6600", D: "#ffff00" };
+  // Palette des cubes classiques de Mehdi (mesurée sur ses feuilles, voir rendu.py).
+  const COULEURS = { U: "#ffffff", F: "#124eea", R: "#ff0000", B: "#00bb00", L: "#ff6400", D: "#ffff00" };
+
+  // Couleurs données en sRGB (comme à l'impression), converties pour l'éclairage.
+  THREE.ColorManagement.legacyMode = false;
 
   // ---------- Scène ----------
   const rendu = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -47,10 +53,16 @@
     scene.environment = pmrem.fromScene(piece, 0.04).texture;
   })();
 
-  const lumiere = new THREE.DirectionalLight(0xffffff, 0.75);
+  // Lumière principale venant du haut, plus une lumière douce depuis l'appareil :
+  // une face vue de face garde à peu près sa couleur d'impression.
+  const lumiere = new THREE.DirectionalLight(0xffffff, 0.7);
   lumiere.position.set(-30, 220, 60);
   scene.add(lumiere);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 0.35));
+  const face = new THREE.DirectionalLight(0xffffff, 0.8);
+  face.position.set(-0.7, 0.6, 1);   // décalée : pas de reflet blanc renvoyé droit vers l'appareil
+  camera.add(face);
+  scene.add(camera);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x888888, 0.38));
 
   // Ombre douce posée sous le cube (dégradé radial), la même sous tous les angles.
   const sol = (function () {
@@ -128,7 +140,7 @@
       const col = Math.round(pos.dot(F.d)) + 1;
       const ligne = 1 - Math.round(pos.dot(F.h));
       const mat = new THREE.MeshPhysicalMaterial({
-        color: COULEURS[nom], roughness: 0.38, clearcoat: 0.2, clearcoatRoughness: 0.3, envMapIntensity: 0.55,
+        color: COULEURS[nom], roughness: 0.8, clearcoat: 0.0, specularIntensity: 0.25, clearcoatRoughness: 0.3, envMapIntensity: 0.05,
         polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
       });
       const a = new THREE.Mesh(geoAutocollant, mat);
