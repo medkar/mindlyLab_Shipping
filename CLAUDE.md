@@ -144,7 +144,7 @@ Maquettes retenues : https://claude.ai/artifact/VAbjnzL6j2DhCEByRvFqBH. Quatre c
 
 ### Journal (9 décembre)
 
-- Retiré de la page Commandes : page à part `/journal` (`journal.html`, 300 dernières lignes, en direct, n° de commande cliquable vers la fiche en surimpression), lien dans le pied du menu au-dessus de « Photos des produits ». Le chemin des données locales y est affiché.
+- Retiré de la page Commandes : page à part `/journal` (`journal.html`, 300 dernières lignes, en direct, n° de commande cliquable vers la fiche en surimpression), lien dans le pied du menu. Le chemin des données locales y est affiché.
 
 ### Produits : gestion des fiches (9 décembre, phase 1 sans IA)
 
