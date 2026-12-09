@@ -563,13 +563,44 @@ def installer(M) -> None:
     def retour(chemin: str) -> RedirectResponse:
         return RedirectResponse(chemin, status_code=303)
 
-    def lancer_claude(consigne: str) -> None:
-        """Ouvre une fenetre Claude Code reliee a Chrome avec une consigne en ASCII simple."""
+    def lancer_claude(consigne: str):
+        """Ouvre une fenetre Claude Code reliee a Chrome avec une consigne en ASCII simple.
+        Renvoie le processus (pour fermer la fenetre une fois le resultat importe)."""
         exe = lots.shutil.which("claude")
         if not exe:
             raise RuntimeError("Claude Code (commande « claude ») est introuvable sur cet ordinateur.")
         options = {"creationflags": lots.subprocess.CREATE_NEW_CONSOLE} if lots.sys.platform == "win32" else {}
-        lots.subprocess.Popen([exe, "--chrome", consigne], cwd=str(racine), **options)
+        return lots.subprocess.Popen([exe, "--chrome", consigne], cwd=str(racine), **options)
+
+    # Fenetres Claude ouvertes par cet outil, par action. Claude est lance en mode conversation : sa
+    # fenetre reste ouverte une fois le travail fini. Pour ces genres, elle est fermee quelques secondes
+    # apres l'import du resultat. Annulation (et lots La Poste, lances par lots.py) : laissee ouverte, au
+    # cas ou Claude pose une question. Une fenetre ouverte avant un redemarrage de l'outil n'est plus connue.
+    FERMER_APRES_RESULTAT = ("releve", "emails", "reponse")
+    DELAI_FERMETURE = 5
+    fenetres: dict[int, object] = {}
+
+    def fermer_fenetre(aid: int, genre: str) -> None:
+        proc = fenetres.pop(aid, None)
+        if proc is None or genre not in FERMER_APRES_RESULTAT or not hasattr(proc, "poll"):
+            return
+
+        def fermer() -> None:
+            time.sleep(DELAI_FERMETURE)
+            if proc.poll() is not None:
+                return   # deja fermee a la main
+            try:
+                if lots.sys.platform == "win32":   # la fenetre entiere : cmd, claude et sa console
+                    lots.subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True,
+                                        creationflags=lots.subprocess.CREATE_NO_WINDOW)
+                else:
+                    proc.terminate()
+            except Exception:  # noqa: BLE001
+                pass
+
+        threading.Thread(target=fermer, daemon=True).start()
+
+    M.fenetres_claude = fenetres
 
     def confier(genre: str, cible: str, contenu: dict, consigne: str) -> int | None:
         """Ecrit le fichier de consignes d'une action et ouvre Claude dessus."""
@@ -583,8 +614,10 @@ def installer(M) -> None:
         (M.DOSSIER_EXPORTS / nom).write_text(json.dumps(contenu, ensure_ascii=False, indent=2), encoding="utf-8")
         m._faire("UPDATE actions_chrome SET fichier=? WHERE id=?", (nom, aid))
         try:
-            lancer_claude(f"Lis le fichier consignes-claude.md et suis-le a la lettre. {consigne} "
-                          f"Fichier de consignes : exports/{nom}.")
+            proc = lancer_claude(f"Lis le fichier consignes-claude.md et suis-le a la lettre. {consigne} "
+                                 f"Fichier de consignes : exports/{nom}.")
+            if proc is not None:
+                fenetres[aid] = proc
         except Exception as e:  # noqa: BLE001
             m.terminer_action(aid, "echec", str(e))
             E.erreur = f"Impossible de lancer Claude : {e}"
@@ -714,6 +747,13 @@ def installer(M) -> None:
             except (OSError, json.JSONDecodeError):
                 continue  # fichier encore en cours d'ecriture : il sera repris au passage suivant
             traiter_resultat(m, donnees)
+            try:
+                aid = int(donnees.get("action_id"))
+                action = m._un("SELECT genre FROM actions_chrome WHERE id=?", (aid,))
+                if action:
+                    fermer_fenetre(aid, action["genre"])
+            except (TypeError, ValueError):
+                pass
             faits = dossier / "faits"
             faits.mkdir(exist_ok=True)
             fichier.replace(faits / f"{dt.datetime.now().strftime('%Y%m%d-%H%M%S')}-{fichier.name}")
