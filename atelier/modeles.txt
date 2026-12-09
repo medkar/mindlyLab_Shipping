@@ -1,0 +1,7 @@
+# Modèles proposés dans l'atelier, un par ligne : le premier est celui choisi par défaut.
+# Un nom court (fable, opus, sonnet) désigne toujours la dernière version de sa famille :
+# rien à changer quand une nouvelle version sort. Pour une nouvelle famille, ajoute une
+# ligne avec son nom (ou tape-le dans « Autre… » de l'atelier). Texte après « | » : libellé affiché.
+fable | Fable (le meilleur dessin, plus lent)
+opus | Opus (plus rapide)
+sonnet | Sonnet

@@ -12,9 +12,21 @@ noir et blanc se vendent le mieux) ; cube noir ou cube blanc, choisi par le desi
 (`CUBE` dans `design.py`), avec une bascule « Cube noir / Cube blanc » dans l'aperçu.
 - `serveur.py` : serveur (FastAPI) et pilotage de Claude, flux en direct (SSE).
 - `interface/` : la page du chat.
-- `consignes-designer.md` : consignes données au designer (ajoutées au prompt système).
-- `REGLES.md` : règles de dessin apprises avec Mehdi, lues par le designer à chaque cube.
-- `rendre.py <projet>` : rendu d'un projet (le designer lance `python rendre.py` dans son dossier).
+- `consignes-designer.md` : partie technique des consignes du designer (fichiers, format, géométrie, polices, méthode).
+- `PREPROMPT.md` : direction artistique (pré-prompt), **modifiable par Mehdi**. `serveur.py` met les deux bout à bout
+  à chaque message (`projets/_consignes-envoyees.md`) et les passe à `claude --append-system-prompt-file` :
+  une modification du pré-prompt vaut dès le message suivant. Partie 11 : règles données par Mehdi
+  (le designer les annonce par « Règle à retenir : »).
+- `modeles.txt` : modèles proposés dans la page (le premier est le modèle par défaut, Fable). Noms courts
+  (`fable`, `opus`, `sonnet`) = dernière version de chaque famille, rien à changer quand une version sort ;
+  « Autre… » dans la page pour taper n'importe quel nom. Le modèle se choisit à la création et à chaque message ;
+  le nom complet du modèle utilisé s'affiche sous chaque réponse.
+- Fichiers de référence : bouton « Joindre », glisser-déposer ou capture collée dans le champ (et zone de dépôt
+  dans « Nouveau cube »). Rangés dans `projets/<id>/references/`, annoncés au designer dans le message.
+  60 Mo au plus par message.
+- `rendre.py <projet>` : rendu d'un projet (le designer lance `python rendre.py` dans son dossier). Pour sa relecture :
+  `apercu-plat.png` et `face-0.png` à `face-5.png` (chaque face en grand), avec du gris entre les autocollants
+  (la feuille d'impression reste blanche). Polices : Windows, polices installées pour l'utilisateur, `ressources/polices/`.
 - `projets/<id>/` (hors dépôt) : `design.py`, `conversation.json`, `sorties/`.
 
 Génération de cubes à partir d'un thème : dessin des 6 faces en SVG, puis fichiers

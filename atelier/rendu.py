@@ -39,7 +39,9 @@ COLORIS = {
 }
 CUBES = ("noir", "blanc")   # couleur du plastique du cube
 
-POLICES = [r"C:\Windows\Fonts", str(ICI / "ressources" / "polices")]
+# Polices de Windows, polices installées pour Mehdi seul, polices posées dans l'atelier.
+POLICES = [r"C:\Windows\Fonts", os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "Windows", "Fonts"),
+           str(ICI / "ressources" / "polices")]
 
 
 def logo(cx, cy, taille, couleur):

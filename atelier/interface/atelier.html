@@ -56,6 +56,27 @@
   dialog input, dialog textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--bord); border-radius: 10px; outline: none; }
   dialog .actions { margin-top: 16px; }
   dialog p { color: var(--doux); margin: 4px 0 0; font-size: 13px; }
+  dialog select { max-width: none; width: 100%; }
+  .ligne { display: flex; gap: 8px; align-items: center; }
+  .ligne > * { flex: 1; }
+  .reglages { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+  .reglages label { color: var(--doux); margin-left: auto; }
+  .reglages button { font-size: 13px; padding: 4px 10px; white-space: nowrap; }
+  .reglages select.modele { flex: 0 1 auto; min-width: 0; }
+  .modele { max-width: 160px; font-size: 13px; padding: 4px 6px; }
+  .autre { min-width: 0; flex: 0 1 120px; font-size: 13px; padding: 4px 8px; border: 1px solid var(--bord); border-radius: 8px; }
+  .joints { display: flex; flex-wrap: wrap; gap: 6px; }
+  .joints:empty { display: none; }
+  .joint { display: inline-flex; align-items: center; gap: 6px; background: #f1f0ec; border-radius: 8px; padding: 3px 4px 3px 8px; font-size: 12.5px; max-width: 100%; }
+  .joint img { width: 28px; height: 28px; object-fit: cover; border-radius: 4px; }
+  .joint span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
+  .joint button { border: 0; background: none; padding: 0 4px; font-size: 15px; line-height: 1; color: var(--doux); }
+  .depot { border: 1.5px dashed var(--bord); border-radius: 10px; padding: 10px; text-align: center; color: var(--doux); font-size: 13px; cursor: pointer; }
+  .survol { outline: 2px dashed #888; outline-offset: -6px; }
+  .msg .refs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .msg .refs a { color: inherit; font-size: 12.5px; opacity: .85; }
+  .msg .refs img { height: 64px; border-radius: 6px; display: block; }
+  .msg .qui { display: block; margin-top: 6px; font-size: 11.5px; color: var(--doux); }
 </style>
 </head>
 <body>
@@ -69,11 +90,19 @@
     <div class="fil" id="fil"><div class="vide">Donne un thème au designer avec « Nouveau cube ».</div></div>
     <div class="saisie">
       <textarea id="texte" placeholder="Une modification ? « Police plus ronde », « change la face rouge »…" disabled></textarea>
+      <div class="joints" id="joints"></div>
+      <div class="reglages">
+        <button id="joindre" title="Joindre des fichiers de référence (ou les glisser-déposer ici, ou coller une capture dans le champ)" disabled>Joindre</button>
+        <label for="modeleChat">Modèle</label>
+        <select id="modeleChat" class="modele" title="Modèle du designer pour ce message"></select>
+        <input id="autreChat" class="autre" placeholder="Nom du modèle" hidden>
+      </div>
       <div class="actions">
         <small>Ctrl + Entrée pour envoyer</small>
         <button id="arreter" hidden>Arrêter</button>
         <button class="principal" id="envoyer" disabled>Envoyer</button>
       </div>
+      <input type="file" id="fichiersChat" multiple hidden>
     </div>
   </aside>
   <main>
@@ -94,7 +123,16 @@
     <input id="theme" required placeholder="Par exemple : les phases de la Lune, le café, l'Égypte ancienne">
     <label for="precisions">Précisions <span style="font-weight:400;color:var(--doux)">(facultatif)</span></label>
     <textarea id="precisions" rows="4" placeholder="Public visé, ambiance, éléments à mettre ou à éviter, coloris…"></textarea>
-    <p>Le designer propose un premier cube en quelques minutes, puis tu le fais évoluer dans le chat.</p>
+    <label>Fichiers de référence <span style="font-weight:400;color:var(--doux)">(facultatif : images, PDF, textes…)</span></label>
+    <div class="depot" id="depotNouveau">Glisse des fichiers ici ou clique pour les choisir</div>
+    <div class="joints" id="jointsNouveau" style="margin-top:8px"></div>
+    <input type="file" id="fichiersNouveau" multiple hidden>
+    <label for="modeleNouveau">Modèle</label>
+    <div class="ligne">
+      <select id="modeleNouveau"></select>
+      <input id="autreNouveau" placeholder="Nom du modèle (ex. claude-fable-5-2)" hidden>
+    </div>
+    <p>Le designer propose un premier cube en quelques minutes (plus long avec Fable), puis tu le fais évoluer dans le chat.</p>
     <div class="actions">
       <button value="annuler" formnovalidate>Annuler</button>
       <button class="principal" value="ok">Créer</button>

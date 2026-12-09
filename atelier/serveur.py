@@ -28,9 +28,13 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 ICI = Path(__file__).resolve().parent
-PROJETS = ICI / "projets"
-PORT = 8770      # 8764 : outil de la boutique, 8765 : retour de connexion Etsy
-MODELE = "opus"
+# ATELIER_PROJETS et ATELIER_PORT : seulement pour essayer l'atelier à part (tests).
+PROJETS = Path(os.environ.get("ATELIER_PROJETS") or ICI / "projets")
+PORT = int(os.environ.get("ATELIER_PORT") or 8770)   # 8764 : outil de la boutique, 8765 : connexion Etsy
+FICHIER_MODELES = ICI / "modeles.txt"
+CONSIGNES = ICI / "consignes-designer.md"     # partie technique
+PREPROMPT = ICI / "PREPROMPT.md"              # direction artistique, modifiable par Mehdi
+TAILLE_MAX_REFERENCES = 60 * 1024 * 1024      # octets, pour l'ensemble des fichiers d'un message
 PYTHON = Path(os.environ.get("LOCALAPPDATA", "")) / "mindly-expeditions" / "venv" / "Scripts" / "python.exe"
 
 app = FastAPI()
@@ -76,6 +80,98 @@ def ecrire(d, conv):
     (d / "conversation.json").write_text(json.dumps(conv, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+# ---------- Modèles, consignes, fichiers de référence ----------
+
+def modeles():
+    """[(nom, libellé)] lus dans modeles.txt ; le premier est le modèle par défaut."""
+    out = []
+    try:
+        lignes = FICHIER_MODELES.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        lignes = []
+    for ligne in lignes:
+        ligne = ligne.strip()
+        if not ligne or ligne.startswith("#"):
+            continue
+        nom, _, libelle = ligne.partition("|")
+        nom = nom.strip()
+        if modele_valide(nom):
+            out.append((nom, libelle.strip() or nom))
+    return out or [("opus", "Opus")]
+
+
+def modele_valide(nom):
+    return bool(re.fullmatch(r"[A-Za-z0-9][\w.\-\[\]]{0,79}", nom or ""))
+
+
+def choisir_modele(nom):
+    nom = (nom or "").strip()
+    if not nom:
+        return modeles()[0][0]
+    if not modele_valide(nom):
+        raise HTTPException(400, f"Nom de modèle refusé : {nom}")
+    return nom
+
+
+def consignes_completes():
+    """Consignes techniques + pré-prompt, relus à chaque message (Mehdi peut modifier le
+    pré-prompt pendant que l'atelier tourne)."""
+    texte = CONSIGNES.read_text(encoding="utf-8")
+    if PREPROMPT.exists():
+        texte += "\n" + PREPROMPT.read_text(encoding="utf-8")
+    chemin = PROJETS / "_consignes-envoyees.md"
+    chemin.write_text(texte, encoding="utf-8")
+    return chemin
+
+
+def nom_fichier(nom):
+    nom = unicodedata.normalize("NFKD", Path(nom or "").name).encode("ascii", "ignore").decode()
+    base, point, ext = nom.rpartition(".")
+    if not point:
+        base, ext = nom, ""
+    base = re.sub(r"[^A-Za-z0-9_-]+", "-", base).strip("-")[:60] or "reference"
+    ext = re.sub(r"[^A-Za-z0-9]", "", ext)[:8].lower()
+    return base + ("." + ext if ext else "")
+
+
+def enregistrer_references(d, fichiers):
+    """Range les fichiers joints (nom + contenu en base64 ou data URL) dans <projet>/references/.
+    Renvoie les noms enregistrés."""
+    if not fichiers:
+        return []
+    import base64
+    contenus = []
+    for f in fichiers:
+        donnees = str(f.get("donnees") or "")
+        if donnees.startswith("data:"):
+            donnees = donnees.partition(",")[2]
+        try:
+            contenus.append((nom_fichier(f.get("nom")), base64.b64decode(donnees, validate=False)))
+        except ValueError:
+            raise HTTPException(400, f"Fichier illisible : {f.get('nom')}")
+    if sum(len(c) for _, c in contenus) > TAILLE_MAX_REFERENCES:
+        raise HTTPException(400, "Fichiers trop lourds (60 Mo au plus par message).")
+    dossier_refs = d / "references"
+    dossier_refs.mkdir(exist_ok=True)
+    noms = []
+    for nom, contenu in contenus:
+        cible, n = dossier_refs / nom, 2
+        while cible.exists():
+            base, point, ext = nom.rpartition(".")
+            cible = dossier_refs / (f"{base}-{n}.{ext}" if point else f"{nom}-{n}")
+            n += 1
+        cible.write_bytes(contenu)
+        noms.append(cible.name)
+    return noms
+
+
+def annonce_references(noms):
+    if not noms:
+        return ""
+    return ("\n\nFichiers de référence joints par Mehdi (dossier references/, regarde-les tous) : "
+            + ", ".join(noms))
+
+
 DESIGN_VIDE = '''"""Cube : {theme}"""
 import gabarit as G
 import rendu
@@ -101,6 +197,11 @@ sys.exit(subprocess.call([py, "-X", "utf8", {rendre!r}, ici]))
 def creer(theme, precisions):
     pid = ident(theme)
     d = PROJETS / pid
+    n = 2
+    while d.exists():          # deux cubes au même thème dans la même minute
+        d = PROJETS / f"{ident(theme)}-{n}"
+        n += 1
+    pid = d.name
     d.mkdir(parents=True)
     (d / "design.py").write_text(DESIGN_VIDE.format(theme=theme, titre=theme[:40]), encoding="utf-8")
     (d / "rendre.py").write_text(STUB_RENDRE.format(rendre=str(ICI / "rendre.py")), encoding="utf-8")
@@ -136,25 +237,35 @@ def resume_outil(nom, entree):
     return nom
 
 
-def lancer_claude(pid, texte):
+def lancer_claude(pid, texte, modele, references=()):
     d = PROJETS / pid
     conv = lire(d)
-    conv["messages"].append({"role": "mehdi", "texte": texte, "le": datetime.now().isoformat(timespec="seconds")})
+    message = {"role": "mehdi", "texte": texte, "le": datetime.now().isoformat(timespec="seconds"), "modele": modele}
+    if references:
+        message["references"] = list(references)
+    conv["messages"].append(message)
+    conv["modele"] = modele
     ecrire(d, conv)
+    texte = texte + annonce_references(references)
     exe = shutil.which("claude")
     cmd = [exe, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-           "--model", MODELE, "--permission-mode", "acceptEdits",
-           "--append-system-prompt-file", str(ICI / "consignes-designer.md"),
+           "--model", modele, "--permission-mode", "acceptEdits",
+           "--append-system-prompt-file", str(consignes_completes()),
            "--add-dir", str(ICI),
            "--allowedTools", "Read", "Edit", "Write", "Glob", "Grep",
-           "Bash(python rendre.py)", "Bash(python rendre.py:*)"]
+           "Bash(python rendre.py)", "Bash(python rendre.py:*)",
+           "--disallowedTools", "PowerShell"]
     cmd += ["--resume", conv["session"]] if conv["demarre"] else ["--session-id", conv["session"]]
     with verrou:
-        etats[pid] = {"evenements": [], "proc": None, "en_cours": True}
+        # La liste d'événements continue d'un message à l'autre : une page déjà branchée sur le
+        # flux garde sa position et voit le nouveau tour (avant, la liste repartait de zéro et
+        # la page ne voyait ni la réponse ni la fin d'un deuxième message).
+        anciens = etats.get(pid, {}).get("evenements", [])
+        etats[pid] = {"evenements": anciens, "debut_tour": len(anciens), "proc": None, "en_cours": True}
     evenement(pid, type="debut")
 
     def suivre():
-        texte_final, partiel, erreur = "", "", None
+        texte_final, partiel, erreur, exact = "", "", None, None
         try:
             proc = subprocess.Popen(cmd, cwd=str(d), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                     stderr=subprocess.PIPE, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -168,6 +279,7 @@ def lancer_claude(pid, texte):
                     continue
                 t = m.get("type")
                 if t == "system" and m.get("subtype") == "init":
+                    exact = m.get("model")       # nom complet du modèle utilisé
                     conv2 = lire(d)
                     if not conv2["demarre"]:
                         conv2["demarre"] = True
@@ -199,7 +311,7 @@ def lancer_claude(pid, texte):
             erreur = str(e)
         conv3 = lire(d)
         if texte_final:
-            conv3["messages"].append({"role": "claude", "texte": texte_final,
+            conv3["messages"].append({"role": "claude", "texte": texte_final, "modele": exact or modele,
                                       "le": datetime.now().isoformat(timespec="seconds")})
         if erreur:
             conv3["messages"].append({"role": "erreur", "texte": erreur,
@@ -236,14 +348,21 @@ def liste():
     return out
 
 
+@app.get("/api/modeles")
+def liste_modeles():
+    return [{"nom": n, "libelle": l} for n, l in modeles()]
+
+
 @app.post("/api/projets")
 async def nouveau(req: Request):
     f = await req.json()
     theme = (f.get("theme") or "").strip()
     if not theme:
         raise HTTPException(400, "Thème vide")
+    modele = choisir_modele(f.get("modele"))
     pid, texte = creer(theme, f.get("precisions") or "")
-    lancer_claude(pid, texte)
+    refs = enregistrer_references(PROJETS / pid, f.get("fichiers"))
+    lancer_claude(pid, texte, modele, refs)
     return {"id": pid}
 
 
@@ -262,7 +381,9 @@ def projet(pid: str):
         pass
     e = etats.get(pid)
     return {"id": pid, "titre": c.get("titre"), "messages": c["messages"], "en_cours": en_cours(pid),
+            "modele": c.get("modele"),
             "version": version_sorties(d), "evenements": len(e["evenements"]) if e else 0,
+            "debut_tour": e.get("debut_tour", 0) if e else 0,
             "feuilles": feuilles}
 
 
@@ -271,10 +392,13 @@ async def message(pid: str, req: Request):
     d = dossier(pid)
     if en_cours(pid):
         raise HTTPException(409, "Claude travaille encore sur le message précédent.")
-    texte = ((await req.json()).get("texte") or "").strip()
-    if not texte:
+    f = await req.json()
+    texte = (f.get("texte") or "").strip()
+    if not texte and not f.get("fichiers"):
         raise HTTPException(400, "Message vide")
-    lancer_claude(d.name, texte)
+    modele = choisir_modele(f.get("modele"))
+    refs = enregistrer_references(d, f.get("fichiers"))
+    lancer_claude(d.name, texte or "Voici des fichiers de référence.", modele, refs)
     return {"ok": True}
 
 
@@ -310,6 +434,15 @@ async def flux(pid: str, request: Request, depuis: int = 0):
             await asyncio.sleep(0.25)
 
     return StreamingResponse(gen(), media_type="text/event-stream")
+
+
+@app.get("/api/projets/{pid}/references/{nom}")
+def reference(pid: str, nom: str):
+    d = dossier(pid)
+    f = d / "references" / nom
+    if not re.fullmatch(r"[\w.\-]+", nom) or not f.is_file():
+        raise HTTPException(404)
+    return FileResponse(f)
 
 
 @app.get("/projets/{pid}/apercu")
