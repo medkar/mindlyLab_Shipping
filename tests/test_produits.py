@@ -112,6 +112,9 @@ def modifs_vides(lid): return not fiche(lid)["modifs"]
 
 # 1. Lecture et liste
 t = cl.get("/produits").text
+assert "Cube essai périodique" in t and "Cube essai brouillon" not in t, "par défaut : fiches en ligne"
+assert 'class="on">En ligne <b>1</b>' in t and 'href="/produits?filtre=toutes"' in t
+t = cl.get("/produits?filtre=toutes").text
 assert "Cube essai périodique" in t and "Cube essai brouillon" in t, t[:2000]
 assert "Toutes <b>2</b>" in t and "En ligne <b>1</b>" in t and "Brouillons <b>1</b>" in t
 assert "34,90 €" in t and ">12<" in t   # prix, stock total des deux socles

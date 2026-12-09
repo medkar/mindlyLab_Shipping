@@ -19,6 +19,7 @@ from . import base as B
 from . import catalogue as C
 from . import photos as P
 
+FILTRE_DEFAUT = "active"   # la page s'ouvre sur les fiches en ligne (choix de Mehdi)
 FILTRES = [("toutes", "Toutes"), ("active", "En ligne"), ("draft", "Brouillons"), ("inactive", "Désactivées"),
            ("autres", "Épuisées, expirées"), ("modifiees", "Modifiées"), ("stock_bas", "Stock bas")]
 ONGLETS = [("contenu", "Contenu"), ("prix", "Prix et stock"), ("photos", "Photos"), ("livraison", "Livraison")]
@@ -192,11 +193,13 @@ def installer(M) -> None:
         return True
 
     def lien(**params) -> str:
-        return "/produits?" + urlencode({k: v for k, v in params.items() if v not in (None, "", 0, "toutes", "contenu")})
+        # valeurs par defaut absentes de l'adresse : filtre « En ligne », onglet Contenu
+        return "/produits?" + urlencode({k: v for k, v in params.items()
+                                         if v not in (None, "", 0) and not (k == "filtre" and v == FILTRE_DEFAUT) and not (k == "o" and v == "contenu")})
 
     # ----- liste + panneau -----
     @app.get("/produits", response_class=HTMLResponse)
-    def page_produits(request: Request, q: str = "", filtre: str = "toutes", f: int = 0, o: str = "contenu"):
+    def page_produits(request: Request, q: str = "", filtre: str = FILTRE_DEFAUT, f: int = 0, o: str = "contenu"):
         if not M.pret():
             return RedirectResponse("/commandes", status_code=303)
         partiel = request.query_params.get("partiel") == "1"
