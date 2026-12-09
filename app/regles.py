@@ -15,6 +15,26 @@ EUROPE_HORS_UE_AUTRES = {
     "BY", "TR", "GI", "FO", "GL", "JE", "GG", "IM",
 }
 
+# Pays proposes dans la fiche (code ISO -> nom en francais). Un autre code reste affiche tel quel.
+NOMS_PAYS = {
+    "FR": "France", "DE": "Allemagne", "AT": "Autriche", "BE": "Belgique", "BG": "Bulgarie", "CY": "Chypre",
+    "HR": "Croatie", "DK": "Danemark", "ES": "Espagne", "EE": "Estonie", "FI": "Finlande", "GR": "Grèce",
+    "HU": "Hongrie", "IE": "Irlande", "IT": "Italie", "LV": "Lettonie", "LT": "Lituanie", "LU": "Luxembourg",
+    "MT": "Malte", "NL": "Pays-Bas", "PL": "Pologne", "PT": "Portugal", "CZ": "République tchèque",
+    "RO": "Roumanie", "SK": "Slovaquie", "SI": "Slovénie", "SE": "Suède",
+    "GB": "Royaume-Uni", "CH": "Suisse", "NO": "Norvège", "IS": "Islande", "LI": "Liechtenstein",
+    "MC": "Monaco", "AD": "Andorre", "SM": "Saint-Marin", "GI": "Gibraltar", "JE": "Jersey", "GG": "Guernesey",
+    "IM": "Île de Man", "RS": "Serbie", "UA": "Ukraine", "TR": "Turquie",
+    "GP": "Guadeloupe", "MQ": "Martinique", "GF": "Guyane", "RE": "La Réunion", "YT": "Mayotte",
+    "PM": "Saint-Pierre-et-Miquelon", "BL": "Saint-Barthélemy", "MF": "Saint-Martin", "NC": "Nouvelle-Calédonie",
+    "PF": "Polynésie française", "WF": "Wallis-et-Futuna",
+    "US": "États-Unis", "CA": "Canada", "MX": "Mexique", "BR": "Brésil", "AR": "Argentine", "CL": "Chili",
+    "AU": "Australie", "NZ": "Nouvelle-Zélande", "JP": "Japon", "KR": "Corée du Sud", "CN": "Chine",
+    "HK": "Hong Kong", "TW": "Taïwan", "SG": "Singapour", "MY": "Malaisie", "TH": "Thaïlande", "IN": "Inde",
+    "IL": "Israël", "AE": "Émirats arabes unis", "SA": "Arabie saoudite", "QA": "Qatar", "ZA": "Afrique du Sud",
+    "MA": "Maroc", "TN": "Tunisie", "DZ": "Algérie", "SN": "Sénégal",
+}
+
 SERVICES = {
     "colissimo_pro": "Colissimo Pro",
     "coliship": "Coliship",

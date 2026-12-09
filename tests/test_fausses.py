@@ -73,6 +73,34 @@ assert etape(900000001) == "verifier"
 with B._cx() as cx: FC.creer(cx)
 print("1 bis ok : C'est vérifié, et fiche à jour après un champ rempli")
 
+# 1 ter. Pays dans la fiche : modifiable, le service et la douane suivent
+t = cl.get("/commandes").text
+assert '<select name="pays_iso" data-recharge>' in t and '<option value="FR" selected>France (FR)</option>' in t
+def champs_de(rid, **k):
+    f = vue.effective(B.commande(rid))
+    d = {x: f.get(x) or "" for x in ("prenom", "nom", "societe", "numero_voie", "batiment", "complement", "code_postal",
+                                     "commune", "etat_province", "email", "telephone", "service", "pays_iso")}
+    d["poids_colis_kg"] = str(f["poids_colis_kg"])
+    if f["proforma_requise"]: d["proforma_requise"] = "on"
+    d.update(k); return d
+def poster(rid, **k): return cl.post(f"/commande/{rid}/auto", data=champs_de(rid, **k)).json()
+assert poster(900000004, pays_iso="CH")["ok"]
+f = vue.effective(B.commande(900000004))
+assert (f["pays_iso"], f["service"], f["proforma_requise"], f["pays_nom"]) == ("CH", "coliship", True, "Suisse"), f["service"]
+assert {k: v for k, v in B.commande(900000004)["corrections"].items() if k != "email"} == {"pays_iso": "CH"}, B.commande(900000004)["corrections"]
+from app import proforma, lots
+assert proforma.nom_pays(f) == "Suisse"
+poster(900000004, pays_iso="RE")   # outre-mer : alerte du nouveau pays
+f = vue.effective(B.commande(900000004)); assert f["service"] == "delivengo" and "Outre-mer : service et douane à confirmer." in f["alertes"]
+assert lots._pays(f) == "REUNION" and lots._pays({**f, "pays_iso": "PT"}) == "PORTUGAL"
+poster(900000004, service="coliship")   # service choisi à la main, pays inchangé : gardé
+assert vue.effective(B.commande(900000004))["service"] == "coliship"
+poster(900000004, pays_iso="FR")   # retour au pays d'Etsy : plus aucune correction
+f = vue.effective(B.commande(900000004))
+assert (f["service"], f["proforma_requise"], f["alertes"]) == ("colissimo_pro", False, []) and set(B.commande(900000004)["corrections"]) <= {"email"}, (f["service"], B.commande(900000004)["corrections"])
+assert poster(900000004, pays_iso="ZZ")["ok"] and vue.effective(B.commande(900000004))["pays_iso"] == "FR", "code inconnu refusé"
+print("1 ter ok : pays modifiable, service et douane suivent")
+
 # 2. « Actualiser » (lecture Etsy) ne les retire pas
 main.recuperer()
 assert len([c for c in B.commandes_a_expedier() if c["etsy_receipt_id"] >= 900000001]) == 7

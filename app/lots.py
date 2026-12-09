@@ -46,6 +46,11 @@ def _pays(f: dict) -> str:
     iso = f.get("pays_iso", "")
     if iso in PAYS_DELIVENGO:
         return PAYS_DELIVENGO[iso]
+    if "pays_iso" in (f.get("champs_corriges") or []):   # pays corrige : la ligne d'Etsy ne vaut plus
+        import unicodedata
+        from .regles import NOMS_PAYS
+        nom = unicodedata.normalize("NFKD", NOMS_PAYS.get(iso, iso))
+        return "".join(ch for ch in nom if not unicodedata.combining(ch)).upper()
     lignes = [l.strip() for l in (f.get("adresse_brute") or "").splitlines() if l.strip()]
     return (lignes[-1] if lignes else iso).upper()
 

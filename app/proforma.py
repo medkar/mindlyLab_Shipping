@@ -45,7 +45,10 @@ def dossier_factures_par_defaut() -> Path:
 
 
 def nom_pays(f: dict) -> str:
-    """Nom du pays tel qu'Etsy l'ecrit (derniere ligne de l'adresse d'origine)."""
+    """Nom du pays tel qu'Etsy l'ecrit (derniere ligne de l'adresse d'origine), ou celui du pays corrige."""
+    if "pays_iso" in (f.get("champs_corriges") or []):
+        from .regles import NOMS_PAYS
+        return NOMS_PAYS.get(f.get("pays_iso", ""), f.get("pays_iso", ""))
     lignes = [l.strip() for l in (f.get("adresse_brute") or "").splitlines() if l.strip()]
     return lignes[-1] if lignes else f.get("pays_iso", "")
 

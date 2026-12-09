@@ -111,6 +111,11 @@ L'API Etsy ne donne pas `buyer_email` : la spécification dit « accès au cas p
 
 Maquettes retenues : https://claude.ai/artifact/VAbjnzL6j2DhCEByRvFqBH. Quatre colonnes par étape (`etapes.py`) : à vérifier, à préparer, étiquette en cours, suivi à envoyer ; plus récentes en haut. Fiche en panneau latéral (`_panneau.html`, carte : `_carte.html`) enregistrée champ par champ par `POST /commande/{rid}/auto` : plus de bouton « Enregistrer » ni « Enregistrer le suivi ». Pas d'avertissement pour un téléphone absent (normal). Filtres par pays et service retirés. Mode préparation `/preparation` : d'abord ce qu'il faut sortir du stock (photos, quantité en pastille), puis un colis à la fois dans l'ordre d'impression des étiquettes (adresse en gros, 4 derniers chiffres de l'étiquette), « emballé » gardé dans le navigateur pour la journée. Ancien gabarit : `archives/avant-refonte-commandes-2026-12-08/accueil.html`.
 
+### Pays dans la fiche (9 décembre)
+
+- Champ « Pays » (liste `regles.NOMS_PAYS`, nom et code ISO) à côté de « État » : correction `pays_iso` dans `corrections`. Le service et la case douane reprennent alors ceux du nouveau pays (`vue.regles_pays`), alertes du pays comprises ; un service choisi ensuite à la main reste. La fiche se recharge au changement de pays. Proforma (`proforma.nom_pays`) et fichier Delivengo (`lots._pays`) prennent le nom du pays corrigé au lieu de la dernière ligne de l'adresse Etsy. Coliship utilise le code ISO.
+- Une commande passe seule dans « À préparer » quand l'adresse est analysée par l'IA, sans aucune alerte (doute de l'IA, contrôles, message d'acheteur, pays à confirmer…) et sans champ obligatoire vide (`etapes.raisons`).
+
 ### Fausses commandes d'essai (8 décembre au soir)
 
 - `outils\fausses_commandes.py creer` / `retirer` (Python du venv) : 7 commandes fictives « ESSAI … » (n° 900000001 à 900000007) réparties dans les 4 colonnes, plus une fausse conversation sur 900000003. Créées dans la vraie base le 8 décembre pour ses essais, retirées le soir même (le script et les garde-fous restent).

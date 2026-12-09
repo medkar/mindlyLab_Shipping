@@ -14,6 +14,7 @@ except ModuleNotFoundError:  # pragma: no cover
 
 CHAMPS_CORRIGEABLES = {
     # nom du champ -> type
+    "pays_iso": str,   # en premier : le service et la douane par defaut en dependent
     "email": str, "telephone": str, "service": str, "proforma_requise": bool,
     "poids_colis_kg": float, "poids_net_douane_kg": float,
     "valeur_articles": float, "frais_port": float,
@@ -67,6 +68,14 @@ def _remplir_mention(texte: str, f: dict) -> str:
     return texte.replace("{valeur}", _prix(valeur, devise)).replace("{total}", _prix(total, devise))
 
 
+def regles_pays(fiche: dict, pays: str) -> dict:
+    """Service et douane par defaut pour un pays corrige a la main (au lieu de ceux du pays d'Etsy)."""
+    if not pays or pays == fiche.get("pays_iso"):
+        return {"service": fiche.get("service"), "proforma_requise": fiche.get("proforma_requise")}
+    service, proforma, _ = regles.service_pour(pays)
+    return {"service": service, "proforma_requise": proforma}
+
+
 def effective(c: dict) -> dict:
     f = dict(c["fiche"])
     alertes = list(f.get("alertes") or [])
@@ -79,8 +88,13 @@ def effective(c: dict) -> dict:
     if not f.get("email") and c.get("email_etsy") not in (None, "", EMAIL_INTROUVABLE):
         f["email"] = c["email_etsy"]
     corr = c.get("corrections") or {}
+    if corr.get("pays_iso"):   # pays corrige : service, douane et alertes du nouveau pays
+        f.update(regles_pays(c["fiche"], corr["pays_iso"]))
+        avant = set(regles.service_pour(c["fiche"].get("pays_iso", ""))[2])
+        alertes = [x for x in alertes if x not in avant] + regles.service_pour(corr["pays_iso"])[2]
     for k, v in corr.items():
         f[k] = v
+    f["pays_nom"] = regles.NOMS_PAYS.get(f.get("pays_iso", ""), "")
     f["champs_corriges"] = sorted(corr)
     f["service_libelle"] = regles.SERVICES.get(f["service"], f["service"])
     if a:

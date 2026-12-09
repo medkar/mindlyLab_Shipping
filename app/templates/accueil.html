@@ -223,6 +223,7 @@
       try {
         const r = await fetch(f.dataset.auto, { method: "POST", body: corps });
         const d = await r.json();
+        if (d.ok && champ.hasAttribute("data-recharge")) { location.reload(); return; }   // pays : service et douane changent
         if (d.ok) { etat.textContent = "Enregistré."; majFiche(f.closest(".panneau"), d); }
         else { etat.textContent = d.erreur; }
       } catch (err) { etat.textContent = "Non enregistré : l'outil ne répond pas."; }

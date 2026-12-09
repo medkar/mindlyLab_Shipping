@@ -268,8 +268,9 @@ def _enregistrer(c: dict, form: dict[str, str]) -> list[str]:
         modifies += diff
     # 2. autres champs : une correction n'est gardee que si elle differe d'Etsy / des regles
     corr = dict(c["corrections"])
+    defauts = {}
     for champ, typ in vue.CHAMPS_CORRIGEABLES.items():
-        origine = c["fiche"].get(champ)
+        origine = defauts.get(champ, c["fiche"].get(champ))
         if typ is bool:
             val = form.get(champ) == "on"
         elif typ is float:
@@ -280,6 +281,18 @@ def _enregistrer(c: dict, form: dict[str, str]) -> list[str]:
             val = form.get(champ, "").strip()
         if champ == "service" and val not in regles.SERVICES:
             val = origine
+        if champ == "pays_iso":
+            val = val.upper()
+            if val not in regles.NOMS_PAYS:
+                val = origine
+            # service et douane par defaut : ceux du pays ; quand le pays change, ils les reprennent
+            defauts = vue.regles_pays(c["fiche"], val)
+            if val != corr.get("pays_iso", origine):
+                form["service"] = defauts["service"]
+                if defauts["proforma_requise"]:
+                    form["proforma_requise"] = "on"
+                else:
+                    form.pop("proforma_requise", None)
         ancien = corr.get(champ, origine)
         if val == origine:
             corr.pop(champ, None)
@@ -585,6 +598,7 @@ def relever_telechargements() -> int:
 
 
 # ---------- etiquettes Coliship conservees (copiees a l'impression, voir etiquettes.py) ----------
+gabarits.env.globals["noms_pays"] = regles.NOMS_PAYS
 gabarits.env.globals["etiquette_conservee"] = lambda n: etiquettes.chemin(n) is not None
 
 
