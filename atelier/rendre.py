@@ -1,11 +1,14 @@
 """Rendu d'un projet de cube : python rendre.py <dossier du projet>.
 
-Charge design.py du projet, écrit dans <projet>/sorties : feuilles d'impression
-(JPG), gabarit de découpe (PNG), aperçu 3D (apercu.html) et aperçus à plat
-(apercu-plat.png, apercu-<coloris>.png) que le designer regarde pour se relire.
+Charge design.py du projet, écrit dans <projet>/sorties : feuille d'impression
+(JPG), gabarit de découpe (PNG), aperçu 3D (apercu.html) et aperçu à plat
+(apercu-plat.png) que le designer regarde pour se relire. etat.json dit quel
+coloris et quel cube (noir ou blanc) le dessin a choisis : la page du chat n'affiche
+que ceux-là, même si d'anciens fichiers restent dans le dossier.
 Les erreurs du dessin sont affichées en clair (le designer les lit et corrige).
 """
 import importlib.util
+import json
 import sys
 import traceback
 from pathlib import Path
@@ -29,15 +32,19 @@ def charger(projet):
 def rendre(projet):
     projet = Path(projet).resolve()
     d = charger(projet)
-    coloris = list(getattr(d, "COLORIS", ["classique", "noir"]))
+    coloris = getattr(d, "COLORIS", "noir")
+    coloris = [coloris] if isinstance(coloris, str) else list(coloris)
     palettes = getattr(d, "PALETTES", {}) or {}
+    cube = getattr(d, "CUBE", "noir")
+    titre = getattr(d, "TITRE", projet.name)
     sorties = projet / "sorties"
-    fichiers = rendu.enregistrer(d.dessin, getattr(d, "TITRE", projet.name), coloris,
-                                 dossier=sorties, palettes=palettes)
+    fichiers = rendu.enregistrer(d.dessin, titre, coloris, dossier=sorties, palettes=palettes, cube=cube)
     for i, c in enumerate(coloris):
         im = Image.open(sorties / f"{c}.jpg")
         im = im.resize((LARGEUR_PLAT, round(LARGEUR_PLAT * im.height / im.width)), Image.LANCZOS)
         im.save(sorties / ("apercu-plat.png" if i == 0 else f"apercu-{c}.png"))
+    (sorties / "etat.json").write_text(json.dumps({"titre": titre, "coloris": coloris, "cube": cube},
+                                                  ensure_ascii=False), encoding="utf-8")
     return fichiers
 
 

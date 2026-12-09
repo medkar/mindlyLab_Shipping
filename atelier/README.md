@@ -5,7 +5,11 @@
 un thème (et des précisions) ; le designer (Claude Code, `claude -p` sur l'abonnement,
 sans fenêtre) écrit `design.py`, lance le rendu, regarde le résultat, se corrige et
 répond. Les messages suivants reprennent la même session (`--resume`) : allers-retours.
-À droite : cube 3D, feuilles d'impression, bouton « Fichiers » (ouvre le dossier).
+À droite : cube 3D, feuille d'impression, bouton « Fichiers » (ouvre le dossier).
+Choix de Mehdi (9 décembre) : textes du cube en anglais sauf demande contraire ; un seul
+coloris par cube, choisi par le designer (couleurs libres, repère : une seule couleur et
+noir et blanc se vendent le mieux) ; cube noir ou cube blanc, choisi par le designer
+(`CUBE` dans `design.py`), avec une bascule « Cube noir / Cube blanc » dans l'aperçu.
 - `serveur.py` : serveur (FastAPI) et pilotage de Claude, flux en direct (SSE).
 - `interface/` : la page du chat.
 - `consignes-designer.md` : consignes données au designer (ajoutées au prompt système).
@@ -22,14 +26,17 @@ sans gêner l'outil. Il y sera branché quand il sera au point.
   (`1-RUBIK'S CUBES/1-PI/V2/gabarit decoupe.png`, 5000 × 3338 px à 770,66 dpi).
   Le gabarit recalculé retombe sur l'original à 0,06 % des pixels près (bords des coins).
 - `rendu.py` : feuille complète (fond de chaque face, dessin découpé aux carrés arrondis),
-  coloris `classique` (blanc, bleu, orange, vert, jaune, rouge, trait noir), `noir`, `blanc`.
+  coloris `noir`, `blanc`, `noir-et-blanc` (3 faces noires, 3 blanches, comme ses feuilles
+  blackAndWhite), `noir-classique` (fond noir, trait de la couleur de la face, comme ses
+  feuilles blackClassic), `classique` (blanc, bleu, orange, vert, jaune, rouge, trait noir) ;
+  un dessin peut définir le sien (`PALETTES`, trait unique ou un trait par face).
 - `apercu/cube.html` : aperçu 3D (three.js r149 dans `ressources/vendor/`, licence MIT), s'ouvre en double-clic.
   Cube de 57 mm, 27 petits cubes, autocollants affichés à 16,85 mm (marge noire comme sur ses cubes) ;
   palette classique de Mehdi, une face vue de face rend à peu près sa couleur ; glisser, molette, vues,
-  rotation auto, fond clair/sombre. Couleurs unies pour l'instant ; chaque autocollant est repéré
-  (`Cube.autocollants[face][ligne][col]`) et a ses coordonnées de texture prêtes pour la feuille.
+  rotation auto, fond clair/sombre, plastique noir ou blanc (`Cube.poserCorps`). Chaque autocollant est
+  repéré (`Cube.autocollants[face][ligne][col]`) et porte son carré de la feuille.
 - Chaque essai écrit aussi `sorties/<nom>/apercu.html` (double-clic) : le cube 3D avec le dessin
-  posé sur les autocollants, boutons des coloris (classique, noir). Faces : blanc dessus, jaune dessous,
+  posé sur les autocollants (boutons de coloris s'il y en a plusieurs). Faces : blanc dessus, jaune dessous,
   bleu devant, rouge à droite, vert derrière, orange à gauche (`rendu.FACES_CUBE`).
 - `essais/` : un fichier par essai, `python atelier/essais/<nom>.py` avec le Python du venv.
 - Sorties dans `atelier/sorties/<nom>/` (hors dépôt).

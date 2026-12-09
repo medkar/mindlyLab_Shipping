@@ -19,6 +19,13 @@
   // Palette des cubes classiques de Mehdi (mesurée sur ses feuilles, voir rendu.py).
   const COULEURS = { U: "#ffffff", F: "#124eea", R: "#ff0000", B: "#00bb00", L: "#ff6400", D: "#ffff00" };
 
+  // Plastique du cube : Mehdi a des cubes noirs et des cubes blancs. Le blanc est un peu
+  // moins clair que le papier des autocollants, comme en vrai : on devine leur bord.
+  const CORPS = {
+    noir: { couleur: "#0a0a0b", rugosite: 0.5, reflets: 0.5, fente: "#000000" },
+    blanc: { couleur: "#e9e8e4", rugosite: 0.55, reflets: 0.3, fente: "#77766f" },
+  };
+
   // Couleurs données en sRGB (comme à l'impression), converties pour l'éclairage.
   THREE.ColorManagement.legacyMode = false;
 
@@ -110,7 +117,10 @@
 
   const geoCorps = boiteArrondie(PETIT, ARRONDI_CORPS, 14);
   const geoAutocollant = carreArrondi(AUTOCOLLANT, ARRONDI_AUTOCOLLANT);
-  const matCorps = new THREE.MeshStandardMaterial({ color: 0x0a0a0b, roughness: 0.5, metalness: 0, envMapIntensity: 0.5 });
+  const matCorps = new THREE.MeshStandardMaterial({ color: CORPS.noir.couleur, roughness: 0.5, metalness: 0, envMapIntensity: 0.5 });
+  // Cœur sombre, un peu en retrait : c'est lui qu'on voit au fond des fentes entre les
+  // petits cubes (sur un cube blanc, les fentes restent des lignes grises, comme en vrai).
+  const matFente = new THREE.MeshBasicMaterial({ color: CORPS.noir.fente });
 
   // Orientation de chaque face : normale, droite et haut de l'autocollant vu de l'extérieur.
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -126,6 +136,8 @@
   // ---------- Le cube ----------
   const cube = new THREE.Group();
   scene.add(cube);
+  const COEUR = 3 * PAS - (PAS - PETIT) - 2 * ARRONDI_CORPS;   // affleure le fond des fentes
+  cube.add(new THREE.Mesh(new THREE.BoxGeometry(COEUR, COEUR, COEUR), matFente));
   const autocollants = {};
   for (const f in FACES) autocollants[f] = [[], [], []];
 
@@ -273,9 +285,24 @@
       b.setAttribute("aria-pressed", b.dataset.coloris === coloris));
   }
 
+  // Couleur du plastique : "noir" ou "blanc".
+  function poserCorps(nom) {
+    const c = CORPS[nom] || CORPS.noir;
+    matCorps.color.set(c.couleur);
+    matCorps.roughness = c.rugosite;
+    matCorps.envMapIntensity = c.reflets;
+    matFente.color.set(c.fente);
+    Cube.corps = CORPS[nom] ? nom : "noir";
+    document.querySelectorAll("[data-corps]").forEach(b =>
+      b.setAttribute("aria-pressed", b.dataset.corps === Cube.corps));
+  }
+  document.querySelectorAll("[data-corps]").forEach(b =>
+    b.addEventListener("click", () => poserCorps(b.dataset.corps)));
+
   function poserDesign(donnees) {
     Cube.design = donnees;
     document.getElementById("soustitre").textContent = donnees.nom + " · modèle 57 mm";
+    poserCorps(donnees.cube || "noir");     // le cube pour lequel le dessin a été pensé
     const zone = document.getElementById("coloris");
     const noms = Object.keys(donnees.feuilles);
     let reste = noms.length;
@@ -296,8 +323,8 @@
       b.addEventListener("click", () => poserCouleurs(c));
       zone.appendChild(b);
     });
-    zone.hidden = false;
+    zone.hidden = noms.length < 2;          // un seul coloris : rien à choisir
   }
 
-  window.Cube = { THREE, scene, camera, rendu, cube, autocollants, FACES, VUES, allerVers, poserDesign, poserCouleurs };
+  window.Cube = { THREE, scene, camera, rendu, cube, autocollants, FACES, VUES, allerVers, poserDesign, poserCouleurs, poserCorps, corps: "noir" };
 })();

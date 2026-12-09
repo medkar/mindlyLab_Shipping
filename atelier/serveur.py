@@ -81,7 +81,8 @@ import gabarit as G
 import rendu
 
 TITRE = {titre!r}
-COLORIS = ["classique", "noir"]
+CUBE = "noir"
+COLORIS = "noir"
 PALETTES = {{}}
 
 
@@ -251,11 +252,18 @@ def projet(pid: str):
     d = dossier(pid)
     c = lire(d)
     sorties = d / "sorties"
-    feuilles = [p.stem for p in sorties.glob("*.jpg")] if sorties.exists() else []
+    feuilles = sorted(p.stem for p in sorties.glob("*.jpg")) if sorties.exists() else []
+    try:
+        # Le dernier rendu dit quel coloris le dessin a choisi : on ne montre que celui-là,
+        # même si d'anciennes feuilles restent dans le dossier.
+        choisis = json.loads((sorties / "etat.json").read_text(encoding="utf-8"))["coloris"]
+        feuilles = [x for x in choisis if x in feuilles] or feuilles
+    except (OSError, ValueError, KeyError):
+        pass
     e = etats.get(pid)
     return {"id": pid, "titre": c.get("titre"), "messages": c["messages"], "en_cours": en_cours(pid),
             "version": version_sorties(d), "evenements": len(e["evenements"]) if e else 0,
-            "feuilles": [x for x in c.get("coloris", []) if x in feuilles] or sorted(feuilles)}
+            "feuilles": feuilles}
 
 
 @app.post("/api/projets/{pid}/message")

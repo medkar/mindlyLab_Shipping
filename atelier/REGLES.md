@@ -27,8 +27,12 @@ Tirées des essais avec Mehdi. Elles servent de pré-prompt au designer
 
 - Thèmes libres : les cubes scientifiques sont la spécialité, pas une limite.
 - Polices libres, créativité bienvenue. Pas besoin de reprendre les polices de Mehdi.
-- Coloris habituels : « classique » (fonds blanc, bleu, orange, vert, jaune, rouge,
-  trait noir) et « noir » (fond noir, trait blanc). Un dessin peut définir les siens
-  (ex. texte en couleurs sur fond noir, comme le cube « code »).
+- **Langue : anglais par défaut** pour tout ce qui est écrit sur le cube, sauf si Mehdi
+  précise une autre langue (9 décembre).
+- **Un seul coloris par cube**, le plus adapté au dessin : plus de variantes (9 décembre).
+  Couleurs libres. Repère de vente : à ce jour, les cubes d'une seule couleur (tout noir,
+  tout blanc) et le noir et blanc se vendent le mieux ; le cube « code » (texte en
+  couleurs sur fond noir) est la meilleure vente.
+- Le cube lui-même est noir ou blanc (Mehdi a les deux) : choisir celui qui va au dessin.
 - Une face = une idée forte, dessinée en grand. Éviter les faces vides ou les petits
   éléments perdus au milieu d'un carré.

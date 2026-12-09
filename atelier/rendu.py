@@ -22,16 +22,22 @@ from PIL import Image  # noqa: E402
 
 import gabarit as G  # noqa: E402
 
-# Couleurs de fond par face (0 à 5) et couleur du trait.
+# Un coloris : (6 couleurs de fond, couleur du trait), par face de la feuille (0 à 5).
+# Le trait est une couleur pour tout le cube, ou une liste de 6 (une par face).
 # Classique : palette mesurée sur les feuilles de Mehdi (1-PI/V2/classic.jpg, identique
 # sur ses autres modèles) : blanc, bleu, orange, vert, jaune, rouge.
 PALETTE_CLASSIQUE = ["#ffffff", "#124eea", "#ff6400", "#00bb00", "#ffff00", "#ff0000"]
+NOIR, BLANC = "#000000", "#ffffff"
 COLORIS = {
-    "classique": (PALETTE_CLASSIQUE,
-                  "#000000"),
-    "noir": (["#000000"] * 6, "#ffffff"),
-    "blanc": (["#ffffff"] * 6, "#000000"),
+    "noir": ([NOIR] * 6, BLANC),
+    "blanc": ([BLANC] * 6, NOIR),
+    # Comme ses feuilles blackAndWhite : faces 0, 1, 2 noires, faces 3, 4, 5 blanches.
+    "noir-et-blanc": ([NOIR] * 3 + [BLANC] * 3, [BLANC] * 3 + [NOIR] * 3),
+    # Comme ses feuilles blackClassic : fond noir, trait de la couleur classique de la face.
+    "noir-classique": ([NOIR] * 6, PALETTE_CLASSIQUE),
+    "classique": (PALETTE_CLASSIQUE, NOIR),
 }
+CUBES = ("noir", "blanc")   # couleur du plastique du cube
 
 POLICES = [r"C:\Windows\Fonts", str(ICI / "ressources" / "polices")]
 
@@ -55,6 +61,7 @@ def feuille(dessin, coloris, decoupe=True, palettes=None):
     le fond et le dessin continuent dans les espaces et un peu autour de la face,
     pour qu'aucun blanc ne déborde sur le bord des autocollants en 3D."""
     fonds, encre = (palettes or COLORIS)[coloris]
+    encres = list(encre) if isinstance(encre, (list, tuple)) else [encre] * 6
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" '
              f'xmlns:xlink="http://www.w3.org/1999/xlink" '
              f'width="{G.LARGEUR}" height="{G.HAUTEUR}" '
@@ -73,7 +80,7 @@ def feuille(dessin, coloris, decoupe=True, palettes=None):
         parts.append(f'<g clip-path="url(#c{f})">'
                      f'<rect x="{x - DEBORD}" y="{y - DEBORD}" width="{l + 2 * DEBORD}" '
                      f'height="{h + 2 * DEBORD}" fill="{fonds[f]}"/>'
-                     f'{dessin(f, encre, fonds[f])}</g>')
+                     f'{dessin(f, encres[f], fonds[f])}</g>')
     parts.append("</svg>")
     return "".join(parts)
 
@@ -82,12 +89,24 @@ def png(svg):
     return bytes(resvg_py.svg_to_bytes(svg_string=svg, font_dirs=POLICES))
 
 
-def enregistrer(dessin, nom, coloris=("classique", "noir"), dossier=None, palettes=None):
+def enregistrer(dessin, nom, coloris=("classique", "noir"), dossier=None, palettes=None, cube="noir"):
     """Feuilles d'impression (JPG), gabarit (PNG) et aperçu 3D d'un dessin.
 
-    palettes : coloris propres au dessin, {nom: ([6 fonds], encre)}, en plus de COLORIS.
+    coloris : un nom ou une liste de noms (le premier s'affiche en premier).
+    palettes : coloris propres au dessin, {nom: ([6 fonds], encre ou [6 encres])}, en plus de COLORIS.
+    cube : couleur du plastique sur lequel l'aperçu 3D s'ouvre, "noir" ou "blanc".
     """
+    if isinstance(coloris, str):
+        coloris = [coloris]
+    if cube not in CUBES:
+        raise ValueError(f'CUBE vaut "noir" ou "blanc", pas {cube!r}')
     palettes = {**COLORIS, **(palettes or {})}
+    for c in coloris:
+        if c not in palettes:
+            raise ValueError(f"Coloris inconnu : {c!r}. Fournis : {', '.join(COLORIS)} ; "
+                             f"les autres se définissent dans PALETTES.")
+        if not re.fullmatch(r"[\w-]+", c):
+            raise ValueError(f"Nom de coloris {c!r} : lettres, chiffres et tirets seulement (c'est un nom de fichier).")
     dossier = Path(dossier) if dossier else ICI / "sorties" / nom
     dossier.mkdir(parents=True, exist_ok=True)
     fichiers = []
@@ -101,7 +120,7 @@ def enregistrer(dessin, nom, coloris=("classique", "noir"), dossier=None, palett
     im = Image.open(io.BytesIO(png(G.svg_gabarit())))
     im.save(dossier / "gabarit decoupe.png", dpi=(G.DPI, G.DPI))
     fichiers.append(dossier / "gabarit decoupe.png")
-    fichiers.append(apercu(dossier, dessin, coloris, palettes, nom))
+    fichiers.append(apercu(dossier, dessin, coloris, palettes, nom, cube))
     return fichiers
 
 
@@ -112,7 +131,7 @@ FACES_CUBE = ["U", "F", "L", "B", "D", "R"]
 LARGEUR_APERCU = 3000
 
 
-def apercu(dossier, dessin, coloris, palettes=None, nom=None):
+def apercu(dossier, dessin, coloris, palettes=None, nom=None, cube="noir"):
     """Aperçu 3D du dessin : apercu.html (double-clic) + apercu.js (feuilles en image).
 
     Les images sont dans un script et non en fichiers : Chrome refuse les images
@@ -131,7 +150,7 @@ def apercu(dossier, dessin, coloris, palettes=None, nom=None):
         carres[FACES_CUBE[f]] = [[[x / G.LARGEUR, y / G.HAUTEUR, l / G.LARGEUR, h / G.HAUTEUR]
                                   for col in range(3) for (x, y, l, h) in [G.carre(f, col, ligne)]]
                                  for ligne in range(3)]
-    donnees = {"nom": nom or dossier.name, "feuilles": feuilles, "carres": carres}
+    donnees = {"nom": nom or dossier.name, "feuilles": feuilles, "carres": carres, "cube": cube}
     (dossier / "apercu.js").write_text("Cube.poserDesign(" + json.dumps(donnees) + ");\n", encoding="utf-8")
     page = (ICI / "apercu" / "cube.html").read_text(encoding="utf-8")
     racine = os.path.relpath(ICI, dossier).replace(os.sep, "/")      # dossier de l'atelier, vu d'ici
