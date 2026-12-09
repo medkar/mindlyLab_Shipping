@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Atelier cubes · Mindly Lab</title>
+<link rel="icon" href="/a/interface/mindly.ico">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --fond: #f4f3f0; --carte: #fff; --texte: #1c1c1c; --doux: #77756f; --bord: #e2e0da; --accent: #1c1c1c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte);
+    font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+  .appli { display: grid; grid-template-columns: 420px 1fr; height: 100vh; }
+  aside { display: flex; flex-direction: column; border-right: 1px solid var(--bord); background: var(--carte); min-height: 0; }
+  .tete { padding: 14px 16px; border-bottom: 1px solid var(--bord); display: flex; gap: 8px; align-items: center; }
+  .tete h1 { font-size: 15px; margin: 0; font-weight: 650; white-space: nowrap; }
+  .tete select { flex: 1; min-width: 0; max-width: none; }
+  .tete button { white-space: nowrap; }
+  select, button, textarea, input { font: inherit; color: inherit; }
+  select { max-width: 200px; padding: 5px 8px; border: 1px solid var(--bord); border-radius: 8px; background: #fff; }
+  button { border: 1px solid var(--bord); background: #fff; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button:hover { background: #f2f1ee; }
+  button.principal { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.principal:hover { background: #333; }
+  button:disabled { opacity: .45; cursor: default; }
+  .fil { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .msg { max-width: 92%; padding: 9px 13px; border-radius: 12px; white-space: pre-wrap; word-wrap: break-word; }
+  .msg.mehdi { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+  .msg.claude { align-self: flex-start; background: #f1f0ec; border-bottom-left-radius: 4px; }
+  .msg.erreur { align-self: stretch; background: #fdecea; color: #9b1c1c; font-size: 13px; }
+  .etapes { align-self: flex-start; font-size: 12.5px; color: var(--doux); display: flex; flex-direction: column; gap: 2px; padding-left: 4px; }
+  .etapes span::before { content: "· "; }
+  .travail { align-self: flex-start; font-size: 13px; color: var(--doux); display: flex; align-items: center; gap: 8px; }
+  .travail i { width: 8px; height: 8px; border-radius: 50%; background: var(--doux); animation: pulse 1s infinite alternate; }
+  @keyframes pulse { to { opacity: .2; } }
+  .vide { color: var(--doux); text-align: center; margin: auto; max-width: 300px; }
+  .saisie { border-top: 1px solid var(--bord); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  textarea { width: 100%; resize: none; min-height: 64px; max-height: 200px; padding: 9px 11px; border: 1px solid var(--bord);
+    border-radius: 10px; outline: none; background: #fff; }
+  textarea:focus, input:focus { border-color: #999; }
+  .actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+  .actions small { margin-right: auto; color: var(--doux); }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .onglets { display: flex; gap: 4px; padding: 10px 14px; border-bottom: 1px solid var(--bord); align-items: center; background: var(--fond); }
+  .onglets button { border: 0; background: none; padding: 6px 12px; border-radius: 8px; }
+  .onglets button[aria-pressed="true"] { background: var(--carte); box-shadow: 0 1px 3px rgba(0,0,0,.08); font-weight: 600; }
+  .onglets a { margin-left: auto; color: var(--doux); font-size: 13px; text-decoration: none; }
+  .onglets a + a { margin-left: 12px; }
+  .vue { flex: 1; position: relative; min-height: 0; }
+  .vue iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .vue .feuille { position: absolute; inset: 0; overflow: auto; display: grid; place-items: center; padding: 24px; }
+  .vue .feuille img { max-width: 100%; max-height: 100%; box-shadow: 0 4px 24px rgba(0,0,0,.12); background: #fff; }
+  dialog { border: 0; border-radius: 14px; padding: 22px; width: 460px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  dialog h2 { margin: 0 0 14px; font-size: 17px; }
+  dialog label { display: block; font-weight: 600; margin: 12px 0 5px; }
+  dialog input, dialog textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--bord); border-radius: 10px; outline: none; }
+  dialog .actions { margin-top: 16px; }
+  dialog p { color: var(--doux); margin: 4px 0 0; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="appli">
+  <aside>
+    <div class="tete">
+      <h1>Atelier cubes</h1>
+      <select id="projets" title="Cubes en cours"></select>
+      <button class="principal" id="nouveau">Nouveau cube</button>
+    </div>
+    <div class="fil" id="fil"><div class="vide">Donne un thème au designer avec « Nouveau cube ».</div></div>
+    <div class="saisie">
+      <textarea id="texte" placeholder="Une modification ? « Police plus ronde », « change la face rouge »…" disabled></textarea>
+      <div class="actions">
+        <small>Ctrl + Entrée pour envoyer</small>
+        <button id="arreter" hidden>Arrêter</button>
+        <button class="principal" id="envoyer" disabled>Envoyer</button>
+      </div>
+    </div>
+  </aside>
+  <main>
+    <div class="onglets" id="onglets">
+      <button data-vue="cube" aria-pressed="true">Cube 3D</button>
+      <span id="ongletsFeuilles"></span>
+      <a id="ouvrir3d" href="#" target="_blank" hidden>Ouvrir l'aperçu à part</a>
+      <a id="dossier" href="#" target="_blank" hidden>Fichiers</a>
+    </div>
+    <div class="vue" id="vue"></div>
+  </main>
+</div>
+
+<dialog id="dlg">
+  <form method="dialog" id="formNouveau">
+    <h2>Nouveau cube</h2>
+    <label for="theme">Thème</label>
+    <input id="theme" required placeholder="Par exemple : les phases de la Lune, le café, l'Égypte ancienne">
+    <label for="precisions">Précisions <span style="font-weight:400;color:var(--doux)">(facultatif)</span></label>
+    <textarea id="precisions" rows="4" placeholder="Public visé, ambiance, éléments à mettre ou à éviter, coloris…"></textarea>
+    <p>Le designer propose un premier cube en quelques minutes, puis tu le fais évoluer dans le chat.</p>
+    <div class="actions">
+      <button value="annuler" formnovalidate>Annuler</button>
+      <button class="principal" value="ok">Créer</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/a/interface/atelier.js"></script>
+</body>
+</html>

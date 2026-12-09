@@ -1,5 +1,18 @@
 # Atelier cubes (en développement, à part de l'outil)
 
+**Chat avec le designer** : `atelier/lancer-atelier.bat` → http://127.0.0.1:8770/
+(port 8764 = outil de la boutique, 8765 = retour de connexion Etsy). « Nouveau cube » :
+un thème (et des précisions) ; le designer (Claude Code, `claude -p` sur l'abonnement,
+sans fenêtre) écrit `design.py`, lance le rendu, regarde le résultat, se corrige et
+répond. Les messages suivants reprennent la même session (`--resume`) : allers-retours.
+À droite : cube 3D, feuilles d'impression, bouton « Fichiers » (ouvre le dossier).
+- `serveur.py` : serveur (FastAPI) et pilotage de Claude, flux en direct (SSE).
+- `interface/` : la page du chat.
+- `consignes-designer.md` : consignes données au designer (ajoutées au prompt système).
+- `REGLES.md` : règles de dessin apprises avec Mehdi, lues par le designer à chaque cube.
+- `rendre.py <projet>` : rendu d'un projet (le designer lance `python rendre.py` dans son dossier).
+- `projets/<id>/` (hors dépôt) : `design.py`, `conversation.json`, `sorties/`.
+
 Génération de cubes à partir d'un thème : dessin des 6 faces en SVG, puis fichiers
 de fabrication pour la Cricut (JPG d'impression + PNG de découpe), plus tard aperçu
 3D et fiche produit. Rien ici n'est importé par l'outil (`app/`) : on peut le casser
