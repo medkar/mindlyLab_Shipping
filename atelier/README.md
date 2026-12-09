@@ -10,6 +10,10 @@ sans gêner l'outil. Il y sera branché quand il sera au point.
   Le gabarit recalculé retombe sur l'original à 0,06 % des pixels près (bords des coins).
 - `rendu.py` : feuille complète (fond de chaque face, dessin découpé aux carrés arrondis),
   coloris `classique` (blanc, bleu, orange, vert, jaune, rouge, trait noir), `noir`, `blanc`.
+- `apercu/cube.html` : aperçu 3D (three.js r149 dans `ressources/vendor/`, licence MIT), s'ouvre en double-clic.
+  Cube de 57 mm, 27 petits cubes, autocollants de 17,4 mm ; glisser pour tourner, molette, vues,
+  rotation auto, fond clair/sombre. Couleurs unies pour l'instant ; chaque autocollant est repéré
+  (`Cube.autocollants[face][ligne][col]`) et a ses coordonnées de texture prêtes pour la feuille.
 - `essais/` : un fichier par essai, `python atelier/essais/<nom>.py` avec le Python du venv.
 - Sorties dans `atelier/sorties/<nom>/` (hors dépôt).
 

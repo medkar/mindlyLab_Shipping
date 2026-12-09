@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Aperçu du cube · Atelier Mindly Lab</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --fond: #ecebe7; --texte: #1c1c1c; --barre: rgba(255,255,255,.82); --bord: rgba(0,0,0,.08); }
+  body.sombre { --fond: #17181a; --texte: #eceae6; --barre: rgba(40,41,44,.85); --bord: rgba(255,255,255,.08); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fond); color: var(--texte);
+    font: 14px/1.4 "Segoe UI", system-ui, sans-serif; transition: background .25s; }
+  canvas { display: block; touch-action: none; cursor: grab; }
+  canvas.saisi { cursor: grabbing; }
+  .titre { position: fixed; top: 18px; left: 22px; font-weight: 600; letter-spacing: .01em; opacity: .75; }
+  .titre small { display: block; font-weight: 400; opacity: .7; }
+  .barre { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; gap: 4px;
+    padding: 5px; background: var(--barre); border: 1px solid var(--bord); border-radius: 12px;
+    backdrop-filter: blur(10px); box-shadow: 0 6px 24px rgba(0,0,0,.08); }
+  .barre button { font: inherit; color: inherit; background: none; border: 0; padding: 7px 12px;
+    border-radius: 8px; cursor: pointer; white-space: nowrap; }
+  .barre button:hover { background: var(--bord); }
+  .barre button[aria-pressed="true"] { background: var(--texte); color: var(--fond); }
+  .barre .sep { width: 1px; background: var(--bord); margin: 4px 2px; }
+  .aide { position: fixed; top: 18px; right: 22px; text-align: right; font-size: 12px; opacity: .55; }
+</style>
+</head>
+<body>
+<div class="titre">Aperçu du cube<small id="soustitre">Modèle 57 mm · autocollants 17,4 mm</small></div>
+<div class="aide">Glisser : tourner · Molette : zoom · Double-clic : vue de départ</div>
+<div class="barre">
+  <button data-vue="trois-quarts">Vue 3/4</button>
+  <button data-vue="avant">Face</button>
+  <button data-vue="dessus">Dessus</button>
+  <button data-vue="dessous">Dessous</button>
+  <span class="sep"></span>
+  <button id="auto" aria-pressed="false">Rotation auto</button>
+  <button id="fond">Fond sombre</button>
+</div>
+<script src="../ressources/vendor/three.min.js"></script>
+<script src="cube.js"></script>
+</body>
+</html>

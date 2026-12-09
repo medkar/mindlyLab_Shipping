@@ -1,0 +1,238 @@
+/* Aperçu 3D du cube (three.js r149, sans module : la page s'ouvre en double-clic).
+
+   Dimensions en millimètres : cube de 57 mm, 27 petits cubes au pas de 19 mm,
+   autocollants de 17,4 mm à coins arrondis de 1,35 mm (mesurés sur le gabarit).
+
+   Chaque autocollant est rangé dans Cube.autocollants[face][ligne][colonne],
+   vu de l'extérieur de la face (ligne 0 en haut). Faces : U dessus, D dessous,
+   F avant, B arrière, R droite, L gauche. Pour U, l'avant est en bas ; pour D,
+   l'avant est en haut. Les coordonnées de texture de chaque autocollant vont de
+   0 à 1, haut de l'image en haut : on pourra y poser les carrés de la feuille. */
+(function () {
+  "use strict";
+
+  const PAS = 19, PETIT = 18.85, ARRONDI_CORPS = 1.7;
+  const AUTOCOLLANT = 17.4, ARRONDI_AUTOCOLLANT = 1.35, RELIEF = 0.06;
+
+  const COULEURS = { U: "#ffffff", F: "#1450e6", R: "#ff0000", B: "#00b400", L: "#ff6600", D: "#ffff00" };
+
+  // ---------- Scène ----------
+  const rendu = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  rendu.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  rendu.outputEncoding = THREE.sRGBEncoding;
+  rendu.toneMapping = THREE.NoToneMapping;   // couleurs fidèles à l'impression
+  document.body.appendChild(rendu.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(26, 1, 1, 3000);
+  camera.position.set(0, 6, 300);
+  camera.lookAt(0, 0, 0);
+
+  // Reflets doux : environnement fabriqué à partir d'une petite « pièce » éclairée.
+  (function environnement() {
+    const piece = new THREE.Scene();
+    const murs = new THREE.Mesh(new THREE.BoxGeometry(100, 100, 100),
+      new THREE.MeshBasicMaterial({ color: 0x3a3a3a, side: THREE.BackSide }));
+    piece.add(murs);
+    const panneau = (x, y, z, l, h, force) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(l, h),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(force, force, force) }));
+      m.position.set(x, y, z); m.lookAt(0, 0, 0); piece.add(m);
+    };
+    panneau(0, 49, 0, 60, 60, 3.2);     // plafond
+    panneau(-49, 10, 20, 40, 50, 1.8);  // gauche
+    panneau(49, 20, -10, 30, 40, 1.2);  // droite
+    panneau(0, 15, 49, 50, 30, 1.0);    // face
+    const pmrem = new THREE.PMREMGenerator(rendu);
+    scene.environment = pmrem.fromScene(piece, 0.04).texture;
+  })();
+
+  const lumiere = new THREE.DirectionalLight(0xffffff, 0.75);
+  lumiere.position.set(-30, 220, 60);
+  scene.add(lumiere);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 0.35));
+
+  // Ombre douce posée sous le cube (dégradé radial), la même sous tous les angles.
+  const sol = (function () {
+    const c = document.createElement("canvas"); c.width = c.height = 256;
+    const x = c.getContext("2d"), g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+    g.addColorStop(0, "rgba(0,0,0,1)"); g.addColorStop(0.45, "rgba(0,0,0,.55)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(105, 105),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.22, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = -52;   // sous le coin le plus bas, quel que soit l'angle (rayon 49,4 mm)
+    scene.add(m);
+    return m;
+  })();
+
+  // ---------- Géométries ----------
+  function boiteArrondie(taille, r, seg) {
+    const g = new THREE.BoxGeometry(taille, taille, taille, seg, seg, seg);
+    const p = g.attributes.position, v = new THREE.Vector3(), c = new THREE.Vector3();
+    const m = taille / 2 - r;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      c.set(THREE.MathUtils.clamp(v.x, -m, m), THREE.MathUtils.clamp(v.y, -m, m), THREE.MathUtils.clamp(v.z, -m, m));
+      v.sub(c);
+      if (v.lengthSq() > 0) v.setLength(r);
+      v.add(c);
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+    g.computeVertexNormals();
+    return g;
+  }
+
+  function carreArrondi(t, r) {
+    const s = new THREE.Shape(), d = t / 2;
+    s.moveTo(-d + r, -d);
+    s.lineTo(d - r, -d); s.quadraticCurveTo(d, -d, d, -d + r);
+    s.lineTo(d, d - r); s.quadraticCurveTo(d, d, d - r, d);
+    s.lineTo(-d + r, d); s.quadraticCurveTo(-d, d, -d, d - r);
+    s.lineTo(-d, -d + r); s.quadraticCurveTo(-d, -d, -d + r, -d);
+    const g = new THREE.ShapeGeometry(s, 8);
+    const p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / t + 0.5, p.getY(i) / t + 0.5);
+    return g;
+  }
+
+  const geoCorps = boiteArrondie(PETIT, ARRONDI_CORPS, 14);
+  const geoAutocollant = carreArrondi(AUTOCOLLANT, ARRONDI_AUTOCOLLANT);
+  const matCorps = new THREE.MeshStandardMaterial({ color: 0x0a0a0b, roughness: 0.5, metalness: 0, envMapIntensity: 0.5 });
+
+  // Orientation de chaque face : normale, droite et haut de l'autocollant vu de l'extérieur.
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const FACES = {
+    F: { n: V(0, 0, 1), d: V(1, 0, 0), h: V(0, 1, 0) },
+    B: { n: V(0, 0, -1), d: V(-1, 0, 0), h: V(0, 1, 0) },
+    R: { n: V(1, 0, 0), d: V(0, 0, -1), h: V(0, 1, 0) },
+    L: { n: V(-1, 0, 0), d: V(0, 0, 1), h: V(0, 1, 0) },
+    U: { n: V(0, 1, 0), d: V(1, 0, 0), h: V(0, 0, -1) },
+    D: { n: V(0, -1, 0), d: V(1, 0, 0), h: V(0, 0, 1) },
+  };
+
+  // ---------- Le cube ----------
+  const cube = new THREE.Group();
+  scene.add(cube);
+  const autocollants = {};
+  for (const f in FACES) autocollants[f] = [[], [], []];
+
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
+    const petit = new THREE.Group();
+    petit.position.set(i * PAS, j * PAS, k * PAS);
+    const corps = new THREE.Mesh(geoCorps, matCorps);
+    petit.add(corps);
+    for (const nom in FACES) {
+      const F = FACES[nom], pos = V(i, j, k);
+      if (pos.dot(F.n) !== 1) continue;                  // face intérieure : pas d'autocollant
+      const col = Math.round(pos.dot(F.d)) + 1;
+      const ligne = 1 - Math.round(pos.dot(F.h));
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: COULEURS[nom], roughness: 0.38, clearcoat: 0.2, clearcoatRoughness: 0.3, envMapIntensity: 0.55,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+      });
+      const a = new THREE.Mesh(geoAutocollant, mat);
+      a.matrixAutoUpdate = false;
+      a.matrix.makeBasis(F.d, F.h, F.n).setPosition(F.n.clone().multiplyScalar(PETIT / 2 + RELIEF));
+      a.userData = { face: nom, ligne, col };
+      petit.add(a);
+      autocollants[nom][ligne][col] = a;
+    }
+    cube.add(petit);
+  }
+
+  // ---------- Vues ----------
+  const qAxe = (x, y, z, angle) => new THREE.Quaternion().setFromAxisAngle(V(x, y, z), angle);
+  const VUES = {
+    "trois-quarts": qAxe(1, 0, 0, 0.55).multiply(qAxe(0, 1, 0, -Math.PI / 4)),
+    avant: new THREE.Quaternion(),
+    dessus: qAxe(1, 0, 0, Math.PI / 2),
+    dessous: qAxe(1, 0, 0, -Math.PI / 2),
+  };
+  cube.quaternion.copy(VUES["trois-quarts"]);
+
+  let anim = null;
+  function allerVers(q) {
+    anim = { de: cube.quaternion.clone(), vers: q.clone(), t0: performance.now(), duree: 650 };
+    vitesse.set(0, 0);
+  }
+
+  // ---------- Manipulation ----------
+  const el = rendu.domElement;
+  const vitesse = new THREE.Vector2();   // inertie après un lâcher (radians par image)
+  let saisi = null, auto = false;
+  const SENS = 0.0085;
+
+  function tourner(dx, dy) {
+    const q = qAxe(0, 1, 0, dx).multiply(qAxe(1, 0, 0, dy));
+    cube.quaternion.premultiply(q).normalize();
+  }
+
+  el.addEventListener("pointerdown", e => {
+    el.setPointerCapture(e.pointerId);
+    saisi = { x: e.clientX, y: e.clientY, t: performance.now() };
+    anim = null; vitesse.set(0, 0);
+    el.classList.add("saisi");
+  });
+  el.addEventListener("pointermove", e => {
+    if (!saisi) return;
+    const dx = (e.clientX - saisi.x) * SENS, dy = (e.clientY - saisi.y) * SENS;
+    tourner(dx, dy);
+    vitesse.set(dx, dy);
+    saisi.x = e.clientX; saisi.y = e.clientY; saisi.t = performance.now();
+  });
+  const lacher = () => {
+    if (!saisi) return;
+    if (performance.now() - saisi.t > 80) vitesse.set(0, 0);   // arrêt avant le lâcher : pas d'élan
+    saisi = null; el.classList.remove("saisi");
+  };
+  el.addEventListener("pointerup", lacher);
+  el.addEventListener("pointercancel", lacher);
+  el.addEventListener("dblclick", () => allerVers(VUES["trois-quarts"]));
+  el.addEventListener("wheel", e => {
+    e.preventDefault();
+    camera.position.multiplyScalar(Math.exp(e.deltaY * 0.001));
+    const d = THREE.MathUtils.clamp(camera.position.length(), 150, 700);
+    camera.position.setLength(d);
+  }, { passive: false });
+
+  document.querySelectorAll("[data-vue]").forEach(b =>
+    b.addEventListener("click", () => allerVers(VUES[b.dataset.vue])));
+  const boutonAuto = document.getElementById("auto");
+  boutonAuto.addEventListener("click", () => {
+    auto = !auto; boutonAuto.setAttribute("aria-pressed", auto);
+  });
+  const boutonFond = document.getElementById("fond");
+  boutonFond.addEventListener("click", () => {
+    const sombre = document.body.classList.toggle("sombre");
+    boutonFond.textContent = sombre ? "Fond clair" : "Fond sombre";
+    sol.material.opacity = sombre ? 0.5 : 0.22;
+  });
+
+  // ---------- Boucle ----------
+  function taille() {
+    const l = window.innerWidth, h = window.innerHeight;
+    rendu.setSize(l, h);
+    camera.aspect = l / h;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener("resize", taille);
+  taille();
+
+  const adoucir = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  function image(maintenant) {
+    if (anim) {
+      const t = Math.min(1, (maintenant - anim.t0) / anim.duree);
+      cube.quaternion.slerpQuaternions(anim.de, anim.vers, adoucir(t));
+      if (t === 1) anim = null;
+    } else if (!saisi) {
+      if (vitesse.lengthSq() > 1e-8) { tourner(vitesse.x, vitesse.y); vitesse.multiplyScalar(0.94); }
+      if (auto) cube.quaternion.premultiply(qAxe(0, 1, 0, 0.006));
+    }
+    rendu.render(scene, camera);
+    requestAnimationFrame(image);
+  }
+  requestAnimationFrame(image);
+
+  window.Cube = { THREE, scene, camera, rendu, cube, autocollants, FACES, VUES, allerVers };
+})();
