@@ -48,21 +48,11 @@
     {% if c.message_acheteur %}<p class="pn-message">« {{ c.message_acheteur }} »</p>{% endif %}
 
     <section>
-      <h3>Adresse
-        {% if c.adresse_source == "ia" %}<span class="discret">· découpée par l'IA</span>
-        {% elif c.adresse_source == "manuel" %}<span class="discret">· corrigée à la main</span>{% endif %}</h3>
-      {# Texte exact renvoye par l'API Etsy, tel que l'IA le recoit : pour verifier le remplissage des champs. #}
-      <div class="pn-etsy" aria-label="Adresse renvoyée par l'API Etsy">
-        <b>Reçu de l'API Etsy</b>
-        <dl>
-          <dt>name</dt><dd>{{ c.etsy_nom }}</dd>
-          <dt>first_line</dt><dd>{{ c.etsy_ligne1 }}</dd>
-          <dt>second_line</dt><dd>{{ c.etsy_ligne2 or "—" }}</dd>
-          <dt>zip</dt><dd>{{ c.etsy_code_postal or "—" }}</dd>
-          <dt>city</dt><dd>{{ c.etsy_ville or "—" }}</dd>
-          {% if c.etsy_etat %}<dt>state</dt><dd>{{ c.etsy_etat }}</dd>{% endif %}
-          <dt>country_iso</dt><dd>{{ c.pays_iso }}</dd>
-        </dl>
+      <h3>Adresse{% if c.adresse_source == "manuel" %} <span class="discret">· corrigée à la main</span>{% endif %}</h3>
+      {# Adresse telle qu'Etsy la formate, pour la comparer aux champs remplis en dessous. #}
+      <div class="pn-etsy" aria-label="Adresse formatée par Etsy">
+        <b>Adresse formatée par Etsy</b>
+        <pre>{{ c.adresse_brute }}</pre>
       </div>
       <fieldset {% if fige %}disabled{% endif %}>
       <div class="pn-grille">
@@ -84,7 +74,6 @@
         <label>Téléphone<input name="telephone" value="{{ c.telephone }}"></label>
       </div>
       </fieldset>
-      <details><summary>Adresse formatée par Etsy</summary><pre>{{ c.adresse_brute }}</pre></details>
     </section>
 
     <section>

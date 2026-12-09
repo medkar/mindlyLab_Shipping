@@ -48,9 +48,9 @@ attendu = {900000001: "verifier", 900000002: "verifier", 900000003: "preparer", 
 assert {r: etape(r) for r in attendu} == attendu, {r: etape(r) for r in attendu}
 t = cl.get("/commandes").text
 assert "ESSAI" in t and "Lena" in t and "Programmer Puzzle Cube" in t
-# texte exact de l'API Etsy au-dessus des champs remplis
-assert "Reçu de l&#39;API Etsy" in t or "Reçu de l'API Etsy" in t
-assert "<dt>first_line</dt><dd>Voorbeeldstraat 7</dd>" in t and "<dt>name</dt><dd>ESSAI Lucas Peeters</dd>" in t, t[t.find("pn-etsy"):t.find("pn-etsy")+600]
+# adresse formatée par Etsy au-dessus des champs remplis, une seule fois par fiche
+assert "<pre>ESSAI Lucas Peeters\nVoorbeeldstraat 7\n2000 \nBE</pre>" in t, t[t.find("pn-etsy"):t.find("pn-etsy")+400]
+assert "Reçu de l" not in t and "découpée par l" not in t and "<summary>Adresse formatée" not in t
 v = cl.get("/commande/900000003/vue").text; assert '<b class="attend">3</b>' in v, v[:2000]
 assert "essai fictif : rien ne part" in cl.get("/commande/900000004/messages").text
 print("1 ok : une ou deux par colonne, avec une conversation")

@@ -46,7 +46,7 @@ for _ in range(50):
 print("appels IA", appels)
 assert sorted(appels)==[["1"],["2"],["3"],["4"],["6"],["7"]], appels   # US non analysee
 t=c.get("/commandes").text
-for s in ['value="Doe"','découpée par l','Doute test','Eircode absent','État ou province obligatoire','Analyse de l&#39;adresse en échec']:
+for s in ['value="Doe"','Adresse formatée par Etsy','Doute test','Eircode absent','État ou province obligatoire','Analyse de l&#39;adresse en échec']:
     assert s in t or s.replace("'", "&#39;") in t, s
 B=main.E.base
 form=dict(civilite="Madame",prenom="Jane",nom="Doe",societe="",numero_voie="1 Test St",batiment="Flat 2",complement="",code_postal="12345",commune="Testville",etat_province="",email="t@example.com",telephone="",service="colissimo_pro",poids_colis_kg="0.25",poids_net_douane_kg="0.25",valeur_articles="25.0",frais_port="6.0")
