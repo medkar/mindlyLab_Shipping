@@ -187,7 +187,7 @@ Choix de Mehdi : maquette B (liste + fiche en panneau à onglets) et création p
 
 - Idée de Mehdi : un thème tapé → dessin des 6 faces → aperçu sur un cube 3D → s'il valide, fichiers Cricut (JPG d'impression + PNG de découpe, même format que ses fichiers) et fiche produit. Pas de Gemini : les faces sont dessinées en SVG par Claude (texte exact, coloris calculés). Pas limité aux cubes scientifiques, polices libres.
 - Développé dans `atelier/` (voir `atelier/README.md`), jamais importé par `app/` tant que ce n'est pas au point : Mehdi utilise l'outil pendant ce temps.
-- Fait : gabarit mesuré, rendu, essai `molecules` (son modèle des groupes fonctionnels redessiné), aperçu 3D du cube (`atelier/apercu/cube.html`, couleurs unies, sans les dessins pour l'instant).
+- Fait : gabarit mesuré, rendu, essai `molecules` (son modèle des groupes fonctionnels redessiné), aperçu 3D du cube (`atelier/apercu/cube.html`) ; chaque essai donne `atelier/sorties/<nom>/apercu.html`, le cube avec son dessin, coloris au choix.
 
 ### À faire ensuite, évoqué par Mehdi
 

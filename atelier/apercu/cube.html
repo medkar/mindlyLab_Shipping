@@ -20,6 +20,8 @@
     border-radius: 8px; cursor: pointer; white-space: nowrap; }
   .barre button:hover { background: var(--bord); }
   .barre button[aria-pressed="true"] { background: var(--texte); color: var(--fond); }
+  #coloris:not([hidden]) { display: contents; }
+  #coloris:not([hidden])::after { content: ""; width: 1px; background: var(--bord); margin: 4px 2px; }
   .barre .sep { width: 1px; background: var(--bord); margin: 4px 2px; }
   .aide { position: fixed; top: 18px; right: 22px; text-align: right; font-size: 12px; opacity: .55; }
 </style>
@@ -33,6 +35,8 @@
   <button data-vue="dessus">Dessus</button>
   <button data-vue="dessous">Dessous</button>
   <span class="sep"></span>
+  <span class="sep"></span>
+  <span id="coloris" hidden></span>
   <button id="auto" aria-pressed="false">Rotation auto</button>
   <button id="fond">Fond sombre</button>
 </div>

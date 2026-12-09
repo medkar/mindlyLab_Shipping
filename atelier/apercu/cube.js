@@ -246,5 +246,58 @@
   }
   requestAnimationFrame(image);
 
-  window.Cube = { THREE, scene, camera, rendu, cube, autocollants, FACES, VUES, allerVers };
+  // ---------- Dessin posé sur les autocollants ----------
+  // donnees : { nom, feuilles: {coloris: image data:}, carres: {face: [ligne][col] = [x, y, l, h]} }
+  // (coordonnées des carrés en fraction de la feuille, voir rendu.apercu).
+  const textures = {};
+  function poserCouleurs(coloris) {
+    const tex = textures[coloris];
+    for (const f in autocollants) for (let l = 0; l < 3; l++) for (let c = 0; c < 3; c++) {
+      const a = autocollants[f][l][c], m = a.material;
+      if (m.map) m.map.dispose();
+      if (tex) {
+        const [x, y, w, h] = Cube.design.carres[f][l][c];
+        const t = tex.clone();
+        t.repeat.set(w, h);
+        t.offset.set(x, 1 - y - h);
+        t.needsUpdate = true;
+        m.map = t;
+        m.color.set("#ffffff");
+      } else {
+        m.map = null;
+        m.color.set(COULEURS[f]);
+      }
+      m.needsUpdate = true;
+    }
+    document.querySelectorAll("[data-coloris]").forEach(b =>
+      b.setAttribute("aria-pressed", b.dataset.coloris === coloris));
+  }
+
+  function poserDesign(donnees) {
+    Cube.design = donnees;
+    document.getElementById("soustitre").textContent = donnees.nom + " · modèle 57 mm";
+    const zone = document.getElementById("coloris");
+    const noms = Object.keys(donnees.feuilles);
+    let reste = noms.length;
+    noms.forEach(c => {
+      const img = new Image();
+      img.onload = () => {
+        const t = new THREE.Texture(img);
+        t.encoding = THREE.sRGBEncoding;
+        t.anisotropy = rendu.capabilities.getMaxAnisotropy();
+        t.needsUpdate = true;
+        textures[c] = t;
+        if (--reste === 0) poserCouleurs(noms[0]);
+      };
+      img.src = donnees.feuilles[c];
+      const b = document.createElement("button");
+      b.dataset.coloris = c;
+      b.textContent = c.charAt(0).toUpperCase() + c.slice(1);
+      b.addEventListener("click", () => poserCouleurs(c));
+      zone.appendChild(b);
+    });
+    zone.hidden = false;
+  }
+
+  window.Cube = { THREE, scene, camera, rendu, cube, autocollants, FACES, VUES, allerVers, poserDesign, poserCouleurs };
 })();

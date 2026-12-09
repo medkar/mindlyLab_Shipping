@@ -15,6 +15,9 @@ sans gêner l'outil. Il y sera branché quand il sera au point.
   palette classique de Mehdi, une face vue de face rend à peu près sa couleur ; glisser, molette, vues,
   rotation auto, fond clair/sombre. Couleurs unies pour l'instant ; chaque autocollant est repéré
   (`Cube.autocollants[face][ligne][col]`) et a ses coordonnées de texture prêtes pour la feuille.
+- Chaque essai écrit aussi `sorties/<nom>/apercu.html` (double-clic) : le cube 3D avec le dessin
+  posé sur les autocollants, boutons des coloris (classique, noir). Faces : blanc dessus, jaune dessous,
+  bleu devant, rouge à droite, vert derrière, orange à gauche (`rendu.FACES_CUBE`).
 - `essais/` : un fichier par essai, `python atelier/essais/<nom>.py` avec le Python du venv.
 - Sorties dans `atelier/sorties/<nom>/` (hors dépôt).
 

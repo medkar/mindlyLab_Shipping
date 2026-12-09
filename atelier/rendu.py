@@ -4,7 +4,9 @@ Un « dessin » est une fonction dessin(face, encre) qui renvoie le SVG d'une
 face (coordonnées de la feuille, voir gabarit.py). Le rendu pose le fond de
 chaque face, découpe le dessin aux 9 carrés arrondis et assemble la feuille.
 """
+import base64
 import io
+import json
 import os
 import re
 import sys
@@ -81,4 +83,41 @@ def enregistrer(dessin, nom, coloris=("classique", "noir")):
     im = Image.open(io.BytesIO(png(G.svg_gabarit())))
     im.save(dossier / "gabarit decoupe.png", dpi=(G.DPI, G.DPI))
     fichiers.append(dossier / "gabarit decoupe.png")
+    fichiers.append(apercu(dossier, coloris))
     return fichiers
+
+
+# Face de la feuille (0 à 5) → face du cube, chaque dessin posé à l'endroit
+# (voir apercu/cube.js pour le sens de chaque face). Blanc dessus, jaune dessous,
+# bleu devant, rouge à droite, vert derrière, orange à gauche.
+FACES_CUBE = ["U", "F", "L", "B", "D", "R"]
+LARGEUR_APERCU = 3000
+
+
+def apercu(dossier, coloris):
+    """Aperçu 3D du dessin : apercu.html (double-clic) + apercu.js (feuilles en image).
+
+    Les images sont dans un script et non en fichiers : Chrome refuse les images
+    locales dans une scène WebGL quand la page est ouverte en double-clic.
+    """
+    feuilles = {}
+    for c in coloris:
+        im = Image.open(dossier / f"{c}.jpg")
+        im = im.resize((LARGEUR_APERCU, round(LARGEUR_APERCU * G.HAUTEUR / G.LARGEUR)), Image.LANCZOS)
+        tampon = io.BytesIO()
+        im.save(tampon, "JPEG", quality=90)
+        feuilles[c] = "data:image/jpeg;base64," + base64.b64encode(tampon.getvalue()).decode()
+    carres = {}
+    for f in range(6):
+        carres[FACES_CUBE[f]] = [[[x / G.LARGEUR, y / G.HAUTEUR, l / G.LARGEUR, h / G.HAUTEUR]
+                                  for col in range(3) for (x, y, l, h) in [G.carre(f, col, ligne)]]
+                                 for ligne in range(3)]
+    donnees = {"nom": dossier.name, "feuilles": feuilles, "carres": carres}
+    (dossier / "apercu.js").write_text("Cube.poserDesign(" + json.dumps(donnees) + ");\n", encoding="utf-8")
+    page = (ICI / "apercu" / "cube.html").read_text(encoding="utf-8")
+    page = page.replace('src="../ressources/', 'src="../../ressources/')
+    page = page.replace('<script src="cube.js"></script>',
+                        '<script src="../../apercu/cube.js"></script>\n<script src="apercu.js"></script>')
+    chemin = dossier / "apercu.html"
+    chemin.write_text(page, encoding="utf-8")
+    return chemin
