@@ -1,9 +1,10 @@
-"""Photos des produits : une photo par combinaison (modele, autocollants, socle).
+"""Photos et noms des articles dans les commandes.
 
-Les photos sont dans le dossier `photos` a cote de l'outil, nommees `<cle>.jpg`
-(ou .jpeg, .png, .webp). On les depose depuis la page « Photos » ou directement
-dans le dossier. Rien n'est jamais supprime : une photo remplacee est deplacee
-dans `photos/archives`.
+Depuis le 9 decembre, la photo et le nom de chaque variante se choisissent dans la page Produits
+(onglet Photos, « Dans les commandes ») : copies dans `photos/fiches` (cle « f-<image_id> » ou
+« f-i-<horodatage> »). L'ancien module « Photos des produits » (une photo par combinaison modele,
+autocollants, socle, page /photos) est range dans archives/photos-produits-2026-12-09 ; sa table
+MODELES sert encore aux noms par defaut (« Physique noir ») et a reconnaitre le modele d'un article.
 """
 from __future__ import annotations
 

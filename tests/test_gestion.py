@@ -192,7 +192,8 @@ assert gestion.remplir_champs("Bonjour [prénom], suivi [n° de suivi]",{"préno
 # --- produits
 t=c.get("/produits").text; assert "Cube Code" in t and 'class="fp-bas">2<' in t and "29,90" in t, t[:3000]
 # --- pages existantes toujours servies
-for u in ("/photos","/essai","/diagnostic","/etat","/etat/gestion"): assert c.get(u).status_code==200, u
+for u in ("/essai","/diagnostic","/etat","/etat/gestion"): assert c.get(u).status_code==200, u
+assert c.get("/photos").status_code==404   # ancien module « Photos des produits » retire le 9 decembre
 # --- tri : un message qui n'appelle pas de reponse quitte « Sans reponse », sauf premier message
 def ia_tri(invite, dossier, modele="opus"):
     d=json.loads(invite.split("Données :\n",1)[1]); merci=any("Thank you" in m["texte"] for m in d["messages"])

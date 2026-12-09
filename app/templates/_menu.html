@@ -10,10 +10,11 @@
   <div class="pied">
     {% if derniere_recup %}<span>Etsy lu le {{ derniere_recup }}</span>{% endif %}
     <a href="/journal" class="{{ 'on' if menu == 'journal' }}">Journal</a>
-    <a href="/photos">Photos des produits</a>
     <a href="/essai">Tester l'analyse</a>
     <a href="/diagnostic">Diagnostic Etsy</a>
-    <a href="/redemarrer">Redémarrer l'outil</a>
-    <a href="/arreter" onclick="return confirm('Arrêter l’outil ? Pour le relancer : icône Mindly Lab.')">Arrêter l'outil</a>
+    <span class="pied-actions">
+      <a href="/redemarrer">Redémarrer l'outil</a>
+      <a href="/arreter" class="eteindre" title="Arrêter l'outil" aria-label="Arrêter l'outil" onclick="return confirm('Arrêter l’outil ? Pour le relancer : icône Mindly Lab.')"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></a>
+    </span>
   </div>
 </nav>

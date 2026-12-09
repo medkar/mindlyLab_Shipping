@@ -1407,42 +1407,15 @@ def diagnostic(request: Request, n: str = ""):
     return gabarits.TemplateResponse(request, "diagnostic.html", ctx)
 
 
-# ---------- photos des produits ----------
-@app.get("/photos", response_class=HTMLResponse)
-def page_photos(request: Request):
-    modeles = photos.toutes()
-    cases = [c for m in modeles for c in m["cases"]]
-    return gabarits.TemplateResponse(request, "photos.html", {
-        "modeles": modeles, "total": len(cases),
-        "presentes": sum(c["presente"] for c in cases),
-        "t": int(dt.datetime.now().timestamp()),
-    })
-
-
+# ---------- photos montrees dans les commandes ----------
+# Choisies dans la page Produits (onglet Photos), copiees dans photos/fiches (cle « f-… »).
+# L'ancien module « Photos des produits » (page /photos) est range dans archives/ depuis le 9 decembre.
 @app.get("/photo/{cle}")
 def photo(cle: str):
     p = photos.fichier(cle) if (cle.startswith("f-") or cle in photos.cles_valides()) else None
     if not p:
         return Response(status_code=404)
     return FileResponse(p, media_type=photos.TYPES[p.suffix.lower()], headers={"Cache-Control": "no-cache"})
-
-
-@app.put("/photo/{cle}")
-async def deposer_photo(cle: str, request: Request):
-    if cle not in photos.cles_valides():
-        return JSONResponse({"erreur": "Combinaison inconnue."}, status_code=404)
-    contenu = await request.body()
-    ext = photos.type_image(contenu)
-    if not ext:
-        return JSONResponse({"erreur": "Ce fichier n'est pas une image JPG, PNG ou WebP."}, status_code=400)
-    if len(contenu) > 30_000_000:
-        return JSONResponse({"erreur": "Image trop lourde (30 Mo maximum)."}, status_code=400)
-    try:
-        photos.enregistrer(cle, contenu, ext)
-    except OSError as e:
-        return JSONResponse({"erreur": f"Écriture impossible : {e}"}, status_code=500)
-    E.version += 1
-    return JSONResponse({"ok": True})
 
 
 # ---------- inventaire des produits et variantes (pour associer les photos) ----------

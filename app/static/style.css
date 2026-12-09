@@ -156,6 +156,9 @@ body.avec-menu { padding-left:212px; }
 .menu a b, .onglets a b { background:var(--orange); color:#fff; border-radius:999px; padding:1px 8px; font-size:12.5px; }
 .menu .pied { margin-top:auto; padding:12px 0 0; border-top:1px solid #33383f; font-size:12.5px; color:#a9b0ba; display:flex; flex-direction:column; gap:2px; }
 .menu .pied span { padding:0 12px 6px; } .menu .pied a { min-height:30px; color:#a9b0ba; font-weight:400; }
+.menu .pied .pied-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0; }
+.menu .pied .eteindre { width:34px; height:34px; min-height:0; padding:0; flex:none; display:flex; align-items:center; justify-content:center; border-radius:50%; border:1px solid #4a505a; color:#cfd4db; }
+.menu .pied .eteindre:hover, .menu .pied .eteindre:focus-visible { background:#b42318; border-color:#b42318; color:#fff; }
 @media (max-width:900px) { body.avec-menu { padding-left:0; } .menu { position:static; width:auto; flex-direction:row; flex-wrap:wrap; } .menu .pied { display:none; } }
 header .recherche { flex:1; max-width:520px; margin:0 20px; } header .recherche input { width:100%; }
 input[type=search], .barre-recherche input, .formulaire input[type=text], .formulaire select, textarea, .ligne input[type=text], .reponse select, .reponse input[type=text] { font:inherit; padding:9px 11px; border:1px solid #c9ced6; border-radius:8px; background:#fff; color:var(--texte); }
