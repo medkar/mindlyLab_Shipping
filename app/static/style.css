@@ -125,7 +125,7 @@ button[hidden] { display:none; }
 .grande-photo img { width:100%; height:100%; object-fit:cover; display:block; }
 .grande-photo.manquante { display:flex; align-items:center; justify-content:center; color:var(--discret); border-style:dashed; text-decoration:none; font-size:14px; max-height:150px; }
 .grande-photo .quantite { position:absolute; top:8px; left:8px; background:rgba(20,20,20,.78); color:#fff; font-weight:700; font-size:15px; padding:3px 10px; border-radius:999px; }
-.grande-photo .quantite.plusieurs { background:#c2410c; font-size:18px; }
+.grande-photo .quantite.plusieurs { background:#DC2626; font-size:18px; }
 .article .legende { margin:6px 0 0; font-size:13.5px; line-height:1.35; }
 .article .variantes { font-weight:600; }
 .total-cubes { margin:4px 0 10px; }
@@ -240,7 +240,8 @@ details summary { cursor:pointer; color:var(--discret); }
 .cc-photos .mini { position:relative; width:40px; height:40px; }
 .cc-photos img { width:40px; height:40px; object-fit:cover; border-radius:6px; }
 .cc-photos b, .pn-articles b { position:absolute; top:-6px; right:-6px; min-width:20px; height:20px; border-radius:10px; background:#1C1D1F; color:#fff; font-size:12px; display:flex; align-items:center; justify-content:center; border:2px solid #fff; }
-.cc-photos b.plusieurs, .pn-articles b.plusieurs { background:#C2410C; }
+/* Quantite superieure a 1 : rouge vif, pour ne pas la rater */
+.cc-photos b.plusieurs, .pn-articles b.plusieurs { background:#DC2626; }
 .cc-alerte { margin:0; font-size:13px; color:#8A3B12; font-weight:500; }
 .cc-rappel { margin:0; font-size:13px; font-weight:500; color:#1F4FBF; }
 .cc-rappel.r-boite { color:#6B4E00; }
@@ -303,7 +304,7 @@ body.prepa { margin:0; background:#F6F6F3; height:100vh; overflow:hidden; displa
 .pr-photo.grande { width:min(320px, 38vh); height:min(320px, 38vh); }
 .pr-photo img { width:100%; height:100%; object-fit:cover; border-radius:18px; }
 .pastille-qte { position:absolute; top:-16px; right:-16px; min-width:68px; height:68px; border-radius:34px; background:#1C1D1F; color:#fff; font-weight:800; font-size:32px; display:flex; align-items:center; justify-content:center; border:4px solid #fff; }
-.pastille-qte.plusieurs { background:#C2410C; }
+.pastille-qte.plusieurs { background:#DC2626; }
 .pr-libelle { font-size:19px; font-weight:600; text-align:center; }
 .pr-sorti { display:flex; align-items:center; gap:10px; font-size:16px; color:#5C5F66; }
 .pr-sorti input { width:26px; height:26px; }
