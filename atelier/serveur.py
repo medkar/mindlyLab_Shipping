@@ -218,6 +218,146 @@ def version_sorties(d):
     return int(a.stat().st_mtime) if a.exists() else 0
 
 
+# ---------- Gestion des projets : vignettes, renommer, dupliquer, corbeille ----------
+
+CORBEILLE = PROJETS / "_corbeille"            # projets supprimés, restaurables
+SESSIONS_CLAUDE = Path.home() / ".claude" / "projects"
+PLASTIQUE = {"noir": (10, 10, 11), "blanc": (233, 232, 228)}
+TAILLE_VIGNETTE = 240                         # pixels par face
+
+
+def dossier_corbeille(pid):
+    if not re.fullmatch(r"[\w-]+", pid):
+        raise HTTPException(404)
+    d = CORBEILLE / pid
+    if not (d / "conversation.json").exists():
+        raise HTTPException(404)
+    return d
+
+
+def dossier_session(chemin):
+    """Dossier où Claude Code range les sessions lancées depuis ce dossier de travail."""
+    return SESSIONS_CLAUDE / re.sub(r"[^A-Za-z0-9]", "-", str(chemin))
+
+
+def etat_rendu(d):
+    try:
+        return json.loads((d / "sorties" / "etat.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def resume_projet(d):
+    c = lire(d)
+    s = d / "sorties"
+    dates = [(d / "conversation.json").stat().st_mtime]
+    if (s / "apercu.js").exists():
+        dates.append((s / "apercu.js").stat().st_mtime)
+    modeles_vus = [m.get("modele") for m in c["messages"] if m.get("role") == "claude" and m.get("modele")]
+    return {"id": d.name, "titre": c.get("titre") or c.get("theme"), "theme": c.get("theme"),
+            "cree_le": c.get("cree_le"), "modifie_le": datetime.fromtimestamp(max(dates)).isoformat(timespec="seconds"),
+            "modele": modeles_vus[-1] if modeles_vus else c.get("modele"),
+            "echanges": sum(1 for m in c["messages"] if m.get("role") == "mehdi"),
+            "version": version_sorties(d), "cube": etat_rendu(d).get("cube") or "noir",
+            "en_cours": en_cours(d.name), "copie_de": c.get("copie_de"), "supprime_le": c.get("supprime_le")}
+
+
+def vignette(d):
+    """sorties/vignette.webp : les 6 faces côte à côte (ordre de la feuille : 0 dessus, 1 avant,
+    2 gauche, 3 arrière, 4 dessous, 5 droite), autocollants posés sur le plastique du cube.
+    Refaite quand la feuille d'impression est plus récente. None si pas encore de rendu."""
+    s = d / "sorties"
+    etat = etat_rendu(d)
+    jpg = None
+    for c in etat.get("coloris") or []:
+        if (s / f"{c}.jpg").exists():
+            jpg = s / f"{c}.jpg"
+            break
+    if jpg is None:
+        feuilles = sorted(s.glob("*.jpg"), key=lambda p: p.stat().st_mtime, reverse=True) if s.exists() else []
+        if not feuilles:
+            return None
+        jpg = feuilles[0]
+    cible = s / "vignette.webp"
+    if cible.exists() and cible.stat().st_mtime >= jpg.stat().st_mtime:
+        return cible
+    from PIL import Image
+    import gabarit as G
+    im = Image.open(jpg).convert("RGB")
+    masque = None
+    if (s / "gabarit decoupe.png").exists():
+        masque = Image.open(s / "gabarit decoupe.png").getchannel("A")
+        if masque.size != im.size:
+            masque = masque.resize(im.size)
+    plastique = PLASTIQUE.get(etat.get("cube"), PLASTIQUE["noir"])
+    t = TAILLE_VIGNETTE
+    marge = round(t * 0.05)
+    planche = Image.new("RGB", (6 * t, t), plastique)
+    for f in range(6):
+        x, y, l, h = G.cadre_face(f)
+        boite = (x, y, x + l, y + h)
+        face = im.crop(boite)
+        if masque is not None:
+            face = Image.composite(face, Image.new("RGB", face.size, plastique), masque.crop(boite))
+        planche.paste(face.resize((t - 2 * marge, t - 2 * marge), Image.LANCZOS), (f * t + marge, marge))
+    planche.save(cible, "WEBP", quality=88)
+    return cible
+
+
+def copier_session(ancien_dossier, nouveau_dossier, ancienne, nouvelle):
+    """Recopie la mémoire du designer (session Claude) pour un projet dupliqué : nouveau
+    dossier de travail et nouvel identifiant de session. False si rien à recopier."""
+    source = dossier_session(ancien_dossier) / f"{ancienne}.jsonl"
+    if not source.exists():
+        return False
+    texte = source.read_text(encoding="utf-8")
+    for a, b in ((json.dumps(str(ancien_dossier))[1:-1], json.dumps(str(nouveau_dossier))[1:-1]),
+                 (str(ancien_dossier).replace("\\", "/"), str(nouveau_dossier).replace("\\", "/")),
+                 (ancienne, nouvelle)):
+        texte = texte.replace(a, b)
+    cible = dossier_session(nouveau_dossier)
+    cible.mkdir(parents=True, exist_ok=True)
+    (cible / f"{nouvelle}.jsonl").write_text(texte, encoding="utf-8")
+    return True
+
+
+def dupliquer(d):
+    c = lire(d)
+    titre = (c.get("titre") or c.get("theme") or "cube") + " (copie)"
+    nouveau = PROJETS / ident(titre)
+    n = 2
+    while nouveau.exists():
+        nouveau = PROJETS / f"{ident(titre)}-{n}"
+        n += 1
+    shutil.copytree(d, nouveau)
+    # Le petit rendre.py pointe vers le rendu de l'atelier (pas vers le projet) : rien à changer.
+    session = str(uuid.uuid4())
+    garde = c.get("demarre") and copier_session(d, nouveau, c["session"], session)
+    c.update({"titre": titre, "session": session, "demarre": bool(garde), "copie_de": d.name,
+              "cree_le": datetime.now().isoformat(timespec="seconds")})
+    c.pop("supprime_le", None)
+    ecrire(nouveau, c)
+    return nouveau.name
+
+
+def place_libre(racine, pid):
+    cible, n = racine / pid, 2
+    while cible.exists():
+        cible = racine / f"{pid}-{n}"
+        n += 1
+    return cible
+
+
+def deplacer(d, racine):
+    """Déplace un projet (vers la corbeille ou retour). Même dossier de travail au retour :
+    la session du designer se retrouve."""
+    racine.mkdir(parents=True, exist_ok=True)
+    cible = place_libre(racine, d.name)
+    shutil.move(str(d), str(cible))
+    etats.pop(d.name, None)
+    return cible
+
+
 # ---------- Conversation avec Claude ----------
 
 def evenement(pid, **e):
@@ -348,6 +488,92 @@ def liste():
     return out
 
 
+@app.get("/cubes")
+def page_cubes():
+    return FileResponse(ICI / "interface" / "cubes.html")
+
+
+@app.get("/api/cubes")
+def cubes(corbeille: int = 0):
+    """Tous les projets, avec ce qu'il faut pour la page « Tous les cubes »."""
+    racine = CORBEILLE if corbeille else PROJETS
+    out = []
+    if racine.exists():
+        for d in racine.iterdir():
+            if d.is_dir() and (d / "conversation.json").exists():
+                try:
+                    out.append(resume_projet(d))
+                except (OSError, ValueError, KeyError):
+                    continue
+    nb_corbeille = sum(1 for d in CORBEILLE.iterdir() if (d / "conversation.json").exists()) if CORBEILLE.exists() else 0
+    return {"projets": out, "corbeille": nb_corbeille}
+
+
+@app.get("/api/projets/{pid}/vignette")
+def vignette_projet(pid: str, corbeille: int = 0):
+    v = vignette(dossier_corbeille(pid) if corbeille else dossier(pid))
+    if not v:
+        raise HTTPException(404)
+    return FileResponse(v, media_type="image/webp")
+
+
+@app.post("/api/projets/{pid}/renommer")
+async def renommer(pid: str, req: Request):
+    d = dossier(pid)
+    titre = " ".join(str((await req.json()).get("titre") or "").split())[:120]
+    if not titre:
+        raise HTTPException(400, "Nom vide")
+    with verrou:
+        c = lire(d)
+        c["titre"] = titre
+        ecrire(d, c)
+    return {"ok": True, "titre": titre}
+
+
+@app.post("/api/projets/{pid}/dupliquer")
+def route_dupliquer(pid: str):
+    d = dossier(pid)
+    if en_cours(pid):
+        raise HTTPException(409, "Le designer travaille sur ce cube : attends la fin pour le dupliquer.")
+    return {"id": dupliquer(d)}
+
+
+@app.post("/api/projets/{pid}/supprimer")
+def supprimer(pid: str):
+    d = dossier(pid)
+    if en_cours(pid):
+        raise HTTPException(409, "Le designer travaille sur ce cube : arrête-le d'abord.")
+    c = lire(d)
+    c["supprime_le"] = datetime.now().isoformat(timespec="seconds")
+    ecrire(d, c)
+    return {"ok": True, "id": deplacer(d, CORBEILLE).name}
+
+
+@app.post("/api/corbeille/{pid}/restaurer")
+def restaurer(pid: str):
+    d = dossier_corbeille(pid)
+    c = lire(d)
+    c.pop("supprime_le", None)
+    ecrire(d, c)
+    cible = deplacer(d, PROJETS)
+    if cible.name != pid and c.get("demarre"):
+        # Un autre projet a pris son nom entre-temps : la session suit le nouveau dossier.
+        copier_session(PROJETS / pid, cible, c["session"], c["session"])
+    return {"ok": True, "id": cible.name}
+
+
+@app.post("/api/corbeille/{pid}/effacer")
+def effacer(pid: str):
+    """Suppression définitive, demandée par Mehdi depuis la corbeille (avec confirmation)."""
+    d = dossier_corbeille(pid)
+
+    def forcer(fonction, chemin, _):
+        os.chmod(chemin, 0o700)
+        fonction(chemin)
+    shutil.rmtree(d, onerror=forcer)
+    return {"ok": True}
+
+
 @app.get("/api/modeles")
 def liste_modeles():
     return [{"nom": n, "libelle": l} for n, l in modeles()]
@@ -451,7 +677,7 @@ def apercu(pid: str):
     a = d / "sorties" / "apercu.html"
     if not a.exists():
         return HTMLResponse("<body style='font:15px Segoe UI;color:#888;display:grid;place-items:center;"
-                            "height:100vh;margin:0;background:#ecebe7'>L'aperçu apparaîtra après le premier rendu.</body>")
+                            "height:100vh;margin:0;background:#17181a'>L'aperçu apparaîtra après le premier rendu.</body>")
     # Servi sous /a/... pour que les chemins relatifs (three.js, cube.js) se résolvent.
     return HTMLResponse(f"<script>location.replace('/a/projets/{pid}/sorties/apercu.html?v={int(time.time())}')</script>")
 

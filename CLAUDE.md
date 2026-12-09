@@ -149,7 +149,7 @@ Maquettes retenues : https://claude.ai/artifact/VAbjnzL6j2DhCEByRvFqBH. Quatre c
 
 ### Produits : gestion des fiches (9 décembre, phase 1 sans IA)
 
-Choix de Mehdi : maquette B (liste + fiche en panneau à onglets) et création pas à pas. « Nouvelle fiche » propose deux voies : fiche classique (produit déjà là) et « nouveau produit avec l'IA » (grisée, à concevoir à la toute fin avec lui). Maquettes : artefact des 3 interfaces produits.
+Choix de Mehdi : maquette B (liste + fiche en panneau à onglets) et création pas à pas. « Nouvelle fiche » : fiche classique (produit déjà là). La voie « nouveau produit avec l'IA » a été retirée le 9 décembre au soir (Mehdi : externalisée dans l'atelier cubes) ; la page renvoie vers l'atelier. Maquettes : artefact des 3 interfaces produits.
 
 - Droits Etsy ajoutés (`etsy.DROITS`) : `listings_r listings_w listings_d`. **Mehdi doit se reconnecter** (`/connexion`) : sans cela Etsy répond 403 et la page Produits reste vide (bandeau qui le dit). `etsy.droits_manquants()`.
 - `catalogue.py` : table `fiches` (copie brute Etsy `brut` + modifications locales `modifs`). Une modification égale à la valeur Etsy est retirée. Relire Etsy garde les modifications ; une annonce disparue d'Etsy est retirée sauf si elle a des modifications. Validation (`problemes`) : titre 140 caractères, 13 tags de 20 caractères, 20 photos, prix, quantité, etc.
@@ -196,11 +196,12 @@ Choix de Mehdi : maquette B (liste + fiche en panneau à onglets) et création p
 - Modèle au choix dans la page (`atelier/modeles.txt`, Fable par défaut, « Autre… »), fichiers de référence joignables, faces en grand pour la relecture. Corrigé au passage : après un deuxième message, la page ne voyait ni la réponse ni la fin (liste d'événements remise à zéro côté serveur).
 - Les 10 cubes d'essai du pré-prompt (`projets/*essai*`) ont été copiés du banc d'essai (hors dépôt) avec leur session Claude.
 - Bouton « Atelier cubes » dans le menu de l'outil (sous Produits, choix de Mehdi : pas d'intégration dans l'app) : `GET /atelier` (`app/atelier.py`) démarre l'atelier s'il ne répond pas sur 8770 (processus à part, sans fenêtre, journal `%LOCALAPPDATA%\mindly-expeditions\atelier.log`), puis l'ouvre dans un nouvel onglet. L'atelier continue de tourner si l'outil redémarre ou s'arrête. Essayé le 9 décembre : démarrage en 3 s depuis l'outil.
+- Gestion des cubes (9 décembre au soir) : page « Tous les cubes » de l'atelier (`/cubes`) avec un aperçu 3D de chaque cube, recherche, renommer, dupliquer (avec la mémoire du designer), supprimer (corbeille `projets/_corbeille/`, restaurable ; suppression définitive seulement depuis la corbeille, confirmée par Mehdi). Aperçu 3D sur fond sombre par défaut. La création « nouveau produit avec l'IA » est retirée de Produits : elle passe par l'atelier.
 - Piste évoquée par Mehdi : imprimante UV (xTool O1 Omni, fluo possible sur la version à deux têtes) pour imprimer directement sur les cubes, gabarits imprimés en 3D, encre jusqu'à 2 € par cube acceptable. Il faudrait alors sortir 6 images de faces au lieu de la feuille d'autocollants.
 
 ### À faire ensuite, évoqué par Mehdi
 
-- Produits phase 2 : création d'un nouveau produit avec l'IA (pitch d'une idée → fiche), assistance IA dans l'onglet « IA » de la fiche. À concevoir avec Mehdi.
+- Produits phase 2 : assistance IA dans l'onglet « IA » de la fiche (toujours grisé). À concevoir avec Mehdi. La création d'un produit par l'IA passe par l'atelier.
 - Définir avec lui les cas de réponses types (trois de départ : papier cadeau, où est mon colis, remerciement).
 - À archiver par Mehdi : la conversation d'essai « ESSAI fictif (à archiver) » dans Messages.
 

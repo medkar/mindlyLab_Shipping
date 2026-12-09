@@ -28,6 +28,15 @@ noir et blanc se vendent le mieux) ; cube noir ou cube blanc, choisi par le desi
   `apercu-plat.png` et `face-0.png` à `face-5.png` (chaque face en grand), avec du gris entre les autocollants
   (la feuille d'impression reste blanche). Polices : Windows, polices installées pour l'utilisateur, `ressources/polices/`.
 - `projets/<id>/` (hors dépôt) : `design.py`, `conversation.json`, `sorties/`.
+- Page « Tous les cubes » (`/cubes`, bouton en haut du chat ; `interface/cubes.html`, `cubes.js`) : un petit cube
+  en 3D CSS par projet (tourne au survol), fait de `sorties/vignette.webp` (les 6 faces côte à côte sur le plastique,
+  refaite par le serveur quand la feuille est plus récente). Recherche, tri, ouvrir (`/?p=<id>`), renommer, dupliquer
+  (dossier copié, et la session du designer recopiée sous un nouvel identifiant, chemins réécrits : la copie garde la
+  mémoire des échanges), fichiers, supprimer. Supprimer = déplacer dans `projets/_corbeille/` (« Annuler » quelques
+  secondes, puis « Restaurer » depuis la corbeille) ; « Supprimer définitivement » seulement depuis la corbeille, avec
+  confirmation. Dupliquer et supprimer sont refusés pendant que le designer travaille.
+- Aperçu 3D : fond sombre par défaut (choix de Mehdi, 9 décembre), posé par `cube.js` : vaut aussi pour les
+  aperçus rendus avant.
 
 Génération de cubes à partir d'un thème : dessin des 6 faces en SVG, puis fichiers
 de fabrication pour la Cricut (JPG d'impression + PNG de découpe), plus tard aperçu

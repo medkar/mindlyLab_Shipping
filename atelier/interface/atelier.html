@@ -15,7 +15,9 @@
   .tete { padding: 14px 16px; border-bottom: 1px solid var(--bord); display: flex; gap: 8px; align-items: center; }
   .tete h1 { font-size: 15px; margin: 0; font-weight: 650; white-space: nowrap; }
   .tete select { flex: 1; min-width: 0; max-width: none; }
-  .tete button { white-space: nowrap; }
+  .tete button, .tete .bouton { white-space: nowrap; }
+  a.bouton { border: 1px solid var(--bord); background: #fff; border-radius: 8px; padding: 6px 12px; color: inherit; text-decoration: none; }
+  a.bouton:hover { background: #f2f1ee; }
   select, button, textarea, input { font: inherit; color: inherit; }
   select { max-width: 200px; padding: 5px 8px; border: 1px solid var(--bord); border-radius: 8px; background: #fff; }
   button { border: 1px solid var(--bord); background: #fff; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
@@ -83,7 +85,7 @@
 <div class="appli">
   <aside>
     <div class="tete">
-      <h1>Atelier cubes</h1>
+      <a class="bouton" href="/cubes" title="Tous les cubes : aperçus, renommer, dupliquer, supprimer">Tous les cubes</a>
       <select id="projets" title="Cubes en cours"></select>
       <button class="principal" id="nouveau">Nouveau cube</button>
     </div>

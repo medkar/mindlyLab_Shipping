@@ -98,6 +98,11 @@
     const cible = selection || localStorage.getItem("atelier-projet");
     if (cible && l.some(p => p.id === cible)) choix.value = cible;
     if (choix.value) ouvrir(choix.value);
+    else if (pid) {           // plus aucun cube (tous supprimés)
+      pid = null; if (flux) flux.close();
+      fil.innerHTML = `<div class="vide">Donne un thème au designer avec « Nouveau cube ».</div>`;
+      occupe(false); afficherVue();
+    }
   }
 
   async function ouvrir(id) {
@@ -157,6 +162,17 @@
   }
 
   choix.addEventListener("change", () => choix.value && ouvrir(choix.value));
+
+  // Retour sur l'onglet après « Tous les cubes » (renommé, dupliqué, supprimé ailleurs) :
+  // la liste est remise à jour ; le cube ouvert n'est rouvert que s'il a disparu.
+  document.addEventListener("visibilitychange", async () => {
+    if (document.hidden) return;
+    const l = await (await fetch("/api/projets")).json();
+    if (pid && !l.some(p => p.id === pid)) { liste(); return; }
+    choix.innerHTML = l.length ? l.map(p => `<option value="${p.id}">${echapper(p.titre)}</option>`).join("")
+      : `<option value="">Aucun cube</option>`;
+    if (pid) choix.value = pid;
+  });
 
   // ---------- Envoi ----------
   async function envoi() {
@@ -266,5 +282,11 @@
     await liste(id);
   });
 
-  chargerModeles().then(() => liste());
+  // Arrivée depuis « Tous les cubes » : ?p=<cube> ouvre ce cube, ?nouveau=1 la fenêtre de création.
+  const demande = new URLSearchParams(location.search);
+  if (demande.has("p") || demande.has("nouveau")) history.replaceState(null, "", "/");
+  chargerModeles().then(() => {
+    liste(demande.get("p"));
+    if (demande.has("nouveau")) $("nouveau").click();
+  });
 })();

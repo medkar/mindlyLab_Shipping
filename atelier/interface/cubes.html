@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tous les cubes · Atelier Mindly Lab</title>
+<link rel="icon" href="/a/interface/mindly.ico">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --fond: #141517; --carte: #1d1e21; --carte2: #26272b; --texte: #eceae6; --doux: #8d8b86;
+    --bord: rgba(255,255,255,.08); --accent: #eceae6; --danger: #ff8a7a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--fond); color: var(--texte);
+    font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+  select, button, input { font: inherit; color: inherit; }
+  button, .bouton { border: 1px solid var(--bord); background: var(--carte2); border-radius: 8px; padding: 6px 12px;
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--texte); }
+  button:hover, .bouton:hover { background: #313237; }
+  .principal, a.principal { background: var(--accent); color: #141517; border-color: var(--accent); font-weight: 600; }
+  .principal:hover { background: #fff; }
+  button[aria-pressed="true"] { background: var(--accent); color: #141517; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; align-items: center; padding: 14px 24px;
+    background: rgba(20,21,23,.9); backdrop-filter: blur(10px); border-bottom: 1px solid var(--bord); }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; font-weight: 650; }
+  header .espace { flex: 1; }
+  input[type=search], select { background: var(--carte); border: 1px solid var(--bord); border-radius: 8px; padding: 6px 10px; outline: none; }
+  input[type=search] { width: 240px; }
+  input:focus { border-color: #666; }
+  main { padding: 24px; }
+  .info { color: var(--doux); margin: 0 0 18px; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+  .carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; overflow: hidden;
+    display: flex; flex-direction: column; transition: border-color .15s; }
+  .carte:hover { border-color: rgba(255,255,255,.18); }
+  .vitrine { height: 200px; display: grid; place-items: center; cursor: pointer; perspective: 700px;
+    background: radial-gradient(circle at 50% 45%, #34353a 0%, #1d1e21 70%); position: relative; }
+  .corbeille .vitrine { cursor: default; filter: grayscale(.6) brightness(.8); }
+  .sans-rendu { color: var(--doux); font-size: 13px; }
+  /* Cube en CSS 3D : chaque face est une tranche de la vignette (6 faces côte à côte). */
+  .cube { --c: 104px; width: var(--c); height: var(--c); position: relative; transform-style: preserve-3d;
+    transform: rotateX(-27deg) rotateY(-42deg); transition: transform .6s cubic-bezier(.2,.8,.2,1); }
+  .carte:not(.corbeille) .vitrine:hover .cube { animation: tourne 6s linear infinite; }
+  @keyframes tourne { from { transform: rotateX(-27deg) rotateY(-42deg); } to { transform: rotateX(-27deg) rotateY(318deg); } }
+  .cube i { position: absolute; inset: 0; background-size: 600% 100%; border-radius: 6px; backface-visibility: hidden; }
+  .cube .f0 { background-position: 0% 0; transform: rotateX(90deg) translateZ(calc(var(--c) / 2)); filter: brightness(1.12); }
+  .cube .f1 { background-position: 20% 0; transform: translateZ(calc(var(--c) / 2)); }
+  .cube .f2 { background-position: 40% 0; transform: rotateY(-90deg) translateZ(calc(var(--c) / 2)); filter: brightness(.8); }
+  .cube .f3 { background-position: 60% 0; transform: rotateY(180deg) translateZ(calc(var(--c) / 2)); filter: brightness(.7); }
+  .cube .f4 { background-position: 80% 0; transform: rotateX(-90deg) translateZ(calc(var(--c) / 2)); filter: brightness(.6); }
+  .cube .f5 { background-position: 100% 0; transform: rotateY(90deg) translateZ(calc(var(--c) / 2)); filter: brightness(.82); }
+  .cube.noir i { box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+  .badge { position: absolute; top: 10px; left: 10px; font-size: 11.5px; padding: 2px 8px; border-radius: 99px;
+    background: rgba(0,0,0,.45); color: var(--texte); display: flex; align-items: center; gap: 6px; }
+  .badge i { width: 7px; height: 7px; border-radius: 50%; background: #7bd88f; animation: pulse 1s infinite alternate; }
+  @keyframes pulse { to { opacity: .25; } }
+  .corps { padding: 12px 14px 4px; flex: 1; }
+  .titre { font-weight: 600; font-size: 14.5px; margin: 0; cursor: pointer; overflow-wrap: anywhere; }
+  .titre:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .titre input { width: 100%; background: var(--carte2); border: 1px solid #666; border-radius: 6px; padding: 3px 6px; font-weight: 600; outline: none; }
+  .meta { color: var(--doux); font-size: 12.5px; margin-top: 3px; }
+  .actions { display: flex; gap: 2px; padding: 6px 8px 10px; flex-wrap: wrap; }
+  .actions button { background: none; border: 0; padding: 4px 8px; font-size: 12.5px; color: var(--doux); }
+  .actions button:hover { background: var(--carte2); color: var(--texte); }
+  .actions button.danger:hover { color: var(--danger); }
+  .actions button:disabled { opacity: .35; cursor: default; background: none; color: var(--doux); }
+  .vide { color: var(--doux); text-align: center; padding: 80px 20px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #2d2e33; border: 1px solid var(--bord);
+    border-radius: 10px; padding: 10px 14px; display: flex; gap: 14px; align-items: center; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+  .toast button { padding: 3px 10px; }
+  .toast[hidden] { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Tous les cubes</h1>
+  <input type="search" id="recherche" placeholder="Chercher un cube" autocomplete="off">
+  <select id="tri" title="Ordre">
+    <option value="modifie">Modifiés récemment</option>
+    <option value="cree">Créés récemment</option>
+    <option value="nom">Par nom</option>
+  </select>
+  <span class="espace"></span>
+  <button id="voirCorbeille" aria-pressed="false" title="Cubes supprimés, restaurables">Corbeille</button>
+  <a class="bouton" href="/">Retour au chat</a>
+  <a class="bouton principal" href="/?nouveau=1">Nouveau cube</a>
+</header>
+<main>
+  <p class="info" id="info"></p>
+  <div class="grille" id="grille"></div>
+</main>
+<div class="toast" id="toast" hidden><span id="toastTexte"></span><button id="toastAnnuler">Annuler</button></div>
+<script src="/a/interface/cubes.js"></script>
+</body>
+</html>

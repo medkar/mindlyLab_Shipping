@@ -451,7 +451,7 @@ form.consignes h3 { margin:0 0 8px; font-size:14px; }
 .fp-problemes { margin:0; padding:10px 14px 10px 30px; background:#fdf0e7; border-radius:8px; color:#7c2d12; font-size:13.5px; }
 .fp-pied { display:flex; flex-wrap:wrap; gap:8px; align-items:center; border-top:1px solid #efede8; padding-top:12px; }
 .fp-pied form { margin:0; } .fp-statut { flex:1 1 100%; font-size:13px; color:var(--discret); }
-.fp-choix { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:18px; max-width:1000px; }
+.fp-choix { display:grid; grid-template-columns:minmax(0, 1fr); gap:18px; max-width:560px; }
 .fp-option { display:flex; flex-direction:column; gap:10px; } .fp-option form { display:flex; flex-direction:column; gap:10px; align-items:flex-start; }
 .fp-option .fp-champ { width:100%; } .fp-grise { opacity:.6; } .fp-grise .fp-ia { margin-left:8px; }
 .fp-creation { display:flex; flex-direction:column; gap:16px; }

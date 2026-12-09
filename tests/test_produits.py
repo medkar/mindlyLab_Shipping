@@ -200,7 +200,7 @@ print("6 ok : désactiver et remettre en vente")
 
 # 7. Creation pas a pas sur le modele de la fiche 1001
 t = cl.get("/produits/nouvelle").text
-assert "J'ai déjà le produit" in t and "IA · bientôt" in t and "disabled>Bientôt" in t
+assert "J'ai déjà le produit" in t and "IA · bientôt" not in t and 'href="/atelier"' in t
 r = poster("/produits/nouvelle", modele=str(f1))
 assert r.status_code == 303 and "/produits/creer/" in r.headers["location"]
 fn = int(r.headers["location"].split("/")[3].split("?")[0])

@@ -227,11 +227,19 @@
     auto = !auto; boutonAuto.setAttribute("aria-pressed", auto);
   });
   const boutonFond = document.getElementById("fond");
-  boutonFond.addEventListener("click", () => {
-    const sombre = document.body.classList.toggle("sombre");
+  function poserFond(sombre) {
+    document.body.classList.toggle("sombre", sombre);
     boutonFond.textContent = sombre ? "Fond clair" : "Fond sombre";
     sol.material.opacity = sombre ? 0.5 : 0.22;
-  });
+  }
+  boutonFond.addEventListener("click", () => poserFond(!document.body.classList.contains("sombre")));
+  // Fond sombre par défaut (choix de Mehdi, 9 décembre). Posé ici aussi pour les aperçus
+  // rendus avant ce choix (leur apercu.html est une copie de l'ancien cube.html), sans
+  // l'animation du fond clair vers le sombre à l'ouverture.
+  document.body.style.transition = "none";
+  poserFond(true);
+  void document.body.offsetHeight;
+  document.body.style.transition = "";
 
   // ---------- Boucle ----------
   function taille() {
