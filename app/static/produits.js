@@ -53,8 +53,34 @@
     ev.preventDefault();
     const corps = new URLSearchParams(new FormData(f));
     if (ev.submitter && ev.submitter.name) corps.set(ev.submitter.name, ev.submitter.value);
+    const pc = ev.submitter && ev.submitter.closest(".fp-pc-ligne");
+    if (pc) { choisirPhotoCommande(pc, ev.submitter, f.getAttribute("action"), corps); return; }
     try { await fetch(f.getAttribute("action"), { method: "POST", body: corps }); } catch (err) {}
   });
+
+  // Photo des commandes : la selection s'affiche des le clic ; l'enregistrement (et la copie de la
+  // photo depuis Etsy, qui peut prendre quelques secondes) suit en arriere-plan, dans l'ordre des clics.
+  let filePc = Promise.resolve();
+  function choisirPhotoCommande(ligne, bouton, url, corps) {
+    const avant = ligne.querySelector(".fp-pc-img.on");
+    const marquer = b => ligne.querySelectorAll(".fp-pc-img").forEach(x => {
+      x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false");
+    });
+    const choisie = bouton.classList.contains("fp-pc-img") ? bouton : null;
+    marquer(choisie);
+    const etat = ligne.querySelector(".fp-pc-nom small");
+    const texteAvant = etat ? etat.textContent : "";
+    if (etat && choisie) { etat.textContent = "photo choisie"; etat.classList.remove("fp-pc-sans"); }
+    filePc = filePc.then(async () => {
+      let d;
+      try { d = await (await fetch(url, { method: "POST", body: corps })).json(); }
+      catch (err) { d = { erreur: "Non enregistré : l'outil ne répond pas." }; }
+      if (!d.ok) {
+        marquer(avant); if (etat) etat.textContent = texteAvant;
+        statut(d.erreur || "Photo non enregistrée.");
+      }
+    });
+  }
 
   // Photos : bouton ou glisser-deposer, envoyees une par une dans l'outil
   async function envoyer(url, fichiers) {
