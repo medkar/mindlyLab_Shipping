@@ -73,7 +73,7 @@ def liaison(a, b, ordre, encre):
         for k in decalages)
 
 
-def dessin(face, encre):
+def dessin(face, encre, fond=None):
     m = MOLECULES[face]
     pos = {k: G.centre(face, c, l) for k, (c, l, _) in m["atomes"].items()}
     parts = [liaison(pos[a], pos[b], o, encre) for a, b, o in m["liaisons"]]
