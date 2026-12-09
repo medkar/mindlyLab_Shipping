@@ -122,10 +122,10 @@
       <td class="fp-pc-produit" title="{{ pc.produit }}"><span>{{ pc.produit }}</span></td>
       <td>{{ l.variation or "—" }}</td>
       {% if pc.socle %}<td>{{ l.socle or "—" }}</td>{% endif %}
-      <td><input type="text" name="pc_nom" maxlength="60" value="{{ l.nom }}" placeholder="ex. Physique noir socle blanc" aria-label="Nom dans les commandes ({{ l.libelle }})"></td>
+      <td><input type="text" name="pc_nom" maxlength="60" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore="true" data-form-type="other" value="{{ l.nom }}" placeholder="ex. Physique noir socle blanc" aria-label="Nom dans les commandes ({{ l.libelle }})"></td>
       <td><div class="fp-pc-photo">
-        <span class="fp-pc-vignette">{% if l.photo %}<img src="/photo/{{ l.photo }}" alt="">{% else %}<span class="fp-pc-vide">aucune</span>{% endif %}</span>
-        <span class="fp-pc-actions"><button type="button" class="secondaire" data-pc-choisir>Choisir une photo</button>{% if l.source == "ancienne" %}<small>ancien module</small>{% endif %}</span>
+        <button type="button" class="fp-pc-vignette" data-pc-choisir title="Choisir la photo ({{ l.libelle }})" aria-label="Choisir la photo ({{ l.libelle }})">{% if l.photo %}<img src="/photo/{{ l.photo }}" alt="">{% else %}<span class="fp-pc-vide">choisir</span>{% endif %}</button>
+        {% if l.source == "ancienne" %}<small>ancien module</small>{% endif %}
       </div></td>
     </tr>
     {% endfor %}

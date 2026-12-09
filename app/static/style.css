@@ -470,12 +470,13 @@ form.consignes h3 { margin:0 0 8px; font-size:14px; }
 .fp-pc-table { width:100%; border-collapse:collapse; font-size:13.5px; table-layout:fixed; }
 .fp-pc-table th { text-align:left; font-size:12px; color:var(--discret); font-weight:600; padding:4px 6px; }
 .fp-pc-table td { padding:6px; border-top:1px solid #e5e2da; vertical-align:middle; }
-.fp-pc-table th:nth-child(1) { width:16%; } .fp-pc-table th:nth-last-child(2) { width:36%; } .fp-pc-table th:last-child { width:126px; }
+.fp-pc-table th:nth-child(1) { width:16%; } .fp-pc-table th:nth-last-child(2) { width:36%; } .fp-pc-table th:last-child { width:76px; }
 .fp-pc-produit { color:var(--discret); font-size:12.5px; } .fp-pc-produit span { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
 .fp-pc-table input[name=pc_nom] { width:100%; box-sizing:border-box; font:inherit; font-size:13px; padding:6px; border:1px solid #d6d4cd; border-radius:8px; background:#fff; }
 .fp-pc-photo { display:flex; flex-direction:column; gap:4px; align-items:flex-start; }
-.fp-pc-vignette { flex:none; width:48px; height:48px; border-radius:6px; overflow:hidden; background:#f0eee8; display:flex; align-items:center; justify-content:center; }
-.fp-pc-vignette img { width:100%; height:100%; object-fit:cover; } .fp-pc-vide { font-size:11px; color:#b42318; }
+.fp-pc-vignette { flex:none; width:56px; height:56px; padding:0; border:2px solid transparent; border-radius:8px; overflow:hidden; background:#f0eee8; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+.fp-pc-vignette:hover, .fp-pc-vignette:focus-visible { border-color:#111; } .fp-pc-photo small { font-size:11px; color:var(--discret); }
+.fp-pc-vignette img { width:100%; height:100%; object-fit:cover; } .fp-pc-vide { font-size:11px; color:#b42318; text-decoration:underline; }
 .fp-pc-actions { display:flex; flex-direction:column; gap:2px; align-items:flex-start; } .fp-pc-actions button { padding:4px 8px; font-size:12px; white-space:nowrap; }
 .fp-pc-actions small { font-size:11px; color:var(--discret); }
 .fp-pc-dialog { border:none; border-radius:14px; padding:0; max-width:620px; width:calc(100% - 40px); box-shadow:0 20px 60px rgba(0,0,0,.25); }

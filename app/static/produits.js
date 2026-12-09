@@ -74,9 +74,9 @@
     const l = lignePc(combo), v = l && l.querySelector(".fp-pc-vignette");
     if (!v) return "";
     const avant = v.innerHTML;
-    v.innerHTML = src ? '<img alt="">' : '<span class="fp-pc-vide">aucune</span>';
+    v.innerHTML = src ? '<img alt="">' : '<span class="fp-pc-vide">choisir</span>';
     if (src) v.querySelector("img").src = src;
-    const m = l.querySelector(".fp-pc-actions small");
+    const m = l.querySelector(".fp-pc-photo small");
     if (m) m.remove();
     return avant;
   }
