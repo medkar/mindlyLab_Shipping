@@ -19,7 +19,8 @@
 {% if message %}<p class="bandeau ok">{{ message }}</p>{% endif %}
 {% if erreur %}<p class="bandeau ko">{{ erreur }}</p>{% endif %}
 <div id="bandeau-travail" data-vivant>{% if travail_en_cours %}<p class="bandeau info">Travail en cours en arrière-plan, la page se met à jour toute seule.</p>{% endif %}</div>
-{# Page « vivante » (Aujourd'hui) : tout le corps est remplace en direct. Sinon, seuls le menu et ce bandeau. #}
+{# Page « vivante » (Aujourd'hui, Messages, Historique, Factures...) : tout le corps est remplace en direct,
+   saisies en cours gardees. Sinon (formulaires d'annulation et de facture), seuls le menu et ce bandeau. #}
 <div id="corps" {% if vivante %}data-vivant{% endif %}>{% block corps %}{% endblock %}</div>
 </main>
 <script src="/static/vivant.js?v={{ v }}"></script>
@@ -38,26 +39,15 @@
     }
     if (vueRid !== null) await rafraichirVue();
   });
-  {% if not vivante %}
-  // Autres pages (Messages, Factures...) : rechargement complet quand un travail de fond a avance,
-  // sauf texte en cours de saisie ou fiche ouverte (en attendant leur mise a jour en direct).
-  let version = {{ version }}, saisie = false;
-  document.addEventListener("input", () => { saisie = true; });
-  async function suivre() {
-    try {
-      const e = await (await fetch("/etat/gestion", { cache: "no-store" })).json();
-      if (e.version !== version && !saisie && vueRid === null) { location.reload(); return; }
-    } catch (x) {}
-    setTimeout(suivre, 4000);
-  }
-  setTimeout(suivre, 4000);
-  {% endif %}
   // Boutons « Traduire » : affichent ou masquent la traduction placee juste apres.
-  document.querySelectorAll("[data-traduire]").forEach(b => b.addEventListener("click", () => {
-    const cible = document.getElementById(b.dataset.traduire);
+  // Ecouteur pose sur le document : il vaut aussi pour les boutons arrives par une mise a jour en direct.
+  document.addEventListener("click", ev => {
+    const b = ev.target.closest("[data-traduire]");
+    const cible = b && document.getElementById(b.dataset.traduire);
+    if (!cible) return;
     cible.hidden = !cible.hidden;
     b.textContent = cible.hidden ? "Traduire" : "Masquer la traduction";
-  }));
+  });
 
   // ----- Fiche d'une commande en surimpression, pour tous les liens de commande -----
   // Liens reconnus : /commandes/historique?...&rid=N et /commandes#cN. Ctrl+clic ouvre toujours la page.

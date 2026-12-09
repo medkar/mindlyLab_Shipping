@@ -69,9 +69,26 @@ m = cl.get("/menu?entree=messages").text
 assert m.lstrip().startswith("{") is False and 'id="menu" data-vivant' in m and '<a href="/messages" class="on">' in m
 assert re.search(r'<a href="/commandes" class=""><span>Commandes</span><b>2</b>', m), m
 assert cl.get("/etat/bandeau").text == '<div id="bandeau-travail" data-vivant></div>'
-f = cl.get("/factures").text
-assert '<div id="corps" >' in f and "const pageVivante = false" in f and "/etat/gestion" in f and 'Vivant.ecouter("' in f
-print("2 bis ok : Aujourd'hui, menu et autres pages")
+main.E.message = "Bandeau à garder"
+for chemin in ("/factures", "/messages", "/commandes/historique", "/reponses", "/produits"):
+    f = cl.get(chemin + "?partiel=1").text
+    assert '<div id="corps" data-vivant>' in f and "const pageVivante = true" in f and "/etat/gestion" not in f, chemin
+assert main.E.message == "Bandeau à garder", "aucune page partielle ne consomme le bandeau"
+f = cl.get("/commande/401/annuler").text
+assert '<div id="corps" >' in f and "const pageVivante = false" in f and "/etat/gestion" not in f and 'Vivant.ecouter("' in f
+# Produits : la version partielle ne relit pas Etsy, meme avec relire=1
+appels = []
+ancien_get = etsy.Etsy._get
+etsy.Etsy._get = lambda self, chemin, params=None: (appels.append(chemin), ancien_get(self, chemin, params))[1]
+cl.get("/produits?partiel=1&relire=1")
+assert not appels, appels
+etsy.Etsy._get = ancien_get
+# Reponses types : le resultat d'un essai reste affiche pendant les mises a jour en direct
+main.E.essai_type = {"message": "Message test essai", "type": None, "langue": "en", "reponse": "Reponse test essai", "reponse_fr": ""}
+assert "Reponse test essai" in cl.get("/reponses").text
+assert "Reponse test essai" in cl.get("/reponses?partiel=1").text
+assert "Reponse test essai" not in cl.get("/reponses").text
+print("2 bis ok : Aujourd'hui, menu, Messages, Historique, Factures, Réponses, Produits")
 
 # 3. Vrai serveur : le flux d'evenements envoie la signature, puis la nouvelle apres un changement ;
 #    le fil de surveillance reporte un numero Coliship arrive apres coup, sans que la page soit demandee

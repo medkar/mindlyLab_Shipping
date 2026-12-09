@@ -929,7 +929,7 @@ def installer(M) -> None:
         # La fiche d'une commande s'ouvre en surimpression (/commande/{rid}/vue, script de _cadre.html)
         return page(request, "historique.html", "commandes", onglet=onglet, q=q, lignes=visibles[:200], total=len(visibles),
                     nb=nb, ailleurs=ailleurs, vue_rid=rid, en_cours=etat["historique_en_cours"],
-                    historique_le=etat["historique_le"])
+                    historique_le=etat["historique_le"], vivante=True)
 
     @app.get("/commande/{rid}/vue", response_class=HTMLResponse)
     def vue_commande(request: Request, rid: int):
@@ -1046,7 +1046,7 @@ def installer(M) -> None:
             return retour("/commandes")
         m = mg()
         # Conversations en attente jamais triees (relevees avant l'ajout du tri) : on les fait trier une fois.
-        for x in m._tous("SELECT id FROM conversations WHERE statut='a_repondre' AND appelle_reponse IS NULL AND erreur_analyse IS NULL"):
+        for x in [] if request.query_params.get("partiel") == "1" else m._tous("SELECT id FROM conversations WHERE statut='a_repondre' AND appelle_reponse IS NULL AND erreur_analyse IS NULL"):
             lancer_analyse_message(x["id"])
         convs = m.conversations(filtre, q)
         conv = m.conversation(c) if c else (convs[0] if convs else None)
@@ -1060,7 +1060,7 @@ def installer(M) -> None:
                       "analyse_en_cours": conv["id"] in etat["analyses"]}
         return page(request, "messages.html", "messages", convs=convs, conv=conv, detail=detail, filtre=filtre, q=q,
                     types=m.types(), nb_a_repondre=m.nb_a_repondre(),
-                    releve=[a for a in m.actions_en_attente() if a["genre"] == "releve"])
+                    releve=[a for a in m.actions_en_attente() if a["genre"] == "releve"], vivante=True)
 
     @app.post("/messages/relever")
     async def relever_messages(request: Request):
@@ -1152,8 +1152,11 @@ def installer(M) -> None:
         m = mg()
         types = m.types(actifs=False)
         choisi = None if nouveau else (m.type(t) if t else (types[0] if types else None))
-        return page(request, "reponses.html", "reponses", types=types, t=choisi, essai=E.__dict__.pop("essai_type", None),
-                    consignes=m.consignes())
+        # Resultat d'un essai : montre au chargement complet, puis garde par les mises a jour en direct
+        if request.query_params.get("partiel") != "1":
+            etat["essai_affiche"] = E.__dict__.pop("essai_type", None)
+        return page(request, "reponses.html", "reponses", types=types, t=choisi, essai=etat.get("essai_affiche"),
+                    consignes=m.consignes(), vivante=True)
 
     @app.post("/reponses/consignes")
     async def enregistrer_consignes(request: Request):
@@ -1195,7 +1198,8 @@ def installer(M) -> None:
     def produits(request: Request, relire: int = 0):
         if not pret():
             return retour("/commandes")
-        if relire or etat["produits"] is None or time.time() - etat["produits_le"] > 900:
+        # La version partielle (mise a jour en direct) ne relit jamais Etsy
+        if request.query_params.get("partiel") != "1" and (relire or etat["produits"] is None or time.time() - etat["produits_le"] > 900):
             try:
                 fiches = []
                 for a in E.etsy.annonces_actives():
@@ -1222,7 +1226,7 @@ def installer(M) -> None:
             except Exception as e:  # noqa: BLE001
                 E.erreur = f"Lecture des fiches impossible : {e}"
                 etat["produits"] = etat["produits"] or []
-        return page(request, "produits.html", "produits", fiches=etat["produits"], lu_le=_joli(dt.datetime.fromtimestamp(etat["produits_le"]).isoformat()) if etat["produits_le"] else "")
+        return page(request, "produits.html", "produits", fiches=etat["produits"] or [], vivante=True, lu_le=_joli(dt.datetime.fromtimestamp(etat["produits_le"]).isoformat()) if etat["produits_le"] else "")
 
     # ----- factures pour clients professionnels -----
     def _argent(m) -> float:
@@ -1308,7 +1312,7 @@ def installer(M) -> None:
         m = mg()
         importer_depot()  # resultat d'un envoi depose par Claude
         dossier = facture_pro.dossier_pro(E.cfg.dossier_factures)
-        return page(request, "factures.html", "factures", factures=m.factures(), vendeur=m.vendeur(), dossier=str(dossier))
+        return page(request, "factures.html", "factures", factures=m.factures(), vendeur=m.vendeur(), dossier=str(dossier), vivante=True)
 
     @app.post("/factures/reglages")
     async def reglages_factures(request: Request):
