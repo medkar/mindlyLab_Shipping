@@ -101,6 +101,18 @@ assert (f["service"], f["proforma_requise"], f["alertes"]) == ("colissimo_pro", 
 assert poster(900000004, pays_iso="ZZ")["ok"] and vue.effective(B.commande(900000004))["pays_iso"] == "FR", "code inconnu refusé"
 print("1 ter ok : pays modifiable, service et douane suivent")
 
+# 1 quater. Région envoyée par Etsy mais absente de son adresse formatée (Land allemand)
+fi = dict(B.commande(900000003)["fiche"]); fi["etsy_etat"] = "Brandenburg"; B.maj(900000003, fiche=fi)
+f = vue.effective(B.commande(900000003)); assert f["region_masquee"] == "Brandenburg"
+assert "absente de l'adresse formatée : <b>Brandenburg</b>" in cl.get("/commandes").text
+a = {"complement": "Brandenburg", "etat_province": ""}; analyse.retirer_region(a, f); assert a["complement"] == ""
+a = {"complement": "Mitte, brandenburg", "etat_province": "Brandenburg"}; analyse.retirer_region(a, f)
+assert a == {"complement": "Mitte", "etat_province": ""}, a
+assert analyse.region_masquee({**f, "etsy_etat": "Berlin"}) == ""          # imprimée par Etsy : on la garde
+assert analyse.region_masquee({**f, "pays_iso": "CA", "etsy_etat": "Quebec"}) == ""   # pays à code d'État
+assert "n'apparaît pas dans \"adresse_formatee\"" in analyse.CONSIGNE
+print("1 quater ok : région masquée signalée et jamais recopiée")
+
 # 2. « Actualiser » (lecture Etsy) ne les retire pas
 main.recuperer()
 assert len([c for c in B.commandes_a_expedier() if c["etsy_receipt_id"] >= 900000001]) == 7

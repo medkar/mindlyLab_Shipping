@@ -44,7 +44,8 @@ Champs de chaque objet :
 - "alertes" : liste de phrases courtes en français, une par doute réel (code postal absent ou incohérent avec la ville, adresse sans numéro ni rue, ville incertaine, nom incomplet, élément que tu n'as pas su placer, correction que tu as faite par rapport à ce qu'a saisi l'acheteur). Liste vide si tout est clair. N'ajoute pas d'alerte pour un simple changement de casse.
 
 Règles :
-- N'invente rien. Tu peux déplacer un élément dans le bon champ et corriger la casse, mais pas ajouter une information absente. Tout élément de l'adresse d'origine doit se retrouver dans un champ, sauf le pays et les répétitions.
+- N'invente rien. Tu peux déplacer un élément dans le bon champ et corriger la casse, mais pas ajouter une information absente. Tout élément de l'adresse d'origine doit se retrouver dans un champ, sauf le pays, les répétitions et la région décrite ci-dessous.
+- Le champ "etat" d'Etsy (région, Land, comté, province) : s'il n'apparaît pas dans "adresse_formatee", l'adresse postale du pays ne l'utilise pas (ex. Allemagne "Nordrhein-Westfalen", Italie, Espagne, France). Ne le recopie alors dans aucun champ, ni complement ni etat_province, sauf pour les pays qui utilisent un code d'État ou de province (Canada, Australie, États-Unis).
 - Etsy répète parfois le comté à la place de la ville ("Cork" puis "Co. Cork") : cette répétition n'est pas la commune.
 - Irlande : l'Eircode a 7 caractères. S'il manque, alerte "Eircode absent : à demander au client".
 - Irlande rurale : il n'y a souvent ni numéro ni rue. L'adresse suit l'ordre townland (lieu-dit), village, ville postale, comté. Exemple : "Gortnamona, Ballyfictif, Macroom," puis ville "CORK" puis "Co. Cork" donne numero_voie "Gortnamona", complement "Ballyfictif, Co. Cork", commune "Macroom" (la ville postale, et non Cork qui n'est ici que le comté répété), code_postal "" avec l'alerte Eircode, et une alerte indiquant que l'adresse n'a ni numéro ni rue, ce qui est normal pour un townland.
@@ -116,6 +117,26 @@ def entree_ia(fiche: dict) -> dict:
     }
 
 
+def region_masquee(f: dict) -> str:
+    """Region envoyee par Etsy (champ state) qu'il n'imprime pas dans l'adresse formatee : l'adresse
+    postale du pays ne s'en sert pas. Renvoie "" sinon, ou pour les pays a code d'Etat."""
+    etat = (f.get("etsy_etat") or "").strip()
+    if not etat or f.get("pays_iso") in ETAT_OBLIGATOIRE:
+        return ""
+    return "" if etat.casefold() in (f.get("adresse_brute") or "").casefold() else etat
+
+
+def retirer_region(a: dict, f: dict) -> None:
+    """Filet de securite : la region masquee ne va ni en complement ni en etat_province."""
+    region = region_masquee(f).casefold()
+    if not region:
+        return
+    a["complement"] = ", ".join(x.strip() for x in (a.get("complement") or "").split(",")
+                                if x.strip() and x.strip().casefold() != region)
+    if (a.get("etat_province") or "").casefold() == region:
+        a["etat_province"] = ""
+
+
 def nettoyer(rep: dict) -> dict:
     """Ramene la reponse de l'IA aux champs attendus, avec les bons types."""
     a = {}
@@ -143,6 +164,7 @@ def analyser(fiches: list[dict], dossier_travail: Path, modele: str = "opus") ->
     for f in fiches:
         a = res.get(f["etsy_receipt_id"])
         if a:
+            retirer_region(a, f)
             if f.get("pays_iso") != "FR":
                 a["civilite"] = ""
             elif not a["civilite"]:

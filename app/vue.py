@@ -95,6 +95,7 @@ def effective(c: dict) -> dict:
     for k, v in corr.items():
         f[k] = v
     f["pays_nom"] = regles.NOMS_PAYS.get(f.get("pays_iso", ""), "")
+    f["region_masquee"] = analyse.region_masquee(f) if f.get("pays_iso") == c["fiche"].get("pays_iso") else ""
     f["champs_corriges"] = sorted(corr)
     f["service_libelle"] = regles.SERVICES.get(f["service"], f["service"])
     if a:

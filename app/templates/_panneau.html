@@ -53,6 +53,7 @@
       <div class="pn-etsy" aria-label="Adresse formatée par Etsy">
         <b>Adresse formatée par Etsy</b>
         <pre>{{ c.adresse_brute }}</pre>
+        {% if c.region_masquee %}<p class="pn-region">Région envoyée par Etsy, absente de l'adresse formatée : <b>{{ c.region_masquee }}</b></p>{% endif %}
       </div>
       <fieldset {% if fige %}disabled{% endif %}>
       <div class="pn-grille">
