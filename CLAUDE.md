@@ -121,7 +121,7 @@ Maquettes retenues : https://claude.ai/artifact/VAbjnzL6j2DhCEByRvFqBH. Quatre c
 ### Mode préparation (9 décembre)
 
 - Une slide à la fois (`.ecran[hidden]`), à la taille de la fenêtre, contenu centré ; pastilles du bas = slide affichée seulement (plus de suivi « emballé »). Cases « sorti » : aide-mémoire, rien ne les lit.
-- Stock regroupé par modèle, variation **et socle** (`photos.libelles_courts` : « Code, socle blanc ») : un même cube en socle noir et en socle blanc fait deux lignes, chacune avec sa photo. Quantité supérieure à 1 en rouge vif sur les commandes (cartes, fiches, slides de colis), pas sur la slide du stock.
+- Slide du stock : regroupée par modèle et variation, **sans le socle** (Mehdi sort les cubes, il ajoute le socle en emballant). Slides de colis : une photo par article, donc par socle, avec sa quantité. Quantité supérieure à 1 en rouge vif sur les commandes (cartes, fiches, slides de colis), pas sur la slide du stock.
 
 ### Fausses commandes d'essai (8 décembre au soir)
 
