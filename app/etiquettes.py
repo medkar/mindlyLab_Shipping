@@ -61,9 +61,12 @@ def module_coliship() -> Path | None:
 def module_coliship_ouvert() -> bool:
     if os.name != "nt":
         return False
-    r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Module ColiShip.exe", "/NH"], capture_output=True, text=True,
+    # Lu en octets : la sortie de tasklist est dans la page de code de la console (espace insécable
+    # 0xFF dans « 33 336 Ko »). Décodée en UTF-8, elle plantait, la réponse était « fermé » et
+    # l'outil relançait une deuxième copie du module, qui captait les impressions sans imprimer.
+    r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Module ColiShip.exe", "/NH"], capture_output=True,
                        creationflags=subprocess.CREATE_NO_WINDOW)
-    return "Module ColiShip.exe" in (r.stdout or "")
+    return b"Module ColiShip.exe" in (r.stdout or b"")
 
 
 def lancer_module_coliship() -> str:
