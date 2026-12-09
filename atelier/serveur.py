@@ -48,6 +48,9 @@ async def sans_cache(request, suite):
     return r
 
 
+PROJETS.mkdir(parents=True, exist_ok=True)
+# /a/projets : le dossier des projets, même quand ATELIER_PROJETS le met ailleurs (essais).
+app.mount("/a/projets", StaticFiles(directory=str(PROJETS)), name="projets")
 app.mount("/a", StaticFiles(directory=str(ICI)), name="atelier")
 
 # État des conversations en cours, par projet : événements (pour le flux) et processus.
@@ -340,6 +343,89 @@ def dupliquer(d):
     return nouveau.name
 
 
+# ---------- Versions d'un cube ----------
+# Après chaque tour du designer qui a changé design.py, l'état du cube (design.py + sorties/)
+# est copié dans versions/v001/, v002/… On peut revoir une version, y revenir (l'état actuel
+# est d'abord gardé en version s'il ne l'est pas), ou la supprimer (pas la version actuelle).
+
+def nom_version(n):
+    return f"v{n:03d}"
+
+
+def info_version(conv, n):
+    for v in conv.get("versions") or []:
+        if v["n"] == n:
+            return v
+    return None
+
+
+def a_garder(d, conv):
+    """Vrai si l'état actuel (rendu fait) n'est égal à aucune version : il faut le garder."""
+    if not (d / "sorties" / "apercu.js").exists():
+        return False
+    courante = conv.get("version_courante")
+    f = d / "versions" / nom_version(courante) / "design.py" if courante else None
+    return not (f and f.exists() and f.read_bytes() == (d / "design.py").read_bytes())
+
+
+def sauver_version(d, conv, libelle, modele=None):
+    """Copie l'état actuel en nouvelle version si besoin. Renvoie son numéro, ou None."""
+    if not a_garder(d, conv):
+        return None
+    versions = conv.setdefault("versions", [])
+    n = max((v["n"] for v in versions), default=0) + 1
+    cible = d / "versions" / nom_version(n)
+    cible.mkdir(parents=True)
+    shutil.copy2(d / "design.py", cible / "design.py")
+    shutil.copytree(d / "sorties", cible / "sorties", ignore=shutil.ignore_patterns("vignette.webp"))
+    versions.append({"n": n, "le": datetime.now().isoformat(timespec="seconds"), "libelle": libelle,
+                     "modele": modele, "feuilles": etat_rendu(cible).get("coloris") or []})
+    conv["version_courante"] = n
+    return n
+
+
+def libelle_version(texte, conv):
+    if not conv.get("versions"):
+        return "Original"
+    return " ".join((texte or "").split())[:90] or "Modification"
+
+
+def restaurer_version(d, n):
+    conv = lire(d)
+    v = info_version(conv, n)
+    source = d / "versions" / nom_version(n)
+    if not v or not (source / "design.py").exists():
+        raise HTTPException(404, "Version introuvable")
+    sauver_version(d, conv, "État avant le retour à la version %d" % n)   # rien ne se perd
+    shutil.copy(source / "design.py", d / "design.py")
+    if (d / "sorties").exists():
+        shutil.rmtree(d / "sorties")      # copie déjà gardée dans une version (ligne au-dessus)
+    # shutil.copy (pas copy2) : fichiers datés de maintenant, la page voit un nouveau rendu.
+    shutil.copytree(source / "sorties", d / "sorties", copy_function=shutil.copy)
+    conv["version_courante"] = n
+    conv["messages"].append({"role": "systeme", "texte": f"Retour à la version {n} ({v['libelle']}).",
+                             "le": datetime.now().isoformat(timespec="seconds")})
+    conv["note_designer"] = (f"Note de l'atelier : Mehdi est revenu à la version {n} du cube "
+                             f"(« {v['libelle']} »). design.py et sorties/ ont été remis dans cet état "
+                             f"(copie dans versions/{nom_version(n)}/). Repars de ce fichier tel qu'il est "
+                             "maintenant, pas de ta dernière modification.")
+    conv["version"] = version_sorties(d)
+    ecrire(d, conv)
+
+
+def supprimer_version(d, n):
+    conv = lire(d)
+    if conv.get("version_courante") == n:
+        raise HTTPException(409, "C'est la version actuelle : reviens d'abord à une autre version.")
+    if not info_version(conv, n):
+        raise HTTPException(404, "Version introuvable")
+    dossier_v = d / "versions" / nom_version(n)
+    if dossier_v.exists():
+        shutil.rmtree(dossier_v)
+    conv["versions"] = [v for v in conv["versions"] if v["n"] != n]
+    ecrire(d, conv)
+
+
 def place_libre(racine, pid):
     cible, n = racine / pid, 2
     while cible.exists():
@@ -380,13 +466,18 @@ def resume_outil(nom, entree):
 def lancer_claude(pid, texte, modele, references=()):
     d = PROJETS / pid
     conv = lire(d)
+    # État pas encore gardé (cube d'avant les versions, fichier modifié à la main) : gardé avant
+    # que le designer n'y touche.
+    sauver_version(d, conv, "Avant les versions" if not conv.get("versions") else "Modifié hors du chat")
     message = {"role": "mehdi", "texte": texte, "le": datetime.now().isoformat(timespec="seconds"), "modele": modele}
     if references:
         message["references"] = list(references)
     conv["messages"].append(message)
     conv["modele"] = modele
+    note = conv.pop("note_designer", None)
     ecrire(d, conv)
-    texte = texte + annonce_references(references)
+    libelle = libelle_version(texte, conv)
+    texte = (note + "\n\n" if note else "") + texte + annonce_references(references)
     exe = shutil.which("claude")
     cmd = [exe, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
            "--model", modele, "--permission-mode", "acceptEdits",
@@ -450,9 +541,16 @@ def lancer_claude(pid, texte, modele, references=()):
         except Exception as e:  # noqa: BLE001
             erreur = str(e)
         conv3 = lire(d)
+        try:
+            n = sauver_version(d, conv3, libelle + (" (interrompu)" if erreur else ""), exact or modele)
+        except OSError as e:
+            n, erreur = None, (erreur or "") + f"\nVersion non gardée : {e}"
         if texte_final:
-            conv3["messages"].append({"role": "claude", "texte": texte_final, "modele": exact or modele,
-                                      "le": datetime.now().isoformat(timespec="seconds")})
+            reponse = {"role": "claude", "texte": texte_final, "modele": exact or modele,
+                       "le": datetime.now().isoformat(timespec="seconds")}
+            if n:
+                reponse["version_cube"] = n
+            conv3["messages"].append(reponse)
         if erreur:
             conv3["messages"].append({"role": "erreur", "texte": erreur,
                                       "le": datetime.now().isoformat(timespec="seconds")})
@@ -610,7 +708,37 @@ def projet(pid: str):
             "modele": c.get("modele"),
             "version": version_sorties(d), "evenements": len(e["evenements"]) if e else 0,
             "debut_tour": e.get("debut_tour", 0) if e else 0,
-            "feuilles": feuilles}
+            "feuilles": feuilles, "versions": c.get("versions") or [],
+            "version_courante": c.get("version_courante")}
+
+
+@app.post("/api/projets/{pid}/versions/{n}/restaurer")
+def route_restaurer_version(pid: str, n: int):
+    d = dossier(pid)
+    if en_cours(pid):
+        raise HTTPException(409, "Le designer travaille : attends la fin (ou arrête-le) pour changer de version.")
+    restaurer_version(d, n)
+    return {"ok": True}
+
+
+@app.post("/api/projets/{pid}/versions/{n}/supprimer")
+def route_supprimer_version(pid: str, n: int):
+    d = dossier(pid)
+    if en_cours(pid):
+        raise HTTPException(409, "Le designer travaille : attends la fin pour supprimer une version.")
+    supprimer_version(d, n)
+    return {"ok": True}
+
+
+@app.get("/projets/{pid}/versions/{n}/apercu")
+def apercu_version(pid: str, n: int):
+    """Aperçu 3D d'une ancienne version : la copie de apercu.html avec des chemins absolus
+    (ses chemins relatifs ne tombent plus juste deux dossiers plus bas)."""
+    d = dossier(pid)
+    a = d / "versions" / nom_version(n) / "sorties" / "apercu.html"
+    if not a.exists():
+        raise HTTPException(404)
+    return HTMLResponse(page_apercu(a, f"/a/projets/{pid}/versions/{nom_version(n)}/sorties"))
 
 
 @app.post("/api/projets/{pid}/message")
@@ -678,8 +806,16 @@ def apercu(pid: str):
     if not a.exists():
         return HTMLResponse("<body style='font:15px Segoe UI;color:#888;display:grid;place-items:center;"
                             "height:100vh;margin:0;background:#17181a'>L'aperçu apparaîtra après le premier rendu.</body>")
-    # Servi sous /a/... pour que les chemins relatifs (three.js, cube.js) se résolvent.
-    return HTMLResponse(f"<script>location.replace('/a/projets/{pid}/sorties/apercu.html?v={int(time.time())}')</script>")
+    return HTMLResponse(page_apercu(a, f"/a/projets/{pid}/sorties"))
+
+
+def page_apercu(fichier, url_sorties):
+    """apercu.html avec des chemins absolus : ses chemins relatifs (three.js, cube.js, apercu.js)
+    ne valent que depuis son dossier d'origine, ce qui ne tient plus pour une version copiée."""
+    page = fichier.read_text(encoding="utf-8")
+    page = re.sub(r'src="[^"]*?/ressources/', 'src="/a/ressources/', page)
+    page = re.sub(r'src="[^"]*?/apercu/cube\.js"', 'src="/a/apercu/cube.js"', page)
+    return page.replace('src="apercu.js"', f'src="{url_sorties}/apercu.js?v={int(fichier.stat().st_mtime)}"')
 
 
 if __name__ == "__main__":

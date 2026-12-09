@@ -35,6 +35,13 @@ noir et blanc se vendent le mieux) ; cube noir ou cube blanc, choisi par le desi
   mémoire des échanges), fichiers, supprimer. Supprimer = déplacer dans `projets/_corbeille/` (« Annuler » quelques
   secondes, puis « Restaurer » depuis la corbeille) ; « Supprimer définitivement » seulement depuis la corbeille, avec
   confirmation. Dupliquer et supprimer sont refusés pendant que le designer travaille.
+- Versions : après chaque réponse du designer qui a changé `design.py`, l'état du cube (`design.py` + `sorties/`)
+  est copié dans `projets/<id>/versions/v001/`, `v002/`… (libellé = le message de Mehdi, « Original » pour la
+  première ; un cube d'avant les versions ou modifié à la main est gardé avant le message suivant). Dans le chat :
+  liste des versions en haut à droite, lien « Version n » sous chaque réponse. Une ancienne version s'affiche avec un
+  bandeau : « Revenir à cette version » (l'état actuel est gardé d'abord ; message « Retour à la version n » dans
+  le fil, et le designer est prévenu en tête du message suivant), « Supprimer cette version » (confirmation ; pas la
+  version actuelle). Aperçus servis par `page_apercu` avec des chemins absolus (une version est deux dossiers plus bas).
 - Aperçu 3D : fond sombre par défaut (choix de Mehdi, 9 décembre), posé par `cube.js` : vaut aussi pour les
   aperçus rendus avant.
 

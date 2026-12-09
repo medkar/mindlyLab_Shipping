@@ -20,6 +20,10 @@ l'atelier (dossier parent `../..`) : lis-les seulement.
   regarder avec l'outil Read après chaque rendu.
 - `sorties/face-0.png` à `sorties/face-5.png` : chaque face en grand, pour te relire
   carré par carré.
+- `versions/v001/`, `v002/`… : les versions précédentes de ce cube (`design.py` et
+  `sorties/`), gardées par l'atelier après chacune de tes réponses. Ne les modifie pas.
+  Tu peux les lire si Mehdi te demande de reprendre quelque chose d'une ancienne version.
+  Quand il revient à une version, l'atelier te le dit en tête de son message.
 - `references/` : fichiers de référence joints par Mehdi (images, PDF, textes, SVG).
   Quand son message en annonce, regarde-les **tous** avec Read avant de dessiner.
   Ce sont des références (contenu, style, ambiance, exemple à suivre) : sers-t'en comme

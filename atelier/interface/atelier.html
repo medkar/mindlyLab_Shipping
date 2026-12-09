@@ -79,6 +79,15 @@
   .msg .refs a { color: inherit; font-size: 12.5px; opacity: .85; }
   .msg .refs img { height: 64px; border-radius: 6px; display: block; }
   .msg .qui { display: block; margin-top: 6px; font-size: 11.5px; color: var(--doux); }
+  .msg .qui a { color: inherit; margin-left: 8px; }
+  .msg.systeme { align-self: center; background: none; color: var(--doux); font-size: 12.5px; padding: 2px 8px; }
+  #versions { margin-left: auto; font-size: 13px; max-width: 280px; }
+  #versions:not([hidden]) + a { margin-left: 12px; }
+  .bandeau-version { display: flex; gap: 8px; align-items: center; padding: 8px 14px; background: #fff7e0;
+    border-bottom: 1px solid #f0e2b6; font-size: 13px; }
+  .bandeau-version span { margin-right: auto; }
+  .bandeau-version button { font-size: 13px; padding: 4px 10px; }
+  .bandeau-version[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -111,8 +120,15 @@
     <div class="onglets" id="onglets">
       <button data-vue="cube" aria-pressed="true">Cube 3D</button>
       <span id="ongletsFeuilles"></span>
+      <select id="versions" title="Versions du cube : chaque modification du designer en garde une" hidden></select>
       <a id="ouvrir3d" href="#" target="_blank" hidden>Ouvrir l'aperçu à part</a>
       <a id="dossier" href="#" target="_blank" hidden>Fichiers</a>
+    </div>
+    <div class="bandeau-version" id="bandeauVersion" hidden>
+      <span id="bandeauTexte"></span>
+      <button id="revenir" class="principal">Revenir à cette version</button>
+      <button id="supprimerVersion">Supprimer cette version</button>
+      <button id="voirActuelle">Voir la version actuelle</button>
     </div>
     <div class="vue" id="vue"></div>
   </main>

@@ -4,8 +4,11 @@
   const $ = id => document.getElementById(id);
   const fil = $("fil"), texte = $("texte"), envoyer = $("envoyer"), arreter = $("arreter");
   const choix = $("projets"), vue = $("vue");
-  let pid = null, flux = null, version = -1, vueActive = "cube", feuilles = [];
-  let bulle = null, etapes = null, travail = null;
+  let pid = null, flux = null, version = -1, vueActive = "cube", feuillesActuelles = [];
+  let bulle = null, etapes = null, travail = null, enCours = false;
+  // Versions du cube : versionVue = version regardée (null = l'état actuel).
+  let versions = [], versionCourante = null, versionVue = null;
+  const nomVersion = n => "v" + String(n).padStart(3, "0");
 
   const echapper = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
   const enForme = s => echapper(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
@@ -29,10 +32,17 @@
       }).join("");
       d.appendChild(r);
     }
-    if (m && m.modele && role === "claude") {
+    if (m && (m.modele || m.version_cube) && role === "claude") {
       const q = document.createElement("span");
       q.className = "qui";
-      q.textContent = m.modele;
+      q.textContent = m.modele || "";
+      if (m.version_cube) {
+        const a = document.createElement("a");
+        a.href = "#"; a.dataset.version = m.version_cube;
+        a.textContent = `Version ${m.version_cube}`;
+        a.title = "Voir le cube tel qu'il était après cette réponse";
+        q.appendChild(a);
+      }
       d.appendChild(q);
     }
     fil.appendChild(d);
@@ -41,6 +51,8 @@
   }
 
   function occupe(oui) {
+    enCours = oui;
+    $("revenir").disabled = $("supprimerVersion").disabled = oui;
     envoyer.disabled = oui || !pid;
     texte.disabled = !pid;
     $("joindre").disabled = !pid;
@@ -62,18 +74,46 @@
   function afficherVue() {
     document.querySelectorAll("#onglets [data-vue]").forEach(b =>
       b.setAttribute("aria-pressed", b.dataset.vue === vueActive));
-    if (!pid) { vue.innerHTML = ""; return; }
+    if (!pid) { vue.innerHTML = ""; $("bandeauVersion").hidden = true; return; }
+    const v = versionVue && versions.find(x => x.n === versionVue);
+    $("bandeauVersion").hidden = !v;
+    if (v) {
+      $("bandeauTexte").textContent = `Version ${v.n} · ${v.libelle} · ${new Date(v.le).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`
+        + ` — le designer travaille sur la version actuelle (${versionCourante ? "v" + versionCourante : "dernier état"}).`;
+    }
+    const racine = v ? `/a/projets/${pid}/versions/${nomVersion(v.n)}/sorties` : `/a/projets/${pid}/sorties`;
     if (vueActive === "cube") {
-      vue.innerHTML = `<iframe src="/projets/${pid}/apercu?v=${version}"></iframe>`;
+      vue.innerHTML = v ? `<iframe src="/projets/${pid}/versions/${v.n}/apercu"></iframe>`
+        : `<iframe src="/projets/${pid}/apercu?v=${version}"></iframe>`;
     } else {
-      vue.innerHTML = `<div class="feuille"><img src="/a/projets/${pid}/sorties/${vueActive}.jpg?v=${version}" alt=""></div>`;
+      vue.innerHTML = `<div class="feuille"><img src="${racine}/${vueActive}.jpg?v=${version}" alt=""></div>`;
     }
     $("ouvrir3d").hidden = !version;
     $("ouvrir3d").href = `/projets/${pid}/apercu`;
     $("dossier").hidden = !version;
   }
 
+  function majVersions(p) {
+    versions = p.versions || [];
+    versionCourante = p.version_courante || null;
+    if (versionVue && (versionVue === versionCourante || !versions.some(v => v.n === versionVue))) versionVue = null;
+    const sel = $("versions");
+    sel.hidden = !versions.length;
+    sel.innerHTML = versions.slice().reverse().map(v =>
+      `<option value="${v.n}">Version ${v.n}${v.n === versionCourante ? " (actuelle)" : ""} · ${echapper(v.libelle.length > 40 ? v.libelle.slice(0, 40) + "…" : v.libelle)}</option>`).join("");
+    sel.value = String(versionVue || versionCourante || "");
+  }
+
+  function voirVersion(n) {
+    versionVue = n && n !== versionCourante ? n : null;
+    $("versions").value = String(versionVue || versionCourante || "");
+    ongletsFeuilles();
+    afficherVue();
+  }
+
   function ongletsFeuilles() {
+    const v = versionVue && versions.find(x => x.n === versionVue);
+    const feuilles = v ? (v.feuilles || []) : feuillesActuelles;
     $("ongletsFeuilles").innerHTML = feuilles.map(c =>
       `<button data-vue="${c}">Feuille ${c}</button>`).join("");
     if (vueActive !== "cube" && !feuilles.includes(vueActive)) vueActive = "cube";
@@ -116,8 +156,10 @@
     p.messages.forEach(m => ajouter(m.role, m.texte, m));
     if (p.modele) choisirModele($("modeleChat"), $("autreChat"), p.modele);
     if (!p.messages.length) fil.innerHTML = `<div class="vide">Pas encore de message.</div>`;
-    feuilles = p.feuilles;
+    feuillesActuelles = p.feuilles;
     version = p.version;
+    versionVue = null;
+    majVersions(p);
     ongletsFeuilles();
     afficherVue();
     occupe(p.en_cours);
@@ -155,13 +197,40 @@
       p.messages.forEach(m => ajouter(m.role, m.texte, m));
       bulle = etapes = null;
     }
-    feuilles = p.feuilles;
+    feuillesActuelles = p.feuilles;
+    if (messages) versionVue = null;        // fin d'un tour : on montre le nouveau résultat
+    majVersions(p);
     ongletsFeuilles();
     if (p.version !== version) { version = p.version; afficherVue(); }
     else if (messages) afficherVue();
   }
 
   choix.addEventListener("change", () => choix.value && ouvrir(choix.value));
+
+  // ---------- Versions ----------
+  $("versions").addEventListener("change", e => voirVersion(+e.target.value));
+  fil.addEventListener("click", e => {
+    const a = e.target.closest("a[data-version]");
+    if (!a) return;
+    e.preventDefault();
+    voirVersion(+a.dataset.version);
+  });
+  $("voirActuelle").addEventListener("click", () => voirVersion(null));
+  $("revenir").addEventListener("click", async () => {
+    const n = versionVue;
+    const r = await fetch(`/api/projets/${pid}/versions/${n}/restaurer`, { method: "POST" });
+    if (!r.ok) { alert((await r.json().catch(() => ({}))).detail || "Retour refusé."); return; }
+    versionVue = null;
+    rafraichir(true);
+  });
+  $("supprimerVersion").addEventListener("click", async () => {
+    const n = versionVue;
+    if (!confirm(`Supprimer la version ${n} ? Son dessin et ses rendus sont effacés.`)) return;
+    const r = await fetch(`/api/projets/${pid}/versions/${n}/supprimer`, { method: "POST" });
+    if (!r.ok) { alert((await r.json().catch(() => ({}))).detail || "Suppression refusée."); return; }
+    versionVue = null;
+    rafraichir(true);
+  });
 
   // Retour sur l'onglet après « Tous les cubes » (renommé, dupliqué, supprimé ailleurs) :
   // la liste est remise à jour ; le cube ouvert n'est rouvert que s'il a disparu.
