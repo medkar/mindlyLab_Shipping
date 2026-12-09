@@ -1568,12 +1568,26 @@ from . import produits  # noqa: E402
 produits.installer(sys.modules[__name__])
 
 
+def _deja_lance() -> bool:
+    """L'outil tourne-t-il deja sur ce PC ? (icone cliquee alors qu'il est ouvert)"""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{config.PORT_INTERFACE}/etat", timeout=2) as r:
+            return r.status == 200
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def main() -> None:
     import os
     import time
 
-    _installer_composants_manquants()
     redemarrage = os.environ.pop("MINDLY_REDEMARRAGE", None) == "1"
+    if not redemarrage and _deja_lance():
+        print(f"  L'outil tourne déjà : ouverture de {URL_INTERFACE}")
+        webbrowser.open(URL_INTERFACE)
+        return
+    _installer_composants_manquants()
     if redemarrage:
         time.sleep(1.5)  # attend que l'ancienne instance ait libere les ports
     demarrer_etat()

@@ -18,6 +18,7 @@ Mehdi vend des cubes « scientifiques » sur Etsy (boutique Mindly Lab, Lyon, mi
 ## Lancer, redémarrer, tester
 
 - Lancement : `lancer.bat` (crée un venv dans `%LOCALAPPDATA%\mindly-expeditions\venv`, installe `requirements.txt`, lance `python -m app.main`). Interface : http://localhost:8764/
+- Raccourci « Mindly Lab » (logo du cube, `app/static/mindly.ico`) dans le menu Démarrer, créé par `python outils/raccourci.py` (cible `cmd.exe /c lancer.bat`, pour pouvoir l'épingler à la barre des tâches : Windows ne laisse pas un programme s'épingler seul). Si l'outil tourne déjà (`main._deja_lance`, `/etat` répond), le lancement ouvre seulement la page et s'arrête : pas de deuxième outil.
 - Après une modification du code ou d'un gabarit : ouvrir http://localhost:8764/redemarrer et attendre une dizaine de secondes.
 - Tests : `python tests\test_gestion.py`, etc., avec le Python du venv, un fichier à la fois. Chaque test copie l'outil dans un dossier temporaire avec une fausse configuration et de fausses commandes : rien ne touche le vrai dossier, la vraie base ni Etsy. Ils ont été écrits et passés sous Linux, **jamais encore lancés sous Windows**. `test_gestion.py` a une course rare sur le tri des messages (relancer une fois avant de conclure).
 - La base `mindly.db` est dans `~/.mindly-expeditions`. Les tables s'ajoutent toutes seules au démarrage (`Base.initialiser`, `Magasin.__init__`).
