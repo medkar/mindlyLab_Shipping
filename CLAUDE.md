@@ -138,6 +138,10 @@ Maquettes retenues : https://claude.ai/artifact/VAbjnzL6j2DhCEByRvFqBH. Quatre c
 - Région masquée : Etsy envoie parfois une région (champ `state`, ex. un Land allemand) qu'il n'imprime pas dans son adresse formatée. L'IA ne la recopie plus (consigne), `analyse.retirer_region` la retire de « Complément » et « État » après l'analyse (pays à code d'État exceptés : CA, AU, US), et la fiche l'affiche sous l'adresse formatée (« Région envoyée par Etsy, absente de l'adresse formatée »).
 - Une commande passe seule dans « À préparer » quand l'adresse est analysée par l'IA, sans aucune alerte (doute de l'IA, contrôles, message d'acheteur, pays à confirmer…) et sans champ obligatoire vide (`etapes.raisons`).
 
+### Journal (9 décembre)
+
+- Retiré de la page Commandes : page à part `/journal` (`journal.html`, 300 dernières lignes, en direct, n° de commande cliquable vers la fiche en surimpression), lien dans le pied du menu au-dessus de « Photos des produits ». Le chemin des données locales y est affiché.
+
 ### Mode préparation (9 décembre)
 
 - Une slide à la fois (`.ecran[hidden]`), à la taille de la fenêtre, contenu centré ; pastilles du bas = slide affichée seulement (plus de suivi « emballé »). Cases « sorti » : aide-mémoire, rien ne les lit.

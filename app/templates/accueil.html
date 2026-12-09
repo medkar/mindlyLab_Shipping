@@ -132,15 +132,6 @@
   </details>
   {% endif %}
   </div>
-  <details class="carte">
-    <summary>Journal</summary>
-    <table class="journal" id="journal" data-vivant>
-      {% for j in journal %}
-      <tr><td>{{ j.quand|replace("T", " ") }}</td><td>{{ j.action }}</td><td>{% if j.etsy_receipt_id %}n° {{ j.etsy_receipt_id }} · {% endif %}{{ j.detail }}</td></tr>
-      {% endfor %}
-    </table>
-    <p class="discret">Données locales : {{ dossier }}</p>
-  </details>
 
   <dialog id="envoi-etsy">
   <h2>Envoyer le suivi sur Etsy</h2>

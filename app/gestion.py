@@ -909,6 +909,14 @@ def installer(M) -> None:
             etat["avis"] = etat["avis"] or []
         return etat["avis"]
 
+    # ----- journal (deplace de la page Commandes vers le pied du menu) -----
+    @app.get("/journal", response_class=HTMLResponse)
+    def journal(request: Request):
+        if not E.base:
+            return retour("/commandes")
+        return page(request, "journal.html", "journal", journal=E.base.dernier_journal(300),
+                    dossier=str(E.cfg.dossier) if E.cfg else "", vivante=True)
+
     # ----- historique et recherche -----
     @app.get("/commandes/historique", response_class=HTMLResponse)
     def historique(request: Request, onglet: str = "expediees", q: str = "", rid: int = 0):

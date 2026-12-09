@@ -1,0 +1,15 @@
+{% extends "_cadre.html" %}
+{% block titre %}Journal{% endblock %}
+{% block corps %}
+<p class="discret">Les 300 dernières actions de l'outil, les plus récentes en haut. La page se met à jour toute seule.</p>
+<section class="carte">
+  {% if journal %}
+  <table class="journal">
+    {% for j in journal %}
+    <tr><td>{{ j.quand|replace("T", " ") }}</td><td>{{ j.action }}</td><td>{% if j.etsy_receipt_id %}<a href="/commandes/historique?onglet=toutes&rid={{ j.etsy_receipt_id }}">n° {{ j.etsy_receipt_id }}</a> · {% endif %}{{ j.detail }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="discret">Rien pour l'instant.</p>{% endif %}
+</section>
+<p class="discret">Données locales : {{ dossier }}</p>
+{% endblock %}

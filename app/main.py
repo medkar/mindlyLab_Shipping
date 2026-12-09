@@ -196,7 +196,6 @@ def accueil(request: Request):
         deja_traitees=None if partiel else _prendre_deja_traitees(),
         lots_chrome=_lots_chrome(),
         services=regles.SERVICES,
-        journal=E.base.dernier_journal(20),
         dossier=str(E.cfg.dossier),
         impressions=a_imprimer(),
     )

@@ -47,7 +47,7 @@ cl = TestClient(main.app)
 main.E.deja_recupere = True   # premier affichage deja fait (sinon il relit Etsy)
 main.E.message = "Bandeau à garder"; main.E.deja_traitees = [{"rid": 1, "nom": "X", "service_libelle": "Coliship", "quand": "", "n_suivi": ""}]
 t = cl.get("/commandes?partiel=1").text
-for zone in ("menu", "nb-a-expedier", "barre-cmd", "lots-chrome", "bandeau-analyse", "zone-colonnes", "ignorees", "journal"):
+for zone in ("menu", "nb-a-expedier", "barre-cmd", "lots-chrome", "bandeau-analyse", "zone-colonnes", "ignorees"):
     assert re.search(r'id="%s"[^>]*data-vivant|data-vivant[^>]*id="%s"' % (zone, zone), t), zone
 assert '<div id="panneaux">' in t and 'id="p401"' in t and 'id="p402"' in t
 assert main.E.message == "Bandeau à garder" and main.E.deja_traitees, "rien de consommé par la page partielle"
@@ -70,7 +70,8 @@ assert m.lstrip().startswith("{") is False and 'id="menu" data-vivant' in m and 
 assert re.search(r'<a href="/commandes" class=""><span>Commandes</span><b>2</b>', m), m
 assert cl.get("/etat/bandeau").text == '<div id="bandeau-travail" data-vivant></div>'
 main.E.message = "Bandeau à garder"
-for chemin in ("/factures", "/messages", "/commandes/historique", "/reponses", "/produits"):
+assert "Journal</summary>" not in t and 'href="/journal"' in t, "journal sur sa propre page"
+for chemin in ("/factures", "/messages", "/commandes/historique", "/reponses", "/produits", "/journal"):
     f = cl.get(chemin + "?partiel=1").text
     assert '<div id="corps" data-vivant>' in f and "const pageVivante = true" in f and "/etat/gestion" not in f, chemin
 assert main.E.message == "Bandeau à garder", "aucune page partielle ne consomme le bandeau"
@@ -88,6 +89,9 @@ main.E.essai_type = {"message": "Message test essai", "type": None, "langue": "e
 assert "Reponse test essai" in cl.get("/reponses").text
 assert "Reponse test essai" in cl.get("/reponses?partiel=1").text
 assert "Reponse test essai" not in cl.get("/reponses").text
+B.journal("essai", "ligne de journal test", 401)
+j = cl.get("/journal").text
+assert "ligne de journal test" in j and 'rid=401">n° 401</a>' in j and '<a href="/journal" class="on">' in j
 print("2 bis ok : Aujourd'hui, menu, Messages, Historique, Factures, Réponses, Produits")
 
 # 3. Vrai serveur : le flux d'evenements envoie la signature, puis la nouvelle apres un changement ;
