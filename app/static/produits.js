@@ -5,10 +5,13 @@
   window.__produits = true;
 
   // Navigation sans rechargement : fiche choisie, onglet, filtre, etape (etat dans l'adresse)
+  let derniere = 0;   // seule la derniere navigation demandee s'affiche (clics rapides)
   async function aller(href, pousser) {
+    const n = ++derniere;
     const u = new URL(href, location.href);
     u.searchParams.set("partiel", "1");
     const doc = await Vivant.charger(u.pathname + u.search);
+    if (n !== derniere) return;
     if (!doc) { location.href = href; return; }
     if (pousser) history.pushState(null, "", href);
     Vivant.remplacerZones(doc);

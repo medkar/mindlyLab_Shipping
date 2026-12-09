@@ -29,9 +29,16 @@
   // fiche en surimpression rafraichie si elle est ouverte sur l'onglet Fiche.
   const pageVivante = {{ "true" if vivante else "false" }};
   Vivant.ecouter("{{ signature }}", async () => {
-    const u = new URL(location.href);
-    u.searchParams.set("partiel", "1");
-    const doc = await Vivant.charger(pageVivante ? u.pathname + u.search : "/menu?entree={{ menu }}");
+    // Si l'adresse change pendant le chargement (etape suivante, autre fiche...), la reponse vaut pour
+    // l'ancienne page : elle est jetee et la page est redemandee a la nouvelle adresse.
+    let doc = null;
+    for (let essai = 0; essai < 3; essai++) {
+      const avant = location.href, u = new URL(avant);
+      u.searchParams.set("partiel", "1");
+      doc = await Vivant.charger(pageVivante ? u.pathname + u.search : "/menu?entree={{ menu }}");
+      if (!pageVivante || location.href === avant) break;
+      doc = null;
+    }
     if (doc) Vivant.remplacerZones(doc);
     if (!pageVivante) {
       const b = await Vivant.charger("/etat/bandeau");
