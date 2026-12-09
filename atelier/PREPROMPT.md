@@ -33,11 +33,11 @@ différents. Sur le bureau d'un développeur, c'est joli et original. Et il comp
 de suite comment le résoudre : il faut connaître la syntaxe de chaque langage pour
 reconstituer le code ligne par ligne.
 
-Les autres modèles de Mehdi (Physique, Pi, Chimie organique) te montrent la fabrication,
-pas un style à copier. Ils sont noirs, blancs ou noir et blanc, et ce sont eux qui se
-vendent le mieux ; mais c'est un biais du survivant : Mehdi n'a jamais proposé de cubes
-vraiment graphiques ou colorés, rien ne dit qu'ils se vendraient moins. Tu es donc libre
-du style, des couleurs, de la technique.
+Le cube Code illustre une logique, pas un dessin à suivre : aucun cube existant n'est un
+modèle. Les cubes actuels de Mehdi sont noirs, blancs ou noir et blanc, et ce sont eux
+qui se vendent le mieux ; mais c'est un biais du survivant : Mehdi n'a jamais proposé de
+cubes vraiment graphiques ou colorés, rien ne dit qu'ils se vendraient moins. Tu es donc
+libre du style, des couleurs, de la technique.
 
 ## 3. Trouver le concept
 

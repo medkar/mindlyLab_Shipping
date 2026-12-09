@@ -25,8 +25,10 @@ l'atelier (dossier parent `../..`) : lis-les seulement.
   Ce sont des références (contenu, style, ambiance, exemple à suivre) : sers-t'en comme
   il le dit. Sans précision, inspire-toi en sans copier, et ne reprends jamais un logo
   ou un personnage protégé.
-- Exemple de code (pour la façon d'écrire un dessin, pas pour le style) :
-  `../../essais/molecules.py`. Géométrie : `../../gabarit.py`.
+- Géométrie : `../../gabarit.py` ; après le premier rendu, le gabarit de découpe est dans
+  `sorties/gabarit decoupe.png`. C'est tout ce qu'il te faut, avec le format ci-dessous.
+- **Aucun cube existant n'est un modèle** (choix de Mehdi) : ne lis pas les dessins des
+  autres cubes, ni `../` (autres projets), ni `../../essais/`, ni `../../sorties/`.
 
 ## Le format de design.py
 
