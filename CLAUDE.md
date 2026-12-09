@@ -143,7 +143,7 @@ Maquettes retenues : https://claude.ai/artifact/VAbjnzL6j2DhCEByRvFqBH. Quatre c
 
 - Retiré de la page Commandes : page à part `/journal` (`journal.html`, 300 dernières lignes, en direct, n° de commande cliquable vers la fiche en surimpression), lien dans le pied du menu au-dessus de « Photos des produits ». Le chemin des données locales y est affiché.
 
-### Produits : gestion des fiches (9 décembre, phase 1 sans IA, jamais essayée sur le vrai Etsy)
+### Produits : gestion des fiches (9 décembre, phase 1 sans IA)
 
 Choix de Mehdi : maquette B (liste + fiche en panneau à onglets) et création pas à pas. « Nouvelle fiche » propose deux voies : fiche classique (produit déjà là) et « nouveau produit avec l'IA » (grisée, à concevoir à la toute fin avec lui). Maquettes : artefact des 3 interfaces produits.
 
@@ -153,7 +153,8 @@ Choix de Mehdi : maquette B (liste + fiche en panneau à onglets) et création p
 - Création : `/produits/nouvelle` (option : reprendre les réglages d'une fiche existante comme modèle), puis `/produits/creer/{id}` en étapes : photos, titre, description, prix et variantes, tags, livraison, vérification avec aperçu. Deux boutons : « Créer en brouillon sur Etsy » (gratuit) ou « Créer et mettre en vente » (0,20 $ de frais Etsy, une photo exigée).
 - Publication (`catalogue.publier`) : brouillon créé (son n° est gardé tout de suite, une reprise après échec ne recrée pas l'annonce), champs (PATCH), photos (envoi, suppression, ordre par `image_ids`), inventaire (prix, quantités, variantes, PUT JSON), mise en vente éventuelle, puis relecture.
 - Tests : `tests\test_produits.py` (faux Etsy). Essai Chrome piloté par Playwright (hors dépôt) : panneau sans rechargement, enregistrement, saisie gardée pendant une mise à jour en direct, photo ajoutée puis mise en vignette, prix et livraison, confirmation, création pas à pas.
-- **Non vérifié sur le vrai Etsy** (rien n'a été publié) : format des tags et matériaux (chaînes séparées par des virgules), ordre des photos par `image_ids`, variantes personnalisées (propriétés 513/514) avec de nouvelles valeurs, exigences d'Etsy (profil de livraison, délai de préparation) à la création. Premier essai conseillé : une modification de titre sur une fiche, puis la création d'un brouillon.
+- Vérifié en réel par Mehdi le 9 décembre : reconnexion avec les nouveaux droits (17 fiches lues), puis une modification de description publiée sur Etsy.
+- **Pas encore vérifié sur le vrai Etsy** : format des tags et matériaux (chaînes séparées par des virgules), ordre des photos par `image_ids`, variantes personnalisées (propriétés 513/514) avec de nouvelles valeurs, exigences d'Etsy (profil de livraison, délai de préparation) à la création. Premier essai conseillé : une modification de titre sur une fiche, puis la création d'un brouillon.
 - Corrigé au passage : `fetch(form.action)` envoyait vers « [object RadioNodeList] » quand un bouton du formulaire s'appelle `action`. Touchait aussi l'onglet Messages des fiches (`fiche-messages.js` : Proposer, Traduire, brouillon, Envoyer). Utiliser `getAttribute("action")`.
 
 ### Mode préparation (9 décembre)
