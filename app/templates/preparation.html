@@ -20,7 +20,7 @@
       <div class="pr-stock">
         {% for s in stock %}
         <label class="pr-modele">
-          <span class="pr-photo">{% if s.photo %}<img src="/photo/{{ s.photo }}" alt="">{% endif %}<b class="pastille-qte{{ ' plusieurs' if s.quantite > 1 }}">×{{ s.quantite }}</b></span>
+          <span class="pr-photo">{% if s.photo %}<img src="/photo/{{ s.photo }}" alt="">{% endif %}<b class="pastille-qte">×{{ s.quantite }}</b></span>
           <span class="pr-libelle">{{ s.libelle }}</span>
           <span class="pr-sorti"><input type="checkbox" data-sorti="{{ s.libelle }}"> sorti</span>
         </label>

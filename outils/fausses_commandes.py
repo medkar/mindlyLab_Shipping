@@ -28,6 +28,7 @@ from app.base import FAUSSE_MAX, FAUSSE_MIN, Base  # noqa: E402
 
 PRODUITS = {
     "programmer": (1401242459, 8738932188, "Programmer Puzzle Cube – Coding 3x3 Geeky Decorative Puzzle", 2990, [("Stand / Socle", "Black / Noir")]),
+    "programmer-blanc": (1401242459, 8738932188, "Programmer Puzzle Cube – Coding 3x3 Geeky Decorative Puzzle", 2990, [("Stand / Socle", "White / Blanc")]),
     "chimie": (1321798339, 7197415806, "Organic Chemistry Puzzle Cube – Science 3x3 Geeky Decorative Puzzle", 2990, [("Stickers color / Couleur autocollants", "Black / Noir"), ("Stand / Socle", "Black / Noir")]),
     "physique": (1312509091, 7197407096, "Physics Puzzle Cube – Science 3x3 Decorative Puzzle with Formulas", 2990, [("Stickers color / Couleur autocollants", "Black / Noir"), ("Stand / Socle", "White / Blanc")]),
     "mendeleiev": (1535018270, 7245376641, "Periodic Table Puzzle Cube – Science 3x3 Educational Decorative Puzzle", 2990, [("Stickers color / Couleur autocollants", "Black"), ("Stand / Socle", "White / Blanc")]),
@@ -42,7 +43,7 @@ COMMANDES = [
     (900000002, "BE", "Lucas", "Peeters", "Voorbeeldstraat 7", "2000", "", [("monde", 1)], {}),
     (900000003, "DE", "Lena", "Schmidt", "Musterweg 3", "10115", "Berlin", [("chimie", 1), ("physique", 1)],
      {"cadeau": "Alles Gute zum Geburtstag, Tom!"}),
-    (900000004, "FR", "Hugo", "Martin", "5 avenue du Test", "75011", "Paris", [("programmer", 2)], {}),
+    (900000004, "FR", "Hugo", "Martin", "5 avenue du Test", "75011", "Paris", [("programmer", 2), ("programmer-blanc", 1)], {}),
     (900000005, "IT", "Giulia", "Rossi", "Via Esempio 21", "20121", "Milano", [("mendeleiev", 1)], {"statut": "préparée"}),
     (900000006, "ES", "Pablo", "García", "Calle Ficticia 9", "28001", "Madrid", [("physique", 1)],
      {"statut": "préparée", "suivi": "CB900000006FR"}),

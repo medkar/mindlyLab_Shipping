@@ -111,6 +111,17 @@ assert a == {"complement": "Mitte", "etat_province": ""}, a
 assert analyse.region_masquee({**f, "etsy_etat": "Berlin"}) == ""          # imprimée par Etsy : on la garde
 assert analyse.region_masquee({**f, "pays_iso": "CA", "etsy_etat": "Quebec"}) == ""   # pays à code d'État
 assert "n'apparaît pas dans \"adresse_formatee\"" in analyse.CONSIGNE
+# même cube, socles différents : deux lignes de stock, chacune avec sa photo et sa quantité
+f4 = vue.effective(B.commande(900000004))
+st = {s["libelle"]: s for s in etapes.stock([f4])}
+assert {k: v["quantite"] for k, v in st.items()} == {"Code, socle noir": 2, "Code, socle blanc": 1}, st
+assert [a["photo"] for a in f4["articles"]] == ["code-socle-noir", "code-socle-blanc"], f4["articles"]
+import re
+p = cl.get("/preparation").text
+stk = re.search(r'data-ecran="stock".*?</section>', p, re.S).group(0)
+assert "Code, socle blanc" in stk and 'class="pastille-qte">×2<' in stk and "plusieurs" not in stk, "stock : pas de rouge"
+c4 = re.search(r'data-ecran="c900000004".*?</section>', p, re.S).group(0)
+assert 'class="pastille-qte plusieurs">×2<' in c4 and 'class="pastille-qte">×1<' in c4, "commande : rouge au-dela de 1"
 print("1 quater ok : région masquée signalée et jamais recopiée")
 
 # 2. « Actualiser » (lecture Etsy) ne les retire pas

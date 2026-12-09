@@ -62,7 +62,8 @@ def libelles() -> dict[str, str]:
     return {c["cle"]: ", ".join(x for x in (m["nom"], c["libelle"]) if x) for m in toutes() for c in m["cases"]}
 
 
-# Noms courts pour le recapitulatif des cubes a preparer : modele + variation, sans socle.
+# Noms courts pour le recapitulatif des cubes a preparer : modele + variation + socle. Le socle en
+# fait partie : un cube socle noir et le meme socle blanc sont deux lignes, chacune avec sa photo.
 NOMS_COURTS = {
     "code": "Code", "chimie": "Chimie organique", "physique": "Physique", "periodique": "Tableau périodique",
     "pi": "Pi", "globe": "Map", "minecraft-textures": "Minecraft textures",
@@ -72,13 +73,13 @@ VARIATIONS_COURTES = {"noir": "noir", "classique": "classique", "noirblanc": "no
 
 
 def libelles_courts() -> dict[str, str]:
-    """{cle de combinaison: « Physique noir »}. Le socle n'entre pas dans le nom."""
+    """{cle de combinaison: « Physique noir, socle blanc »}."""
     sortie = {}
     for cle_modele, _nom, autocollants, socle in MODELES.values():
         for ca, _ in (autocollants or [("", "")]):
             court = " ".join(x for x in (NOMS_COURTS.get(cle_modele, cle_modele), VARIATIONS_COURTES.get(ca, ca)) if x)
-            for cs, _ in (SOCLES if socle else [("", "")]):
-                sortie["-".join(x for x in (cle_modele, ca, f"socle-{cs}" if cs else "") if x)] = court
+            for cs, lib_socle in (SOCLES if socle else [("", "")]):
+                sortie["-".join(x for x in (cle_modele, ca, f"socle-{cs}" if cs else "") if x)] =                     ", ".join(x for x in (court, lib_socle) if x)
     return sortie
 
 
