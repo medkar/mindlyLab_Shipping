@@ -42,9 +42,10 @@ with B._cx() as cx: FC.creer(cx)
 
 def etape(rid): return etapes.etape(vue.effective(B.commande(rid)))
 
-# 1. Une ou deux fausses commandes par colonne
+# 1. Une ou deux fausses commandes par colonne (005 : Coliship UE en attente de son etiquette, reste
+#    dans « A preparer » ; 007 : Colissimo Pro avec numero, etiquette pas encore imprimee)
 attendu = {900000001: "verifier", 900000002: "verifier", 900000003: "preparer", 900000004: "preparer",
-           900000005: "en_cours", 900000006: "suivi", 900000007: "suivi"}
+           900000005: "preparer", 900000006: "suivi", 900000007: "en_cours"}
 assert {r: etape(r) for r in attendu} == attendu, {r: etape(r) for r in attendu}
 t = cl.get("/commandes").text
 assert "ESSAI" in t and "Lena" in t and "Programmer Puzzle Cube" in t
@@ -133,7 +134,9 @@ print("2 ok : survivent à la lecture des commandes Etsy")
 # 3. Tout traiter : elles passent à « Étiquette en cours » sans aucun fichier ni fenêtre Claude
 n = len(lancements)
 r = cl.post("/tout/traiter", content="ids=900000003&ids=900000004", headers={"content-type": "application/x-www-form-urlencoded"})
-assert etape(900000003) == "en_cours" and etape(900000004) == "en_cours"
+# 003 (Allemagne) part par Coliship UE : reste dans « A preparer », en attente ; 004 (Colissimo Pro) : « Etiquette en cours »
+assert etape(900000003) == "preparer" and etapes.attente_coliship(vue.effective(B.commande(900000003)))
+assert etape(900000004) == "en_cours"
 assert len(lancements) == n, lancements[n:]
 for d in (main.DOSSIER_EXPORTS, main.DOSSIER_COLISHIP_SURVEILLE):
     for f in (d.glob("*") if d.exists() else []):
@@ -198,7 +201,8 @@ assert "bandeau ko" not in r.text, r.text[:2000]
 assert len(lancements) == n, lancements[n:]
 for rid, suivi in ((900000011, "8J90000000011"), (900000012, "LL900000012FR"), (900000013, "CB900000013FR")):
     c = B.commande(rid)
-    assert c["n_suivi"] == suivi and c["fichier_facture"] == f"proforma-essai-{rid}.pdf" and etape(rid) == "suivi", (rid, c["n_suivi"], c["fichier_facture"], etape(rid))
+    # numero connu mais rien d'imprime : reste dans « Etiquette en cours » jusqu'a l'impression
+    assert c["n_suivi"] == suivi and c["fichier_facture"] == f"proforma-essai-{rid}.pdf" and etape(rid) == "en_cours", (rid, c["n_suivi"], c["fichier_facture"], etape(rid))
     assert (main.DOSSIER_ESSAIS / c["fichier_facture"]).exists()
 assert not list(Path(main.E.cfg.dossier_factures).glob("*")) if Path(main.E.cfg.dossier_factures).exists() else True, "rien dans 99-FACTURES"
 t = cl.get("/commandes").text
@@ -212,6 +216,7 @@ vevor = [e for e in envois if e[1] == "VEVOR Y468BT"]; epson = [e for e in envoi
 assert len(vevor) == 3 and all(e[2] == 1 for e in vevor), envois
 assert sorted(e[2] for e in epson) == [2, 2, 2, 3], envois   # 3 proformas (2 exemplaires sur 3) et 3 CN23 sur 4 en A4
 assert "Imprimer 3" not in cl.get("/commandes").text
+assert all(etape(r) == "suivi" for r in fs), {r: etape(r) for r in fs}   # tout imprime : « Suivi a envoyer »
 cl.post("/etsy/suivi", content="ids=900000011,900000012,900000013", headers={"content-type": "application/x-www-form-urlencoded"})
 assert envois_etsy == [] and all(etape(r) == "expediee" for r in fs)
 with B._cx() as cx: FC.retirer(cx)

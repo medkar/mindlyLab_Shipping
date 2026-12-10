@@ -46,7 +46,7 @@ COMMANDES = [
     (900000004, "FR", "Hugo", "Martin", "5 avenue du Test", "75011", "Paris", [("programmer", 2), ("programmer-blanc", 1)], {}),
     (900000005, "IT", "Giulia", "Rossi", "Via Esempio 21", "20121", "Milano", [("mendeleiev", 1)], {"statut": "préparée"}),
     (900000006, "ES", "Pablo", "García", "Calle Ficticia 9", "28001", "Madrid", [("physique", 1)],
-     {"statut": "préparée", "suivi": "CB900000006FR"}),
+     {"statut": "préparée", "suivi": "CB900000006FR", "imprimee": True}),
     (900000007, "FR", "Léa", "Bernard", "8 place du Modèle", "13001", "Marseille", [("chimie", 1)],
      {"statut": "préparée", "suivi": "8J90000000007"}),
 ]
@@ -164,10 +164,12 @@ def inserer(cx: sqlite3.Connection, commandes: list) -> None:
             f["essai_suivi"] = r["essai_suivi"]
         corrections = {"service": r["service"]} if r.get("service") else {}
         cx.execute("INSERT INTO commandes (etsy_receipt_id, statut, fiche, brut, a_expedier, n_suivi, cree_le, maj_le,"
-                   " adresse, adresse_source, adresse_ia, corrections, email_etsy, exporte_le) VALUES (?,?,?,?,1,?,?,?,?,?,?,?,?,?)",
+                   " adresse, adresse_source, adresse_ia, corrections, email_etsy, exporte_le, etiquette_imprimee_le)"
+                   " VALUES (?,?,?,?,1,?,?,?,?,?,?,?,?,?,?)",
                    (rid, r.get("statut", "nouvelle"), json.dumps(f), json.dumps(b), r.get("suivi"), maintenant, maintenant,
                     json.dumps(adresse(prenom, nom, rue, cp, commune, r)), "ia", None, json.dumps(corrections),
-                    f"essai.{prenom.lower()}@example.com", maintenant if r.get("statut") else None))
+                    f"essai.{prenom.lower()}@example.com", maintenant if r.get("statut") else None,
+                    maintenant if r.get("imprimee") else None))
         cx.execute("INSERT INTO journal (quand, etsy_receipt_id, action, detail) VALUES (?,?,?,?)",
                    (maintenant, rid, "recuperation", "Fausse commande d'essai créée (outils/fausses_commandes.py)"))
 

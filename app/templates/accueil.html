@@ -52,8 +52,6 @@
   <div class="barre-cmd" id="barre-cmd" data-vivant>
     <span><strong>{{ commandes|length }}</strong> à expédier · <strong>{{ nb_cubes }}</strong> cubes à emballer</span>
     <span class="pousse"></span>
-    {% set imp = impressions or {} %}{% set ne, np = (imp.etiquettes or [])|length, (imp.proformas or [])|length %}
-    {% if ne or np %}<form method="post" action="/impressions" style="display:inline"><button class="secondaire" title="Étiquettes Colissimo Pro, Delivengo et Coliship hors UE sur la VEVOR (10 × 15) ; déclarations en douane CN23 et proformas sur l'Epson (A4)">Imprimer{% if ne %} {{ ne }} étiquette{{ "s" if ne > 1 }}{% endif %}{% if ne and np %} et{% endif %}{% if np %} {{ np }} proforma{{ "s" if np > 1 }}{% endif %}</button></form>{% endif %}
     {% if nb_cubes %}<a class="bouton" href="/preparation">Mode préparation</a>{% endif %}
   </div>
 
@@ -106,12 +104,25 @@
       {% if cle == "verifier" and liste %}<p class="col-aide">L'IA a un doute ou une information manque : ouvre la fiche, corrige, la commande passe à l'étape suivante.</p>{% endif %}
       {% for c in liste %}{% include "_carte.html" %}{% endfor %}
       {% if cle == "preparer" and liste %}
-        <button form="lot" formaction="/tout/traiter" class="principal col-action" data-colonne="preparer">Tout traiter ({{ liste|length }})</button>
-        <p class="col-aide">Proformas manquantes, étiquettes Coliship, puis Claude remplit Delivengo, Colissimo Pro et Coliship hors UE jusqu'aux paniers. Coche des cartes pour n'en traiter qu'une partie.</p>
+        {% set a_traiter = liste|rejectattr("attente_coliship")|list %}
+        {% if a_traiter %}
+        <button form="lot" formaction="/tout/traiter" class="principal col-action" data-colonne="preparer">Tout traiter ({{ a_traiter|length }})</button>
+        <p class="col-aide">Proformas manquantes, étiquettes Coliship (imprimées par le Module, la commande passe ensuite directement dans « Suivi à envoyer »), puis Claude remplit Delivengo, Colissimo Pro et Coliship hors UE jusqu'aux paniers. Coche des cartes pour n'en traiter qu'une partie.</p>
+        {% endif %}
+        {% if liste|selectattr("alerte_coliship")|list %}
+          {% if diagnostic_coliship %}<p class="col-aide">Claude diagnostique Coliship dans sa fenêtre.</p>
+          {% else %}
+          <form method="post" action="/coliship/diagnostic"><button class="secondaire col-action">Diagnostiquer et relancer Coliship avec Claude</button></form>
+          <p class="col-aide">Claude cherche pourquoi les étiquettes ne sortent pas, relance le Module Coliship, puis te demande si elles sont sorties.</p>
+          {% endif %}
+        {% endif %}
       {% elif cle == "en_cours" and (liste or lots_chrome) %}
         {% if liste %}
-        <form method="post" action="/suivis/lire"><button class="principal col-action">Lire les numéros de suivi</button></form>
-        <p class="col-aide">Va chercher les numéros : Module Coliship, et étiquettes PDF du dossier Téléchargements (Colissimo Pro, Coliship). Une commande trouvée passe dans « Suivi à envoyer ».</p>
+        {% set imp = impressions or {} %}{% set ne, np = (imp.etiquettes or [])|length, (imp.proformas or [])|length %}
+        <form method="post" action="/impressions"><button class="principal col-action" {% if not (ne or np) %}disabled{% endif %} title="Étiquettes Colissimo Pro, Delivengo et Coliship hors UE sur la VEVOR (10 × 15) ; déclarations en douane CN23 et proformas sur l'Epson (A4)">{% if ne or np %}Imprimer{% if ne %} {{ ne }} étiquette{{ "s" if ne > 1 }}{% endif %}{% if ne and np %} et{% endif %}{% if np %} {{ np }} proforma{{ "s" if np > 1 }}{% endif %}{% else %}Rien à imprimer pour l'instant{% endif %}</button></form>
+        <p class="col-aide">Étiquettes sur la VEVOR, déclarations en douane et proformas sur l'Epson. Une commande imprimée, avec son numéro de suivi, passe dans « Suivi à envoyer ».</p>
+        {% set sans_suivi = liste|rejectattr("n_suivi")|list %}
+        <form method="post" action="/suivis/lire"><button class="secondaire col-action" {% if not sans_suivi %}disabled title="Tous les numéros de suivi sont déjà connus"{% endif %}>Lire les numéros de suivi</button></form>
         {% endif %}
         {% if lots_chrome %}<form method="post" action="/claude/main"><button class="secondaire col-action">Relancer Claude</button></form>{% endif %}
       {% elif cle == "suivi" and liste|selectattr("suivi_envoye_le", "none")|list %}

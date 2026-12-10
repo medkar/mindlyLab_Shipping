@@ -180,7 +180,14 @@ def accueil(request: Request):
         f["etape"] = etapes.etape(f)
         f["raisons"] = etapes.raisons(f) if f["etape"] == "verifier" else []
         f["rappels"] = etapes.rappels(f)
+        f["attente_coliship"] = etapes.attente_coliship(f)
         commandes.append(f)
+    en_retard = {f["etsy_receipt_id"] for f in coliship_en_retard(commandes)}
+    if en_retard:
+        ouvert = etiquettes.module_coliship_ouvert()
+        for f in commandes:
+            if f["etsy_receipt_id"] in en_retard:
+                f["alerte_coliship"] = cause_coliship(f, ouvert)
     commandes.sort(key=lambda f: -int(f["etsy_receipt_id"]))  # plus recentes en haut de chaque colonne
     return _page(
         request,
@@ -197,7 +204,69 @@ def accueil(request: Request):
         services=regles.SERVICES,
         dossier=str(E.cfg.dossier),
         impressions=a_imprimer(),
+        diagnostic_coliship=bool(globals().get("diagnostic_coliship_en_cours", lambda: False)()),
     )
+
+
+# ---------- Coliship UE : etiquette qui ne sort pas ----------
+def _age_secondes(iso: str | None) -> float:
+    try:
+        return (dt.datetime.now() - dt.datetime.fromisoformat(iso)).total_seconds()
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def coliship_en_retard(fiches: list[dict]) -> list[dict]:
+    """Colis Coliship UE traites dont l'etiquette n'est pas sortie (numero et impression) au bout
+    d'une minute. Les fausses commandes d'essai n'ont jamais d'etiquette : pas d'avertissement."""
+    return [f for f in fiches if etapes.attente_coliship(f) and not fausse(f["etsy_receipt_id"])
+            and _age_secondes(f.get("exporte_le")) > etapes.DELAI_COLISHIP]
+
+
+def cause_coliship(f: dict, module_ouvert: bool) -> str:
+    """Ce que l'outil voit de la panne, pour l'avertissement de la carte."""
+    if f.get("etiquette_imprimee_le") and not f.get("n_suivi"):
+        return "Étiquette imprimée, mais son numéro de colis n'a pas été retrouvé : saisis-le dans la fiche."
+    if f.get("n_suivi"):
+        cause = f"Étiquette créée par Coliship (n° {f['n_suivi']}), mais pas imprimée."
+    elif f.get("fichier_export") and (DOSSIER_COLISHIP_SURVEILLE / f["fichier_export"]).exists():
+        cause = "Le Module Coliship n'a pas pris le fichier."
+    else:
+        cause = "Le Module Coliship a pris le fichier, mais aucune étiquette n'est sortie."
+    if not module_ouvert:
+        cause += " Le Module Coliship est fermé."
+    return cause + " Relance le Module Coliship, ou laisse Claude diagnostiquer et relancer (bouton en bas de la colonne)."
+
+
+def noter_coliship_imprimees() -> int:
+    """Coliship UE : l'etiquette est sortie quand le Module Coliship a note son numero dans
+    print.json. La commande passe alors en « Suivi a envoyer »."""
+    n = 0
+    for c in E.base.commandes_a_expedier():
+        if not c.get("n_suivi") or c.get("etiquette_imprimee_le") or c.get("suivi_envoye_le"):
+            continue
+        if etapes.coliship_auto(vue.effective(c)) and etiquettes.imprime_par_le_module(c["n_suivi"]):
+            E.base.maj(c["etsy_receipt_id"], etiquette_imprimee_le=dt.datetime.now().isoformat(timespec="seconds"))
+            E.base.journal("etiquette", f"Étiquette Coliship {c['n_suivi']} imprimée par le Module Coliship", c["etsy_receipt_id"])
+            n += 1
+    return n
+
+
+@app.post("/commande/{rid}/imprimee")
+def marquer_imprimee(rid: int):
+    """Lien « Marquer comme imprimée » d'une carte : etiquette (et proforma) imprimees hors de l'outil,
+    ou etiquette que l'outil ne sait pas encore lire (Delivengo)."""
+    c = E.base.commande(rid) if E.base else None
+    if not c:
+        E.erreur = f"Commande {rid} inconnue."
+        return RedirectResponse(URL_COMMANDES, status_code=303)
+    maintenant = dt.datetime.now().isoformat(timespec="seconds")
+    champs = {"etiquette_imprimee_le": c.get("etiquette_imprimee_le") or maintenant}
+    if vue.effective(c).get("proforma_requise"):
+        champs["proforma_imprimee_le"] = c.get("proforma_imprimee_le") or maintenant
+    E.base.maj(rid, **champs)
+    E.base.journal("etiquette", "Marquée comme imprimée à la main", rid)
+    return RedirectResponse(URL_COMMANDES + f"#c{rid}", status_code=303)
 
 
 @app.get("/preparation", response_class=HTMLResponse)
@@ -232,6 +301,7 @@ def _surveiller(intervalle: float = 1.0) -> None:
     """Fil de fond : va chercher ce qui arrive de l'exterieur (numeros de colis du Module Coliship
     et de Telechargements, resultats deposes par la fenetre Claude) pour que la page le montre."""
     import time
+    retard_vu: frozenset = frozenset()
     while True:
         time.sleep(intervalle)
         try:
@@ -239,6 +309,13 @@ def _surveiller(intervalle: float = 1.0) -> None:
             importer = globals().get("importer_depot")   # installe par gestion
             if importer:
                 importer()
+            # Une carte Coliship passe le delai d'une minute sans etiquette : rien n'a change en base,
+            # la page doit quand meme se mettre a jour pour afficher l'avertissement.
+            retard = frozenset(f["etsy_receipt_id"] for f in
+                               coliship_en_retard([vue.effective(c) for c in E.base.commandes_a_expedier()]))
+            if retard != retard_vu:
+                retard_vu = retard
+                E.version += 1
         except Exception:  # noqa: BLE001  le prochain passage reessaiera
             pass
 
@@ -625,7 +702,7 @@ def _relever_suivi() -> int:
             E.base.maj(int(ref), n_suivi=numero)
             E.base.journal("suivi", f"Numéro de colis Coliship : {numero}", int(ref))
             n += 1
-    return n + relever_telechargements()
+    return n + relever_telechargements() + noter_coliship_imprimees()
 
 
 @app.post("/suivis/lire")

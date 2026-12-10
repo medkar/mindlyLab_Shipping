@@ -58,9 +58,10 @@ assert vue.effective(B.commande(202))["commune"] == "Berlin"
 assert vue.effective(B.commande(202))["poids_colis_kg"] == 0.3
 print("1 ok : champ d'adresse enregistré tout seul")
 
-# 2. Numero de suivi saisi : enregistre sans bouton, la commande passe en « suivi »
+# 2. Numero de suivi saisi : enregistre sans bouton ; la commande passe en « Etiquette en cours »
+#    (« Suivi a envoyer » seulement une fois l'etiquette imprimee, choix du 10 decembre)
 r = auto(202, n_suivi=" CB 123456789FR ")
-assert r.json()["ok"] and r.json()["etape"] == "suivi" and r.json()["etape_libelle"] == "4 · Suivi à envoyer", r.text
+assert r.json()["ok"] and r.json()["etape"] == "en_cours" and r.json()["etape_libelle"] == "3 · Étiquette en cours", r.text
 assert B.commande(202)["n_suivi"] == "CB123456789FR"
 print("2 ok : suivi enregistré tout seul")
 
@@ -74,7 +75,7 @@ B.maj(201, statut="préparée")
 f201 = vue.effective(B.commande(201))
 r = auto(201, **dict(champs, nom="Autre"))
 assert r.status_code == 409 and "Rouvrir" in r.json()["erreur"]
-assert auto(201, n_suivi="CB999999999FR").json()["etape"] == "suivi"
+assert auto(201, n_suivi="CB999999999FR").json()["etape"] == "en_cours"   # pas encore imprimee
 print("4 ok : commande figée protégée, suivi modifiable")
 
 # 5. Suivi deja envoye sur Etsy : ne se modifie plus
@@ -84,7 +85,8 @@ assert r.status_code == 409 and B.commande(201)["n_suivi"] == "CB999999999FR"
 assert cl.post("/commande/999/auto", content="", headers={"content-type": FORM}).status_code == 404
 print("5 ok : suivi envoyé protégé, commande inconnue refusée")
 # 6. Page en colonnes : quatre colonnes, chaque commande dans la sienne, une fiche laterale par commande
-B.maj(201, suivi_envoye_le=None, statut="préparée")
+B.maj(201, suivi_envoye_le=None, statut="préparée", etiquette_imprimee_le="2026-12-10T10:00:00")
+B.maj(202, etiquette_imprimee_le="2026-12-10T10:00:00")   # imprimees : « Suivi a envoyer »
 t = cl.get("/commandes").text
 for titre in ("1 · À vérifier", "2 · À préparer", "3 · Étiquette en cours", "4 · Suivi à envoyer"):
     assert titre in t, titre

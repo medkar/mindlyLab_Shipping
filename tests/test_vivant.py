@@ -119,6 +119,7 @@ for _ in range(100):
 assert recus and recus[0][1] == main.signature(), recus
 avant = len(recus)
 main.DOSSIER_COLISHIP_SUIVI.mkdir(parents=True)
+main.etiquettes.noter_imprimes(["CB111111111FR"])   # le Module a imprime l'etiquette (note dans print.json)
 depose = time.monotonic()
 (main.DOSSIER_COLISHIP_SUIVI / "suivi-coliship-2026-12-09.csv").write_bytes(
     '"Numéro du colis";"Code Produit";"Référence de commande"\r\n"CB111111111FR";"DOM";"401"\r\n'.encode("latin-1"))

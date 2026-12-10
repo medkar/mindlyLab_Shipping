@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import os
 import re
 import threading
 import time
@@ -563,14 +564,17 @@ def installer(M) -> None:
     def retour(chemin: str) -> RedirectResponse:
         return RedirectResponse(chemin, status_code=303)
 
-    def lancer_claude(consigne: str):
+    def lancer_claude(consigne: str, outils: str = ""):
         """Ouvre une fenetre Claude Code reliee a Chrome avec une consigne en ASCII simple.
+        outils : outils permis sans demander a Mehdi (« --allowedTools »).
         Renvoie le processus (pour fermer la fenetre une fois le resultat importe)."""
         exe = lots.shutil.which("claude")
         if not exe:
             raise RuntimeError("Claude Code (commande « claude ») est introuvable sur cet ordinateur.")
         options = {"creationflags": lots.subprocess.CREATE_NEW_CONSOLE} if lots.sys.platform == "win32" else {}
-        return lots.subprocess.Popen([exe, "--chrome", consigne], cwd=str(racine), **options)
+        # La consigne avant les options : --allowedTools prend une liste et avalerait ce qui suit.
+        return lots.subprocess.Popen([exe, consigne, "--chrome"] + (["--allowedTools", outils] if outils else []),
+                                     cwd=str(racine), **options)
 
     # Fenetres Claude ouvertes par cet outil, par action. Claude est lance en mode conversation : sa
     # fenetre reste ouverte une fois le travail fini. Pour ces genres, elle est fermee quelques secondes
@@ -602,7 +606,7 @@ def installer(M) -> None:
 
     M.fenetres_claude = fenetres
 
-    def confier(genre: str, cible: str, contenu: dict, consigne: str) -> int | None:
+    def confier(genre: str, cible: str, contenu: dict, consigne: str, outils: str = "") -> int | None:
         """Ecrit le fichier de consignes d'une action et ouvre Claude dessus."""
         m = mg()
         aid = m.creer_action(genre, cible, contenu)
@@ -615,7 +619,7 @@ def installer(M) -> None:
         m._faire("UPDATE actions_chrome SET fichier=? WHERE id=?", (nom, aid))
         try:
             proc = lancer_claude(f"Lis le fichier consignes-claude.md et suis-le a la lettre. {consigne} "
-                                 f"Fichier de consignes : exports/{nom}.")
+                                 f"Fichier de consignes : exports/{nom}.", outils)
             if proc is not None:
                 fenetres[aid] = proc
         except Exception as e:  # noqa: BLE001
@@ -687,6 +691,70 @@ def installer(M) -> None:
 
     M.relever_emails = relever_emails
     M.relever_messages = relever_messages
+
+    # ----- Coliship UE : etiquettes qui ne sortent pas, diagnostic et relance par Claude -----
+    # Choix de Mehdi (10 decembre) : Claude diagnostique ET relance le Module Coliship, demande a
+    # Mehdi si les etiquettes sont sorties, puis le dit a l'outil, qui fait passer les commandes en
+    # « Suivi a envoyer ». Fenetre visible, laissee ouverte.
+    OUTILS_DIAGNOSTIC = "Bash PowerShell Read Write Glob Grep"
+
+    M.diagnostic_coliship_en_cours = lambda: en_cours("coliship")
+
+    @app.post("/coliship/diagnostic")
+    def diagnostic_coliship():
+        if en_cours("coliship"):
+            E.message = "Claude diagnostique déjà Coliship dans sa fenêtre."
+            return retour(M.URL_COMMANDES)
+        fiches = [M.vue.effective(c) for c in E.base.commandes_a_expedier()]
+        retard = M.coliship_en_retard(fiches)
+        if not retard:
+            E.message = "Aucune étiquette Coliship en retard."
+            return retour(M.URL_COMMANDES)
+        appdata = Path(os.environ.get("APPDATA", ""))
+        contenu = {
+            "commandes": [{"commande": f["etsy_receipt_id"], "fichier_depose": f.get("fichier_export"),
+                           "depose_le": f.get("exporte_le"), "n_suivi_connu": f.get("n_suivi") or "",
+                           "constat_de_l_outil": M.cause_coliship(f, M.etiquettes.module_coliship_ouvert())}
+                          for f in retard],
+            "dossier_surveille": str(M.DOSSIER_COLISHIP_SURVEILLE),
+            "dossier_suivi": str(M.DOSSIER_COLISHIP_SUIVI),
+            "module": str(M.etiquettes.module_coliship() or ""),
+            "print_json": [str(x) for x in M.etiquettes.fichiers_print()],
+            "journaux_du_module": str(appdata / "coliship"),
+            "imprimante_etiquettes": E.cfg.imprimante_etiquettes,
+        }
+        if confier("coliship", "", contenu, "Diagnostique et relance le Module Coliship : des etiquettes ne sont pas sorties.",
+                   OUTILS_DIAGNOSTIC):
+            E.base.journal("etiquette", f"Diagnostic Coliship confié à Claude : {len(retard)} commande(s)")
+            E.message = "Fenêtre Claude ouverte : il cherche pourquoi les étiquettes ne sortent pas, relance le Module Coliship, puis te demande si elles sont sorties."
+        return retour(M.URL_COMMANDES)
+
+    def importer_diagnostic(a: dict, donnees: dict) -> None:
+        """Resultat du diagnostic : si Mehdi a confirme que les etiquettes sont sorties, elles sont
+        notees imprimees, avec les numeros de colis que Claude a retrouves."""
+        if not donnees.get("imprime"):
+            E.base.journal("etiquette", "Diagnostic Coliship : étiquettes toujours pas sorties. " + str(donnees.get("detail") or ""))
+            return
+        numeros = {}
+        for x in donnees.get("colis") or []:
+            try:
+                numeros[int(str(x.get("commande", "")).strip())] = str(x.get("numero") or "").strip().upper()
+            except ValueError:
+                continue
+        maintenant = _maintenant()
+        for x in a["contenu"].get("commandes") or []:
+            rid = int(x["commande"])
+            c = E.base.commande(rid)
+            if not c or c.get("suivi_envoye_le"):
+                continue
+            champs = {"etiquette_imprimee_le": c.get("etiquette_imprimee_le") or maintenant}
+            n = numeros.get(rid, "")
+            if n and M.etiquettes.MOTIF_COLIS.match(n) and not c.get("n_suivi"):
+                champs["n_suivi"] = n
+            E.base.maj(rid, **champs)
+            E.base.journal("etiquette", "Étiquette Coliship sortie après diagnostic et relance par Claude (confirmé par Mehdi)"
+                           + (f", colis {champs['n_suivi']}" if champs.get("n_suivi") else ""), rid)
+        M.relever_suivi()
 
     def messages_commande(rid) -> list[dict]:
         """Conversations reliees a une commande, avec leurs messages (fiches en surimpression)."""
@@ -797,6 +865,8 @@ def installer(M) -> None:
                     m._faire("UPDATE reponses_types SET utilisations = utilisations + 1 WHERE id=?", (a["contenu"]["type_id"],))
             else:
                 m.maj_conversation(cid, statut="a_repondre", erreur_analyse=f"Envoi non fait : {detail or 'raison inconnue'}")
+        elif a["genre"] == "coliship":
+            importer_diagnostic(a, donnees)
         elif a["genre"] == "annulation":
             E.base.journal("annulation", ("Annulation préparée sur Etsy par Claude. " if reussi else "Annulation non préparée. ") + detail,
                            int(a["cible"]))

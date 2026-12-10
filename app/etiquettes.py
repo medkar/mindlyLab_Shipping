@@ -114,6 +114,37 @@ def colis_imprimes(chemin: Path) -> list[str]:
     return sortie
 
 
+# Numeros des colis que le Module Coliship a imprimes (lus dans print.json a chaque impression).
+# print.json ne garde que la derniere impression : on les note ici, une ligne par colis. Sert a
+# savoir qu'une etiquette Coliship UE est bien sortie (la carte passe alors en « Suivi a envoyer »).
+def fichier_imprimes() -> Path:
+    return DOSSIER_ETIQUETTES / SOUS_DOSSIERS["coliship"] / "imprimes-par-le-module.txt"
+
+
+def noter_imprimes(colis: list[str]) -> None:
+    deja = imprimes_module()
+    nouveaux = [n for n in colis if n not in deja]
+    if nouveaux:
+        f = fichier_imprimes()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        with open(f, "a", encoding="utf-8") as fh:
+            fh.write("".join(n + "\n" for n in nouveaux))
+
+
+def imprimes_module() -> set[str]:
+    try:
+        return {l.strip().upper() for l in fichier_imprimes().read_text(encoding="utf-8").splitlines() if l.strip()}
+    except OSError:
+        return set()
+
+
+def imprime_par_le_module(numero: str | None) -> bool:
+    """Etiquette Coliship sortie : numero note par le Module dans print.json. (Une copie dans
+    etiquettes/coliship ne prouve rien : les etiquettes telechargees du site y sont rangees aussi.)"""
+    n = (numero or "").strip().upper()
+    return bool(n) and n in imprimes_module()
+
+
 def _libre(chemin: Path) -> Path:
     """Ne remplace jamais un fichier existant : ajoute -copie-2, -copie-3..."""
     if not chemin.exists():
@@ -130,7 +161,9 @@ class Capteur:
     """Un appel a tour() fait un passage ; le fil de surveillance l'appelle en boucle."""
 
     def __init__(self, temp: Path, sortie: Path, trouver_print: Callable[[], list[Path]],
-                 journal: Callable[[str], None] | None = None):
+                 journal: Callable[[str], None] | None = None,
+                 imprimes: Callable[[list[str]], None] | None = None):
+        self.imprimes = imprimes
         self.temp = temp
         self.sortie = sortie
         self.attente = sortie / "en-attente"
@@ -177,6 +210,11 @@ class Capteur:
         if dates != self.dates_print:
             self.dates_print = dates
             self.a_attribuer = True
+            if self.imprimes and dates:
+                try:
+                    self.imprimes(colis_imprimes(max(dates, key=dates.get)))
+                except (OSError, ValueError) as e:
+                    self.journal(f"print.json du Module Coliship illisible : {e}")
         if self.a_attribuer and not self.en_cours:
             self.a_attribuer = False
             self._attribuer()
@@ -223,7 +261,7 @@ def demarrer(journal: Callable[[str], None] | None = None, intervalle: float = 0
     """Lance la surveillance en arriere-plan (Windows seulement)."""
     if os.name != "nt":
         return None
-    capteur = Capteur(dossier_temp(), dossier("coliship"), fichiers_print, journal)
+    capteur = Capteur(dossier_temp(), dossier("coliship"), fichiers_print, journal, noter_imprimes)
 
     def boucle() -> None:
         while True:

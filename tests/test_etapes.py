@@ -17,12 +17,27 @@ assert ET.etape(fiche(alertes=["Code postal vide."])) == "verifier"
 assert ET.etape(fiche(adresse_analysee=False)) == "verifier"
 assert ET.etape(fiche(service="non_traite")) == "verifier"
 assert ET.etape(fiche(nom="")) == "verifier"
-assert ET.etape(fiche(statut="préparée")) == "en_cours"
-assert ET.etape(fiche(statut="préparée", n_suivi="CB123456789FR")) == "suivi"
-assert ET.etape(fiche(n_suivi="CB123456789FR")) == "suivi"          # saisi a la main
 assert ET.etape(fiche(n_suivi="CB1", suivi_envoye_le="2026-12-08T10:00:00")) == "expediee"
 assert ET.etape(fiche(statut="ignorée")) == "ignoree"
-assert ET.etape(fiche(statut="préparée", alertes=["x"])) == "en_cours"  # deja partie : l'alerte ne la ramene pas
+# Colissimo Pro, Delivengo, Coliship hors UE : « Etiquette en cours » jusqu'au numero ET a l'impression
+cp = dict(service="colissimo_pro")
+assert ET.etape(fiche(statut="préparée", **cp)) == "en_cours"
+assert ET.etape(fiche(statut="préparée", alertes=["x"], **cp)) == "en_cours"  # deja partie : l'alerte ne la ramene pas
+assert ET.etape(fiche(statut="préparée", n_suivi="8J1", **cp)) == "en_cours"   # numero lu, pas encore imprimee
+assert ET.etape(fiche(statut="préparée", n_suivi="8J1", etiquette_imprimee_le="t", **cp)) == "suivi"
+assert ET.etape(fiche(n_suivi="8J1", **cp)) == "en_cours"                      # saisi a la main, pas imprimee
+hors_ue = dict(service="delivengo", proforma_requise=True, n_facture=12)
+assert ET.etape(fiche(statut="préparée", n_suivi="LA1", etiquette_imprimee_le="t", **hors_ue)) == "en_cours"  # proforma pas imprimee
+assert ET.etape(fiche(statut="préparée", n_suivi="LA1", etiquette_imprimee_le="t", proforma_imprimee_le="t", **hors_ue)) == "suivi"
+# Coliship UE : reste dans « A preparer » (en attente), puis directement « Suivi a envoyer »
+assert ET.etape(fiche(statut="préparée")) == "preparer" and ET.attente_coliship(fiche(statut="préparée"))
+assert ET.etape(fiche(statut="préparée", n_suivi="CB1")) == "preparer"        # numero sans impression
+assert ET.etape(fiche(statut="préparée", n_suivi="CB1", etiquette_imprimee_le="t")) == "suivi"
+assert not ET.attente_coliship(fiche(statut="préparée", n_suivi="CB1", etiquette_imprimee_le="t"))
+assert not ET.attente_coliship(fiche())
+assert ET.etape(fiche(n_suivi="CB1")) == "en_cours" and not ET.attente_coliship(fiche(n_suivi="CB1"))  # saisi a la main
+# Coliship hors UE : comme Colissimo Pro (etiquette telechargee, imprimee depuis l'outil)
+assert ET.etape(fiche(statut="préparée", proforma_requise=True, n_facture=3)) == "en_cours"
 print("etape ok")
 
 # raisons de verification, sans doublon, alertes d'abord
@@ -55,8 +70,8 @@ assert ET.total_cubes(fs) == 6
 print("stock ok")
 
 # ordre de preparation : etiquettes deja demandees d'abord (ordre d'impression), puis le reste, a verifier en dernier
-a = fiche(etsy_receipt_id=10, statut="préparée", exporte_le="2026-12-08T09:00:00", n_suivi="CB1")
-b = fiche(etsy_receipt_id=11, statut="préparée", exporte_le="2026-12-08T08:00:00")
+a = fiche(etsy_receipt_id=10, statut="préparée", exporte_le="2026-12-08T09:00:00", n_suivi="CB1", etiquette_imprimee_le="t")
+b = fiche(etsy_receipt_id=11, statut="préparée", exporte_le="2026-12-08T08:00:00", service="colissimo_pro")
 c = fiche(etsy_receipt_id=5)
 d = fiche(etsy_receipt_id=3, alertes=["x"])
 e = fiche(etsy_receipt_id=4, statut="ignorée")

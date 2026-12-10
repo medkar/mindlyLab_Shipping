@@ -154,7 +154,9 @@ r=c.get("/exports/"+hu.name); assert r.status_code==200
 # suivi ecrit par le module
 main.DOSSIER_COLISHIP_SUIVI.mkdir(parents=True)
 (main.DOSSIER_COLISHIP_SUIVI/"suivi-coliship-2026-12-07.csv").write_bytes('"Numéro du colis";"Code Produit";"Référence de commande"\r\n"6A12345678901";"DOM";"2"\r\n"6A999";"DOM";"777"\r\n'.encode("latin-1"))
-t=c.get("/commandes").text; assert B.commande(2)["n_suivi"]=="6A12345678901" and "Numéro de colis : 6A12345678901" in t and 'class="carte-cmd e-suivi' in t
+t=c.get("/commandes").text; assert B.commande(2)["n_suivi"]=="6A12345678901" and 'class="carte-cmd e-suivi' not in t   # numero lu, pas encore imprime
+main.etiquettes.noter_imprimes(["6A12345678901"])   # le Module Coliship l'a imprimee (print.json)
+t=c.get("/commandes").text; assert "Numéro de colis : 6A12345678901" in t and 'class="carte-cmd e-suivi' in t
 # pas de double export
 c.post("/coliship/exporter",data={"ids":"2 3"}); assert len(list(main.DOSSIER_EXPORTS.iterdir()))==2 and "Aucun colis Coliship" in c.get("/commandes").text
 # hors UE sans proforma : bloque

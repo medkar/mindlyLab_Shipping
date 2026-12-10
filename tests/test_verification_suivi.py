@@ -47,7 +47,8 @@ for _ in range(200):
     time.sleep(0.05)
 main.ATTENTES_VERIFICATION = (0.05, 0.05, 0.05)
 for rid, n in ((401, "CB401000000FR"), (402, "CB402000000FR"), (403, "CB403000000FR")):
-    B.maj(rid, statut="préparée", n_suivi=n, corrections={"service": "coliship"})
+    B.maj(rid, statut="préparée", n_suivi=n, corrections={"service": "coliship"},
+          etiquette_imprimee_le="2026-12-10T09:00:00")   # imprimée : sinon pas de suivi à envoyer
 
 def attendre(cond, s=3):
     for _ in range(int(s / 0.05)):

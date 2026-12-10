@@ -9,7 +9,7 @@
          data-colissimo="{{ 1 if c.service == 'colissimo_pro' and not fige else 0 }}"
          data-etsy="{{ 1 if c.n_suivi and not c.suivi_envoye_le else 0 }}">
   <div class="cc-tete">
-    {% if c.etape in ["preparer", "suivi"] and not c.suivi_envoye_le %}
+    {% if c.etape in ["preparer", "suivi"] and not c.suivi_envoye_le and not c.attente_coliship %}
     <input type="checkbox" class="coche" aria-label="Cocher la commande n° {{ rid }}">
     {% endif %}
     <button type="button" class="cc-nom" data-ouvrir="{{ rid }}">{{ c.nom or c.etsy_nom }}</button>
@@ -27,8 +27,16 @@
   {% if c.alerte_etsy and not c.suivi_envoye_le %}<p class="cc-alerte">{{ c.alerte_etsy }}</p>{% endif %}
   {% for r in c.rappels if r.genre != "proforma" %}<p class="cc-rappel r-{{ r.genre }}">{{ r.texte }}</p>{% endfor %}
   {% if c.proforma_requise %}<p class="cc-info">{% if c.n_facture %}Proforma n° {{ c.n_facture }}{% else %}Proforma à créer{% endif %}</p>{% endif %}
-  {% if c.etape == "en_cours" %}
-  <p class="cc-info">{{ "Étiquette demandée à Coliship" if c.service == "coliship" else "Claude remplit le panier dans Chrome" }}</p>
+  {% if c.attente_coliship %}
+  {% if c.alerte_coliship %}<p class="cc-alerte">{{ c.alerte_coliship }}</p>
+  {% else %}<p class="cc-info">Étiquette demandée à Coliship, impression en cours…</p>{% endif %}
+  {% elif c.etape == "en_cours" %}
+  <p class="cc-info">{% if c.n_suivi %}{% if c.etiquette_imprimee_le %}Proforma à imprimer{% else %}Étiquette à imprimer{% endif %}
+    {% elif c.service == "delivengo" %}Après le paiement sur Delivengo : saisis le numéro de suivi dans la fiche
+    {% else %}Claude remplit le panier ; l'étiquette téléchargée donnera le numéro{% endif %}</p>
+  {% if c.n_suivi or c.service == "delivengo" %}
+  <form method="post" action="/commande/{{ rid }}/imprimee" class="cc-marquer"><button class="lien" title="Étiquette (et proforma) déjà imprimées, hors de l'outil">Marquer comme imprimée</button></form>
+  {% endif %}
   {% endif %}
   {% if c.n_suivi %}
   <p class="cc-suivi mono">{{ c.n_suivi }}</p>

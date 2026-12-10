@@ -90,6 +90,38 @@ Lancée par l'app juste après la lecture des commandes, pour les commandes dont
  ]}
 ```
 
+## Diagnostic et relance du Module Coliship (`coliship-….json`)
+
+Lancé par Mehdi (bouton de la colonne « À préparer ») quand des étiquettes Coliship de l'UE ne sont pas sorties une minute après « Tout traiter ». Tu fais le travail pour lui : diagnostic, relance, puis tu lui demandes si c'est sorti. Fenêtre visible : explique en une phrase ce que tu fais à chaque étape.
+
+Rappel du fonctionnement : l'outil dépose un fichier CSV dans `dossier_surveille` ; le Module ColiShip le prend (le fichier disparaît du dossier), crée les étiquettes chez Coliship, écrit les numéros de colis dans un CSV de `dossier_suivi` (colonne `ReferenceExpedition` = n° de commande Etsy), imprime chaque étiquette sur l'imprimante `imprimante_etiquettes` (PDF temporaire `%TEMP%\coliship-<n>.pdf` envoyé par `PDFtoPrinter.exe`), puis note le numéro dans `print.json`.
+
+1. **Diagnostic, sans rien changer** :
+   - Le Module tourne-t-il, et combien de fois ? `Get-CimInstance Win32_Process -Filter "Name='Module ColiShip.exe'" | Select ProcessId, ParentProcessId, CommandLine`. C'est une application Electron : plusieurs processus par instance est normal (ceux qui ont `--type=` dans leur ligne de commande dépendent du processus principal). Deux processus principaux (sans `--type=`), ou des processus `--type=` dont le parent n'existe plus, c'est la panne déjà vue le 9 décembre : une copie captait les demandes d'impression sans rien imprimer.
+   - Le fichier `fichier_depose` est-il encore dans `dossier_surveille` ? Oui : le Module ne l'a pas pris.
+   - Journaux du Module : `journaux_du_module\<compte>\coliship.log` (et `coliship.log.1`… : ils tournent vite). Chercher les lignes autour de `depose_le` : import du fichier, création des étiquettes, erreurs, impression.
+   - `print.json` : derniers colis imprimés. `dossier_suivi` : numéros déjà attribués aux commandes.
+   - Imprimante : `Get-Printer -Name "<imprimante_etiquettes>"` (état) et `Get-PrintJob -PrinterName "<imprimante_etiquettes>"` (travaux bloqués).
+   Dire à Mehdi la cause trouvée en deux phrases.
+2. **Relance** :
+   - Fermer toutes les copies du Module : `Stop-Process -Name "Module ColiShip" -Force`. Attendre 3 secondes, vérifier qu'il n'en reste aucune.
+   - Le relancer : `Start-Process -FilePath "<module>" -WorkingDirectory "<dossier du module>"`. Prévenir Mehdi juste avant : au redémarrage, le Module imprime les étiquettes restées en attente.
+   - Travail d'impression bloqué sur l'imprimante d'étiquettes : le supprimer (`Remove-PrintJob`), seulement sur cette imprimante.
+   - Si le fichier était encore dans `dossier_surveille`, le Module le prend au redémarrage : ne rien redéposer.
+   - **Ne jamais redéposer un fichier déjà pris, ne jamais créer d'étiquette sur le site Coliship, ne jamais relancer « Tout traiter »** : chaque dépôt crée de nouvelles étiquettes, donc des doublons à payer.
+3. Attendre une minute, puis **demander à Mehdi** : « Les étiquettes sont-elles sorties ? Combien ? » Attendre sa réponse.
+   - Non : chercher encore (journal, imprimante), une deuxième relance au plus, puis redemander. Sans solution : expliquer ce qui bloque et déposer un résultat `"imprime": false`.
+   - Oui : retrouver le numéro de colis de chaque commande (`dossier_suivi`, `print.json`, journal du Module). Plus d'étiquettes sorties que de commandes : des doublons ont été créés ; donner leurs numéros à Mehdi, qui les annulera sur le site Coliship.
+4. Déposer le résultat à l'endroit indiqué par `deposer_le_resultat_dans` (UTF-8, une seule écriture, JSON valide). L'outil note alors les étiquettes comme imprimées et les commandes passent dans « Suivi à envoyer » :
+
+```json
+{"action_id": 12, "resultat": "fait", "imprime": true,
+ "colis": [{"commande": 4270000000, "numero": "CB123456789FR"}],
+ "detail": "Deux copies du Module tournaient ; relancé, 1 étiquette sortie."}
+```
+
+Ne rien supprimer d'autre que des travaux d'impression bloqués. Ne jamais ouvrir `config.toml` ni `tokens.json`. Ne rien payer, n'écrire à personne.
+
 ## Messagerie Etsy et annulations (`releve-….json`, `reponse-….json`, `annulation-….json`)
 
 Ces trois actions sont lancées depuis l'app (pages « Messages » et « Commandes »). Le fichier de consignes est dans `exports/`. Dans les trois cas, écrire à la fin un fichier de résultat à l'endroit indiqué par `deposer_le_resultat_dans` (dossier `messages/a-importer/` à la racine de l'outil, à créer s'il manque) : l'app le lit toute seule. Écrire ce fichier en UTF-8, en une seule fois, avec un JSON valide.

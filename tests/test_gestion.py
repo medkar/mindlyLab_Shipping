@@ -90,14 +90,14 @@ t=c.get("/commande/10/annuler").text; assert "Le confermo" in t
 r=c.post("/commande/2/annuler",data={"motif":"","texte":"x"}); assert "/annuler" in r.headers["location"]
 n=len(lances)
 r=c.post("/commande/2/annuler",data={"motif":"Le vendeur refuse la vente","retour":"non","texte":"Hallo storniert"})
-assert len(lances)==n+1 and "--chrome" in lances[-1] and "annulation-" in lances[-1][-1] and "ne clique jamais" in lances[-1][-1]
-assert all(ord(x)<128 for x in lances[-1][-1]), "consigne en ASCII"
-f=json.load(open(main.DOSSIER_EXPORTS/ lances[-1][-1].split("exports/")[1].rstrip(".").strip()))
+assert len(lances)==n+1 and "--chrome" in lances[-1] and "annulation-" in lances[-1][1] and "ne clique jamais" in lances[-1][1]
+assert all(ord(x)<128 for x in lances[-1][1]), "consigne en ASCII"
+f=json.load(open(main.DOSSIER_EXPORTS/ lances[-1][1].split("exports/")[1].rstrip(".").strip()))
 assert f["motif"]=="Le vendeur refuse la vente" and f["acheteur_renvoie_des_articles"]=="Non" and f["message_pour_l_acheteur"]=="Hallo storniert" and f["commande"]==2 and "avant le bouton" in f["fin"]
 assert "Fenêtre Claude ouverte" in suivre(r).text and "Annulation confiée" in c.get("/commande/2/vue").text
 # --- messagerie : releve
-r=c.post("/messages/relever"); assert "releve-" in lances[-1][-1] and "sans rien envoyer" in lances[-1][-1]
-aid=int(lances[-1][-1].split("releve-")[1].split(".")[0])
+r=c.post("/messages/relever"); assert "releve-" in lances[-1][1] and "sans rien envoyer" in lances[-1][1]
+aid=int(lances[-1][1].split("releve-")[1].split(".")[0])
 depot=main.ICI.parent/"messages"/"a-importer"; assert depot.is_dir()
 json.dump({"action_id":aid,"resultat":"fait","conversations":[
   {"id":"555","url":"https://www.etsy.com/messages/555","acheteur":"Anna Keller","messages":[{"sens":"recu","quand":"8 déc. 08:41","texte":"Guten Tag, können Sie den Würfel als Geschenk verpacken?"}]},
@@ -143,8 +143,8 @@ r=c.post("/messages/essai-10/action",data={"action":"envoyer","texte":"Hallo","j
 mg._faire("DELETE FROM messages WHERE conv_id='essai-10'"); mg._faire("DELETE FROM conversations WHERE id='essai-10'")
 # --- « Actualiser » : une seule fenetre Claude pour les messages (et les e-mails manquants), une a la fois
 n=len(lances); c.post("/actualiser")
-assert len(lances)==n+1 and "releve-" in lances[-1][-1] and "sans rien envoyer" in lances[-1][-1], lances[n:]
-fr=json.load(open(main.DOSSIER_EXPORTS/lances[-1][-1].split("exports/")[1].split(" ")[0].rstrip(".")))
+assert len(lances)==n+1 and "releve-" in lances[-1][1] and "sans rien envoyer" in lances[-1][1], lances[n:]
+fr=json.load(open(main.DOSSIER_EXPORTS/lances[-1][1].split("exports/")[1].split(" ")[0].rstrip(".")))
 assert fr["action"]=="releve" and "deja_connues" in fr
 c.post("/actualiser"); assert len(lances)==n+1, "pas de seconde fenetre pendant la releve"
 mg._faire("UPDATE actions_chrome SET cree_le='2000-01-01T00:00:00' WHERE statut='en_attente'")
@@ -162,8 +162,8 @@ c.post("/messages/555/action",data={"action":"enregistrer","texte":"Mon brouillo
 n=len(lances)
 r=c.post("/messages/555/action",data={"action":"envoyer","texte":""}); assert len(lances)==n
 r=c.post("/messages/555/action",data={"action":"envoyer","texte":"Guten Tag, nein. Patrice","piece":""})
-assert len(lances)==n+1 and "reponse-" in lances[-1][-1] and "une seule fois" in lances[-1][-1]
-aid=int(lances[-1][-1].split("reponse-")[1].split(".")[0])
+assert len(lances)==n+1 and "reponse-" in lances[-1][1] and "une seule fois" in lances[-1][1]
+aid=int(lances[-1][1].split("reponse-")[1].split(".")[0])
 f=json.load(open(main.DOSSIER_EXPORTS/f"reponse-{aid}.json")); assert f["texte"]=="Guten Tag, nein. Patrice" and f["conversation"]=="https://www.etsy.com/messages/555" and f["deposer_le_resultat_dans"]==f"messages/a-importer/reponse-{aid}.json"
 assert mg.conversation("555")["statut"]=="envoi"
 r=c.post("/messages/555/action",data={"action":"envoyer","texte":"encore"}); assert len(lances)==n+1, "pas de double envoi"
@@ -173,7 +173,7 @@ x=mg.conversation("555"); assert x["statut"]=="repondu" and mg.messages("555")[-
 assert mg.nb_a_repondre()==0 and mg.type(autre["id"])["utilisations"]==1
 # echec d'envoi : la conversation revient a repondre
 mg.maj_conversation("555",statut="a_repondre"); c.post("/messages/555/action",data={"action":"envoyer","texte":"Re"})
-aid=int(lances[-1][-1].split("reponse-")[1].split(".")[0]); json.dump({"action_id":aid,"resultat":"echec","detail":"session expirée"},open(depot/f"reponse-{aid}.json","w"))
+aid=int(lances[-1][1].split("reponse-")[1].split(".")[0]); json.dump({"action_id":aid,"resultat":"echec","detail":"session expirée"},open(depot/f"reponse-{aid}.json","w"))
 c.get("/messages"); x=mg.conversation("555"); assert x["statut"]=="a_repondre" and "session expirée" in x["erreur_analyse"] and len(mg.messages("555"))==2
 c.post("/messages/555/action",data={"action":"archiver"}); assert mg.conversation("555")["statut"]=="archive" and "Anna Keller" in c.get("/messages?filtre=archive").text
 # --- reponses types

@@ -34,14 +34,44 @@ def raisons(f: dict) -> list[str]:
     return list(dict.fromkeys(r))
 
 
+# Coliship UE : le Module Coliship cree et imprime l'etiquette tout seul. Sans numero ni impression
+# au bout de ce delai apres « Tout traiter », la carte prend un avertissement (choix de Mehdi : 1 min).
+DELAI_COLISHIP = 60   # secondes
+
+
+def coliship_auto(f: dict) -> bool:
+    """Colis Coliship de l'UE : fichier depose, etiquette creee et imprimee par le Module Coliship."""
+    return f.get("service") == "coliship" and not f.get("proforma_requise")
+
+
+def imprime(f: dict) -> bool:
+    """Tout ce qui part avec le colis est imprime : l'etiquette (avec sa declaration en douane
+    pour Coliship hors UE), et la proforma quand elle est demandee."""
+    if not f.get("etiquette_imprimee_le"):
+        return False
+    return not (f.get("proforma_requise") and not f.get("proforma_imprimee_le"))
+
+
+def attente_coliship(f: dict) -> bool:
+    """Coliship UE envoye au Module par « Tout traiter », en attente de son etiquette : la carte reste
+    dans « A preparer ». (Un numero saisi a la main, sans « Tout traiter », va dans « Etiquette en cours ».)"""
+    return (coliship_auto(f) and f.get("statut") == "préparée"
+            and not (f.get("n_suivi") and imprime(f)) and not f.get("suivi_envoye_le"))
+
+
 def etape(f: dict) -> str:
+    """Colonne de la commande. Choix de Mehdi (10 decembre) : « Suivi a envoyer » seulement quand le
+    numero est connu ET que tout est imprime ; avant, « Etiquette en cours ». Coliship UE ne passe pas
+    par « Etiquette en cours » : de « A preparer » directement a « Suivi a envoyer »."""
     if f.get("suivi_envoye_le"):
         return "expediee"
     if f.get("statut") == "ignorée":
         return "ignoree"
-    if f.get("n_suivi"):
+    if f.get("n_suivi") and imprime(f):
         return "suivi"
-    if f.get("statut") == "préparée":
+    if attente_coliship(f):
+        return "preparer"
+    if f.get("statut") == "préparée" or f.get("n_suivi"):
         return "en_cours"
     if raisons(f):
         return "verifier"

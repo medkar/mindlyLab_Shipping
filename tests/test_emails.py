@@ -42,14 +42,14 @@ racine = Path(P)
 
 # 1. Lecture des commandes : une releve confiee a Claude pour les commandes sans e-mail (pas les US, pas 103)
 main.recuperer()
-assert len(lancements) == 1 and lancements[0][1] == "--chrome", lancements
+assert len(lancements) == 1 and lancements[0][2] == "--chrome", lancements
 consignes = sorted((racine / "exports").glob("emails-*.json"))
 assert len(consignes) == 1
 c = json.loads(consignes[0].read_text(encoding="utf-8"))
 assert [x["commande"] for x in c["commandes"]] == [101, 102], c["commandes"]
 assert c["commandes"][0]["page"].endswith("order_id=101")
 assert c["deposer_le_resultat_dans"].startswith("messages/a-importer/emails-")
-assert "exports/" + consignes[0].name in lancements[0][2]
+assert "exports/" + consignes[0].name in lancements[0][1]
 print("1 ok : relève confiée pour 101 et 102 seulement")
 
 # 2. Deuxieme lecture pendant que la releve tourne : pas de seconde fenetre
@@ -98,7 +98,7 @@ mg = gestion.Magasin(main.E.base)
 mg._faire("UPDATE actions_chrome SET statut='fait' WHERE statut='en_attente'")
 COMMANDES.append(rec(106, "BE"))
 TestClient(main.app).post("/actualiser")
-assert len(lancements) == 3 and "releve-" in lancements[-1][2] and "e-mails" in lancements[-1][2], lancements[-1]
+assert len(lancements) == 3 and "releve-" in lancements[-1][1] and "e-mails" in lancements[-1][1], lancements[-1]
 cr = json.loads(sorted((racine / "exports").glob("releve-*.json"))[-1].read_text(encoding="utf-8"))
 assert [x["commande"] for x in cr["commandes"]] == [105, 106] and "boite" in cr, cr   # 105 : releve precedente sans resultat
 d = racine / cr["deposer_le_resultat_dans"]
