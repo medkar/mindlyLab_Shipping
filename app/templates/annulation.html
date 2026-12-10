@@ -5,17 +5,17 @@
   <form class="carte formulaire" method="post" action="/commande/{{ c.rid }}/annuler">
     <p class="discret">L'acheteur reçoit un remboursement intégral. La commande passe dans « Annulées ». Etsy ne facture aucuns frais pour l'annulation.</p>
     <label>Motif d'annulation
-      <select name="motif" required><option value="">Choisissez un motif</option>{% for m in motifs %}<option>{{ m }}</option>{% endfor %}</select></label>
+      <select name="motif" required><option value="">Choisissez un motif</option>{% for m in motifs %}<option {% if m == motif_defaut %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
     <fieldset><legend>L'acheteur vous renvoie-t-il des articles ?</legend>
       <label class="ligne"><input type="radio" name="retour" value="oui"> Oui</label>
       <label class="ligne"><input type="radio" name="retour" value="non" checked> Non</label></fieldset>
     <label>Message pour l'acheteur <span class="pastille statut">{{ noms_langues.get(langue, langue) }}, d'après le pays</span>
-      <textarea name="texte" rows="5">{{ texte }}</textarea></label>
+      <textarea name="texte" rows="{{ 14 if texte|length > 400 else 5 }}">{{ texte }}</textarea></label>
     {% if langue != "fr" %}<p><button type="button" class="secondaire" data-traduire="trad-annulation">Traduire</button></p>
     <p id="trad-annulation" class="traduction" hidden><b>Traduction :</b> {{ texte_fr }}</p>{% endif %}
     <div class="actions droite">
       <a class="bouton secondaire" href="/commandes/historique?onglet=toutes&rid={{ c.rid }}">Retour</a>
-      <button type="submit" class="etsy">Préparer l'annulation sur Etsy</button>
+      <button type="submit" class="etsy" onclick="return confirm('Claude va annuler la commande sur Etsy et rembourser l\'acheteur. Continuer ?')">Annuler la commande sur Etsy</button>
     </div>
   </form>
   <div>
@@ -24,14 +24,14 @@
       <p><b>{{ c.nom }} · {{ c.pays }}</b><br>{{ c.articles }}<br><span class="discret">{{ c.date }}{% if c.total %} · {{ "%.2f"|format((c.total or 0) + (c.port or 0))|replace(".", ",") }} {{ c.devise }} port compris{% endif %}</span></p>
       {% if suivi_envoye %}<p class="bandeau ko">Le suivi de cette commande est déjà parti sur Etsy : le colis est peut-être en route.</p>
       {% elif etiquette %}<p class="bandeau ko">Une étiquette existe déjà pour cette commande. Pense à ne pas déposer le colis et à annuler l'étiquette.</p>{% endif %}
-      {% if en_attente %}<p class="bandeau info">Une annulation a déjà été confiée à Claude pour cette commande et attend ta confirmation sur Etsy.</p>{% endif %}
+      {% if en_attente %}<p class="bandeau info">Claude est déjà en train d'annuler cette commande sur Etsy.</p>{% endif %}
     </section>
     <section class="carte note">
       <h3>Comment ça se passe</h3>
       <p>1. Tu choisis le motif et tu relis le message ici.</p>
-      <p>2. Claude ouvre la page d'annulation d'Etsy dans Chrome et y reporte tes choix.</p>
-      <p>3. Claude s'arrête. Tu vérifies et tu cliques toi-même sur « Annuler la commande » sur Etsy.</p>
-      <p class="discret">L'API Etsy ne permet pas d'annuler une commande, d'où le passage par Chrome. Une annulation est définitive, c'est pourquoi le dernier clic reste le tien.</p>
+      <p>2. Claude ouvre la page d'annulation d'Etsy dans Chrome, y reporte tes choix et valide l'annulation.</p>
+      <p>3. L'outil relit la commande sur Etsy : une fois annulée, elle passe dans « Annulées ».</p>
+      <p class="discret">L'API Etsy ne permet pas d'annuler une commande, d'où le passage par Chrome. Une annulation est définitive et rembourse l'acheteur.</p>
     </section>
   </div>
 </div>

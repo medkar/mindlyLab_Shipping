@@ -109,6 +109,29 @@ MESSAGES_ANNULATION = {
     "es": "¡Hola! Le confirmo que su pedido ha sido cancelado. Recibirá un correo de Etsy con más información. Si necesita cualquier cosa mientras tanto, no dude en escribirme.",
     "nl": "Hallo! Ik bevestig dat uw bestelling is geannuleerd. U ontvangt een e-mail van Etsy met meer informatie. Als u in de tussentijd iets nodig heeft, neem dan gerust contact met mij op.",
 }
+# Commandes americaines (choix de Mehdi, 10 decembre) : son message habituel, explication comprise,
+# pour eviter qu'on lui redemande un autre transporteur. Motif choisi d'avance.
+MESSAGE_ANNULATION_US = """Hello,
+
+Thank you for your order. Unfortunately, I cannot ship to the US at the moment, so I have to cancel it.
+
+My cubes are considered toys by customs, even though they are clearly not meant for kids. The recent changes in US customs regulations have made it much harder to import toys to the US, so most carriers, including mine, no longer accept them. The few that still do would also require me to have my cubes certified by an independent company. I run a very small shop as a side business, so that would cost too much and take too much time.
+
+Etsy doesn't let me close a single destination, which is why you were able to place the order. You will receive a full refund from Etsy.
+
+Sorry for the inconvenience.
+
+Sincerely,
+Patrice"""
+MESSAGE_ANNULATION_US_FR = ("Bonjour, merci pour votre commande. Malheureusement, je ne peux pas expédier aux États-Unis pour le moment, "
+                            "je dois donc l'annuler. Mes cubes sont considérés comme des jouets par la douane, même s'ils ne sont "
+                            "clairement pas destinés aux enfants. Les récents changements de la réglementation douanière américaine ont "
+                            "rendu l'importation de jouets beaucoup plus difficile : la plupart des transporteurs, dont le mien, ne les "
+                            "acceptent plus. Les rares qui les acceptent encore m'obligeraient aussi à faire certifier mes cubes par un "
+                            "organisme indépendant. Je tiens une toute petite boutique en activité secondaire : ce serait trop cher et "
+                            "trop long. Etsy ne me permet pas de fermer une seule destination, c'est pourquoi vous avez pu commander. "
+                            "Vous serez intégralement remboursé par Etsy. Désolé pour le désagrément. Cordialement, Patrice")
+MOTIF_ANNULATION_US = "Le vendeur ne peut compléter la transaction"
 LANGUE_PAYS = {"FR": "fr", "BE": "fr", "LU": "fr", "MC": "fr", "DE": "de", "AT": "de", "IT": "it", "ES": "es", "NL": "nl"}
 NOMS_LANGUES = {"fr": "français", "en": "anglais", "de": "allemand", "it": "italien", "es": "espagnol", "nl": "néerlandais"}
 # Langue d'un premier message a un client qui n'a jamais ecrit, d'apres son pays
@@ -877,8 +900,12 @@ def installer(M) -> None:
         elif a["genre"] == "coliship":
             importer_diagnostic(a, donnees)
         elif a["genre"] == "annulation":
-            E.base.journal("annulation", ("Annulation préparée sur Etsy par Claude. " if reussi else "Annulation non préparée. ") + detail,
+            E.base.journal("annulation", ("Annulation validée sur Etsy par Claude. " if reussi else "Annulation non faite. ") + detail,
                            int(a["cible"]))
+            if reussi:
+                verifier_annulation(int(a["cible"]))
+            else:
+                E.erreur = f"La commande {a['cible']} n'a pas été annulée : {detail or 'raison inconnue'}"
 
     # ----- analyse des messages -----
     def contexte_commande(rid) -> dict | None:
@@ -1180,8 +1207,11 @@ def installer(M) -> None:
         r = resume_commande(l)
         langue = langue_pays(r["pays"])
         c = E.base.commande(rid)
+        us = r["pays"] == "US"
         return page(request, "annulation.html", "commandes", c=r, motifs=MOTIFS_ANNULATION, langue=langue,
-                    texte=MESSAGES_ANNULATION[langue], texte_fr=MESSAGES_ANNULATION["fr"],
+                    texte=MESSAGE_ANNULATION_US if us else MESSAGES_ANNULATION[langue],
+                    texte_fr=MESSAGE_ANNULATION_US_FR if us else MESSAGES_ANNULATION["fr"],
+                    motif_defaut=MOTIF_ANNULATION_US if us else "",
                     etiquette=bool(c and c.get("exporte_le")), suivi_envoye=bool(c and c.get("suivi_envoye_le")),
                     en_attente=[a for a in m.actions_en_attente() if a["genre"] == "annulation" and a["cible"] == str(rid)])
 
@@ -1198,13 +1228,31 @@ def installer(M) -> None:
         contenu = {"commande": rid, "page_commande": lots.URL_COMMANDE_ETSY.format(rid), "motif": motif,
                    "acheteur_renvoie_des_articles": "Oui" if f.get("retour") == "oui" else "Non",
                    "message_pour_l_acheteur": f.get("texte", "").strip(),
-                   "fin": "S'arrêter avant le bouton « Annuler la commande » : c'est Mehdi qui clique."}
+                   "fin": "Cliquer sur « Annuler la commande » pour valider (choix de Mehdi, 10 décembre), puis vérifier que la commande est annulée."}
         if confier("annulation", str(rid), contenu,
-                   "Prepare l'annulation d'une commande sur Etsy et arrete-toi avant le bouton final : ne clique jamais sur Annuler la commande."):
+                   "Annule une commande sur Etsy : remplis la page d'annulation puis valide-la avec le bouton Annuler la commande."):
             E.base.journal("annulation", f"Annulation confiée à Claude, motif : {motif}", rid)
-            E.message = (f"Fenêtre Claude ouverte : il remplit la page d'annulation de la commande {rid} sur Etsy et s'arrête. "
-                         "Vérifie, puis clique toi-même sur « Annuler la commande » sur Etsy.")
+            E.message = (f"Fenêtre Claude ouverte : il annule la commande {rid} sur Etsy et valide lui-même. "
+                         "La commande quitte la liste une fois l'annulation vue sur Etsy.")
         return retour(f"/commandes/historique?onglet=toutes&rid={rid}")
+
+    ATTENTES_ANNULATION = (2, 10, 30, 90)
+
+    def verifier_annulation(rid: int) -> None:
+        """Apres l'annulation par Claude : relit la commande sur Etsy ; annulee, elle quitte « A annuler »."""
+        def relire() -> None:
+            for attente in ATTENTES_ANNULATION:
+                time.sleep(attente)
+                try:
+                    statut = (E.etsy.commande(rid).get("status") or "").lower()
+                except Exception:  # noqa: BLE001
+                    continue
+                if statut in ("canceled", "fully refunded"):
+                    E.base.maj(rid, a_expedier=0)
+                    E.base.journal("etsy", "Annulation confirmée par Etsy : commande passée dans « Annulées »", rid)
+                    return
+
+        threading.Thread(target=relire, daemon=True).start()
 
     # ----- messagerie -----
     @app.get("/messages", response_class=HTMLResponse)

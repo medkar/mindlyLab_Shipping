@@ -182,14 +182,15 @@ Envoi d'une facture (`facture` n'est pas vide) : même procédure, la pièce joi
 - Si `conversation` est vide, aucune conversation n'est encore connue pour cette commande : ouvrir `page_commande` (la commande sur Etsy), ouvrir la commande `commande` et utiliser le lien qui permet d'écrire à l'acheteur depuis la commande. Dans ce cas, la vérification du point 1 se fait sur le numéro de commande : la conversation ouverte doit afficher la commande `commande` dans son panneau de droite. Si ce n'est pas le cas, ne rien envoyer et déposer un échec.
 - Si le fichier ne peut pas être joint, ne pas envoyer le message seul : déposer un échec avec la raison.
 
-### Préparer une annulation (`annulation-….json`)
+### Annuler une commande (`annulation-….json`)
 
-Claude remplit, Mehdi confirme. Ne jamais cliquer sur le bouton final « Annuler la commande ».
+Claude remplit la page et valide l'annulation (choix de Mehdi, 10 décembre : il n'a plus à cliquer lui-même).
 
 1. Ouvrir `page_commande`. Ouvrir le menu d'actions de la commande et choisir l'annulation : la page « Annuler la commande » s'ouvre.
 2. Vérifier que le « Numéro de la commande » affiché dans le récapitulatif du remboursement est bien `commande`. Sinon s'arrêter.
 3. « Motif d'annulation » : choisir exactement `motif`.
 4. « L'acheteur vous renvoie-t-il des articles ? » : cocher `acheteur_renvoie_des_articles`.
 5. « Message pour l'acheteur » : remplacer le texte proposé par `message_pour_l_acheteur`. S'il est vide, laisser le texte proposé par Etsy.
-6. S'arrêter là, laisser l'onglet ouvert sur cette page, et dire à Mehdi que tout est prêt : il vérifie le remboursement et clique lui-même sur « Annuler la commande ».
-7. Déposer `{"action_id": …, "resultat": "fait", "detail": "page prête, en attente du clic de Mehdi"}`, ou un échec avec la raison.
+6. Vérifier une dernière fois le numéro de commande, le motif et le message, puis cliquer sur « Annuler la commande ». Une confirmation demandée par Etsy se valide aussi.
+7. Vérifier que la commande apparaît annulée (bandeau de confirmation, ou statut de la commande). Si Etsy affiche une erreur ou demande une connexion, s'arrêter : ne pas recommencer l'annulation.
+8. Fermer l'onglet, puis déposer `{"action_id": …, "resultat": "fait", "detail": "commande annulée sur Etsy"}`, ou `"resultat": "echec"` avec la raison.

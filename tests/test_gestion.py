@@ -79,7 +79,7 @@ t=c.get("/commandes/historique?onglet=toutes&q=keller+de").text; assert "Anna Ke
 import re as _re; _rk=_re.search(r"rid=(\d+)\">n° \1</a></td>\s*<td>[^<]*</td><td>Anna Keller", t).group(1)
 v=c.get(f"/commande/{_rk}/vue").text; assert "Préparer l&#39;envoi" in v or "Préparer l'envoi" in v
 t=c.get("/commandes/historique?onglet=expediees&q=giulia").text; assert "1 résultat(s) dans" in t, t[:3000]
-t=c.get("/commande/12/vue").text; assert "Autres commandes de ce client" in t and ("Préparer l&#39;annulation" in t or "Préparer l'annulation" in t)
+t=c.get("/commande/12/vue").text; assert "Autres commandes de ce client" in t and "Annuler la commande" in t
 assert c.get("/recherche?q=abc").headers["location"].endswith("q=abc")
 # les commandes a expedier n'ont pas bouge
 assert len(main.E.base.commandes_a_expedier())==2 and main.E.base.commande(10)["statut"]=="historique"
@@ -90,10 +90,10 @@ t=c.get("/commande/10/annuler").text; assert "Le confermo" in t
 r=c.post("/commande/2/annuler",data={"motif":"","texte":"x"}); assert "/annuler" in r.headers["location"]
 n=len(lances)
 r=c.post("/commande/2/annuler",data={"motif":"Le vendeur refuse la vente","retour":"non","texte":"Hallo storniert"})
-assert len(lances)==n+1 and "--chrome" in lances[-1] and "annulation-" in lances[-1][1] and "ne clique jamais" in lances[-1][1]
+assert len(lances)==n+1 and "--chrome" in lances[-1] and "annulation-" in lances[-1][1] and "valide-la" in lances[-1][1]
 assert all(ord(x)<128 for x in lances[-1][1]), "consigne en ASCII"
 f=json.load(open(main.DOSSIER_EXPORTS/ lances[-1][1].split("exports/")[1].rstrip(".").strip()))
-assert f["motif"]=="Le vendeur refuse la vente" and f["acheteur_renvoie_des_articles"]=="Non" and f["message_pour_l_acheteur"]=="Hallo storniert" and f["commande"]==2 and "avant le bouton" in f["fin"]
+assert f["motif"]=="Le vendeur refuse la vente" and f["acheteur_renvoie_des_articles"]=="Non" and f["message_pour_l_acheteur"]=="Hallo storniert" and f["commande"]==2 and "Cliquer sur « Annuler la commande »" in f["fin"]
 assert "Fenêtre Claude ouverte" in suivre(r).text and "Annulation confiée" in c.get("/commande/2/vue").text
 # --- messagerie : releve
 r=c.post("/messages/relever"); assert "releve-" in lances[-1][1] and "sans rien envoyer" in lances[-1][1]

@@ -69,7 +69,7 @@
       {% else %}<form method="post" action="/facture-pro/{{ detail.facture_pro.numero }}/envoyer" style="display:inline"><input type="hidden" name="retour" value="/commandes/historique?onglet=toutes&rid={{ rid }}"><button type="submit" class="secondaire">Préparer le message au client</button></form>{% endif %}
     {% else %}<a class="bouton secondaire" href="/commande/{{ rid }}/facture">Créer une facture pro</a>{% endif %}
     <span style="flex:1"></span>
-    {% if choisie.etat != "annulee" %}<a href="/commande/{{ rid }}/annuler">Préparer l'annulation</a>{% endif %}
+    {% if choisie.etat != "annulee" %}<a href="/commande/{{ rid }}/annuler">Annuler la commande…</a>{% endif %}
   </div>
   </div>
   <div class="pn-vue-messages" data-messages="/commande/{{ rid }}/messages" hidden></div>

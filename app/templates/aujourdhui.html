@@ -55,7 +55,7 @@
       {% for a in faibles[:3] %}<p><span class="pastille delivengo">avis {{ a.note }}/5</span> {{ a.date }} : {{ a.texte or "sans commentaire" }}</p>{% endfor %}
       {% set bons = avis|selectattr("note", "ge", 4)|list %}
       {% if bons %}<p><span class="pastille coliship">avis</span> {{ bons|length }} avis à 4 ou 5 étoiles parmi les {{ avis|length }} derniers.</p>{% endif %}
-      {% for a in actions %}<p><span class="pastille statut">Claude</span> {{ {"releve": "Relève des messages", "reponse": "Envoi d'une réponse", "annulation": "Annulation à confirmer sur Etsy"}[a.genre] }} en cours depuis {{ a.cree_le|joli }}.</p>{% endfor %}
+      {% for a in actions %}<p><span class="pastille statut">Claude</span> {{ {"releve": "Relève des messages", "reponse": "Envoi d'une réponse", "annulation": "Annulation d'une commande sur Etsy"}[a.genre] }} en cours depuis {{ a.cree_le|joli }}.</p>{% endfor %}
       {% if lots_chrome %}<p><span class="pastille statut">Claude</span> {{ lots_chrome|length }} lot(s) d'étiquettes en cours dans Chrome. <a href="/commandes">Voir</a></p>{% endif %}
       {% if not faibles and not bons and not actions and not lots_chrome %}<p class="discret">Rien à signaler.</p>{% endif %}
     </section>

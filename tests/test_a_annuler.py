@@ -68,7 +68,34 @@ assert 'class="on">À annuler' in t
 assert "commande(s) américaine(s) à annuler" in cl.get("/aujourdhui").text
 print("3 ok : onglet À annuler")
 
-# 4. Un service choisi a la main la remet dans le circuit normal
+# 4. Page d'annulation : message habituel de Mehdi et motif choisis d'avance ; Claude valide lui-meme
+t = cl.get("/commande/302/annuler").text
+assert "considered toys by customs" in t and "<option selected>Le vendeur ne peut compléter la transaction</option>" in t, t
+assert "considérés comme des jouets" in t   # traduction
+t = cl.get("/commande/301/annuler").text
+assert "considered toys" not in t and "<option selected>" not in t
+n = len(lancements)
+from app import gestion
+r = cl.post("/commande/302/annuler", data={"motif": gestion.MOTIF_ANNULATION_US, "retour": "non", "texte": gestion.MESSAGE_ANNULATION_US})
+assert len(lancements) == n + 1 and "valide-la" in lancements[-1][1], lancements[n:]
+fichier = main.DOSSIER_EXPORTS / lancements[-1][1].split("exports/")[1].rstrip(".").strip()
+cons = json.loads(fichier.read_text(encoding="utf-8")); aid = cons["action_id"]
+assert cons["message_pour_l_acheteur"].startswith("Hello,") and "Cliquer sur" in cons["fin"]
+assert "Annulation en cours par Claude" in cl.get("/commandes/a-annuler").text
+# Claude depose « fait » : l'outil relit Etsy, la commande annulee quitte l'onglet
+etsy.Etsy.commande = lambda self, rid: {"receipt_id": rid, "status": "Canceled"}
+depot = Path(P) / "messages" / "a-importer"; depot.mkdir(parents=True, exist_ok=True)
+(depot / f"annulation-{aid}.json").write_text(json.dumps({"action_id": aid, "resultat": "fait", "detail": "commande annulée sur Etsy"}), encoding="utf-8")
+main.importer_depot()
+for _ in range(100):
+    if B.commande(302)["a_expedier"] == 0: break
+    time.sleep(0.1)
+assert B.commande(302)["a_expedier"] == 0, "annulation vue sur Etsy"
+assert "Aucune commande à annuler" in cl.get("/commandes/a-annuler").text
+B.maj(302, a_expedier=1)
+print("4 ok : message habituel, motif, validation par Claude, annulation vue sur Etsy")
+
+# 5. Un service choisi a la main la remet dans le circuit normal
 B.maj(302, corrections={"service": "colissimo_pro"})
 assert etapes.etape(vue.effective(B.commande(302))) != "annuler"
 assert "Aucune commande à annuler" in cl.get("/commandes/a-annuler").text

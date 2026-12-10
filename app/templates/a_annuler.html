@@ -11,7 +11,7 @@
 </div>
 <div>
   <section class="carte sans-marge">
-    <p class="marge discret">Commandes américaines : pas traitées pour l'instant, ni adresse découpée ni e-mail relevé. Claude prépare l'annulation sur Etsy, tu fais le dernier clic. Une commande annulée sur Etsy quitte cette liste à la prochaine lecture des commandes.</p>
+    <p class="marge discret">Commandes américaines : pas traitées pour l'instant, ni adresse découpée ni e-mail relevé. Claude annule la commande sur Etsy avec ton message habituel, que tu relis avant. Elle quitte cette liste dès que l'outil voit l'annulation sur Etsy.</p>
     {% if lignes %}
     <table class="liste cliquable">
       <tr><th>Commande</th><th>Date</th><th>Client</th><th>Articles</th><th>Montant</th><th></th></tr>
@@ -20,8 +20,8 @@
         <td><a href="/commandes/a-annuler?rid={{ r.rid }}">n° {{ r.rid }}</a></td>
         <td>{{ r.date }}</td><td>{{ r.nom }} · {{ r.pays }}</td><td>{{ r.articles }}</td>
         <td>{% if r.total %}{{ r.total }} {{ r.devise }}{% endif %}</td>
-        <td>{% if r.annulation_en_cours %}<span class="pastille statut">Annulation à confirmer sur Etsy</span>
-            {% else %}<a class="bouton secondaire" href="/commande/{{ r.rid }}/annuler" data-vue-garder>Préparer l'annulation</a>{% endif %}</td></tr>
+        <td>{% if r.annulation_en_cours %}<span class="pastille statut">Annulation en cours par Claude</span>
+            {% else %}<a class="bouton secondaire" href="/commande/{{ r.rid }}/annuler" data-vue-garder>Annuler la commande</a>{% endif %}</td></tr>
       {% endfor %}
     </table>
     {% else %}
