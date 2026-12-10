@@ -8,11 +8,20 @@
   <a href="/commandes/a-annuler" class="on">À annuler{% if cm.a_annuler %} <b>{{ cm.a_annuler }}</b>{% endif %}</a>
   <a href="/commandes/historique?onglet=annulees">Annulées</a>
   <a href="/commandes/historique?onglet=toutes">Toutes</a>
-  {% set retour_bascule = "/commandes/a-annuler" %}{% include "_bascule_annulation.html" %}
 </div>
 <div>
   <section class="carte sans-marge">
-    <p class="marge discret">Commandes américaines : pas traitées pour l'instant, ni adresse découpée ni e-mail relevé. Claude annule la commande sur Etsy avec ton message habituel, que tu relis avant. Elle quitte cette liste dès que l'outil voit l'annulation sur Etsy.</p>
+    <div class="marge actions">
+      <p class="discret" style="margin:0; flex:1; min-width:280px">Commandes américaines : pas traitées pour l'instant, ni adresse découpée ni e-mail relevé. Claude annule la commande sur Etsy avec ton message habituel. Elle quitte cette liste dès que l'outil voit l'annulation sur Etsy.</p>
+      {% if chaine_annulation() %}
+      <span class="pastille statut">Annulations à la suite en cours</span>
+      <form method="post" action="/commandes/a-annuler/chaine/arreter"><button class="secondaire">Arrêter après celle en cours</button></form>
+      {% elif lignes %}
+      <form method="post" action="/commandes/a-annuler/chaine"
+            onsubmit="return confirm('Claude va annuler {{ lignes|length }} commande(s) sur Etsy, une par une, avec ton message habituel. Sa fenêtre s\'ouvre au premier plan et prend le clavier : à lancer quand tu n\'utilises pas l\'ordinateur. Continuer ?')">
+        <button class="etsy">Tout annuler à la suite ({{ lignes|length }})</button></form>
+      {% endif %}
+    </div>
     {% if lignes %}
     <table class="liste cliquable">
       <tr><th>Commande</th><th>Date</th><th>Client</th><th>Articles</th><th>Montant</th><th></th></tr>

@@ -86,4 +86,17 @@ deposer(aid, "releve", conversations=[])
 time.sleep(6.5)
 assert len(arrets) == 1
 print("3 ok : fenêtre déjà fermée laissée tranquille")
+
+# 4. Annulations a la suite : la fenetre de chaque commande est fermee apres son resultat
+from fastapi.testclient import TestClient
+n = len(lancements); na = len(arrets)
+TestClient(main.app).post("/commandes/a-annuler/chaine")
+assert len(lancements) == n + 1, "commande américaine 104 confiée"
+k = lancements[-1]
+c = json.loads((racine / "exports" / k.cmd[1].split("exports/")[1].rstrip(".").strip()).read_text(encoding="utf-8"))
+assert c["commande"] == 104
+deposer(c["action_id"], "annulation")
+time.sleep(6.5)
+assert arrets[na:] == [attendu(k.pid)], arrets
+print("4 ok : fenêtre fermée après chaque annulation à la suite")
 print("TOUT OK")

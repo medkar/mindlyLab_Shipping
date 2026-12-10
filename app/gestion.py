@@ -635,7 +635,8 @@ def installer(M) -> None:
 
     def fermer_fenetre(aid: int, genre: str) -> None:
         proc = fenetres.pop(aid, None)
-        if proc is None or genre not in FERMER_APRES_RESULTAT or not hasattr(proc, "poll"):
+        # Annulations a la suite : fenetre fermee aussi, sinon une console resterait ouverte par commande
+        if proc is None or (genre not in FERMER_APRES_RESULTAT and aid not in chaine["fenetres"]) or not hasattr(proc, "poll"):
             return
 
         def fermer() -> None:
@@ -923,7 +924,7 @@ def installer(M) -> None:
                 verifier_annulation(int(a["cible"]))
             else:
                 E.erreur = f"La commande {a['cible']} n'a pas été annulée : {detail or 'raison inconnue'}"
-            annuler_us_auto()   # interrupteur allume : commande americaine suivante
+            annuler_suivante()   # annulations a la suite : commande suivante
 
     # ----- analyse des messages -----
     def contexte_commande(rid) -> dict | None:
@@ -1014,11 +1015,7 @@ def installer(M) -> None:
         etat["historique_en_cours"] = True
         threading.Thread(target=synchroniser_historique, args=(nombre,), daemon=True).start()
 
-    def apres_recuperation() -> None:
-        lancer_historique()
-        annuler_us_auto()
-
-    M.apres_recuperation = apres_recuperation   # apres chaque lecture des commandes (demarrage, Actualiser)
+    M.apres_recuperation = lancer_historique   # apres chaque lecture des commandes (demarrage, Actualiser)
 
     # ----- page Aujourd'hui (l'accueil « / » est la page Commandes, choix de Mehdi le 9 decembre) -----
     @app.get("/")
@@ -1133,7 +1130,7 @@ def installer(M) -> None:
     @app.get("/commandes/a-annuler", response_class=HTMLResponse)
     def a_annuler(request: Request, rid: int = 0):
         """Onglet « A annuler » : commandes americaines, pas traitees pour l'instant. L'annulation
-        se prepare avec Claude (page d'annulation), le dernier clic reste celui de Mehdi sur Etsy."""
+        se fait par Claude, commande par commande ou toutes a la suite (bouton)."""
         if not pret():
             return retour("/commandes")
         m = mg()
@@ -1254,7 +1251,7 @@ def installer(M) -> None:
                          "La commande quitte la liste une fois l'annulation vue sur Etsy.")
         return retour(f"/commandes/historique?onglet=toutes&rid={rid}")
 
-    def confier_annulation(rid: int, motif: str, texte: str, renvoi: bool = False, auto: bool = False) -> int | None:
+    def confier_annulation(rid: int, motif: str, texte: str, renvoi: bool = False, chaine: bool = False) -> int | None:
         contenu = {"commande": rid, "page_commande": lots.URL_COMMANDE_ETSY.format(rid), "motif": motif,
                    "acheteur_renvoie_des_articles": "Oui" if renvoi else "Non",
                    "message_pour_l_acheteur": texte.strip(),
@@ -1262,44 +1259,58 @@ def installer(M) -> None:
         aid = confier("annulation", str(rid), contenu,
                       "Annule une commande sur Etsy : remplis la page d'annulation puis valide-la avec le bouton Annuler la commande.")
         if aid:
-            E.base.journal("annulation", ("Annulation automatique (commande américaine) confiée à Claude"
-                                          if auto else "Annulation confiée à Claude") + f", motif : {motif}", rid)
+            E.base.journal("annulation", ("Annulation à la suite confiée à Claude" if chaine
+                                          else "Annulation confiée à Claude") + f", motif : {motif}", rid)
         return aid
 
-    # ----- annulation automatique des commandes americaines (interrupteur de l'onglet, choix de Mehdi le 10 decembre) -----
-    CLE_ANNULATION_AUTO = "annulation_auto_us"
+    # ----- annulations a la suite (bouton de l'onglet « A annuler », choix de Mehdi le 10 decembre) -----
+    # Rien ne part tout seul : Mehdi lance la chaine quand il a le temps (la fenetre de Claude prend le clavier).
+    chaine = {"active": False, "faites": set(), "fenetres": set()}
 
-    def annulation_auto_active() -> bool:
-        return bool(E.base) and mg().reglage(CLE_ANNULATION_AUTO) == "1"
-
-    gabarits.env.globals["annulation_auto_us"] = annulation_auto_active
-
-    def annuler_us_auto() -> int | None:
-        """Interrupteur allume : confie a Claude l'annulation de la prochaine commande americaine,
-        avec le message et le motif habituels. Une seule fenetre a la fois (la suivante part a l'import
-        du resultat) ; une commande deja confiee une fois, meme en echec, n'est jamais relancee seule."""
-        if not annulation_auto_active() or en_cours("annulation"):
+    def annuler_suivante() -> int | None:
+        """Chaine lancee : confie a Claude l'annulation de la prochaine commande americaine, avec le message
+        et le motif habituels. Une seule fenetre a la fois, la suivante part a l'import du resultat.
+        Chaque commande n'est tentee qu'une fois par chaine ; plus rien a faire : la chaine s'arrete."""
+        if not chaine["active"] or en_cours("annulation"):
             return None
         m = mg()
         for f in commandes_a_annuler():
             rid = int(f["etsy_receipt_id"])
-            if fausse(rid) or m._un("SELECT 1 AS x FROM actions_chrome WHERE genre='annulation' AND cible=?", (str(rid),)):
-                continue
-            return confier_annulation(rid, MOTIF_ANNULATION_US, MESSAGE_ANNULATION_US, auto=True)
+            if fausse(rid) or rid in chaine["faites"] or \
+                    m._un("SELECT 1 AS x FROM actions_chrome WHERE genre='annulation' AND cible=? AND statut='fait'", (str(rid),)):
+                continue   # deja annulee, l'outil attend de le voir sur Etsy
+            chaine["faites"].add(rid)
+            aid = confier_annulation(rid, MOTIF_ANNULATION_US, MESSAGE_ANNULATION_US, chaine=True)
+            if aid:
+                chaine["fenetres"].add(aid)
+                return aid
+            break   # Claude ne se lance pas : inutile d'essayer les suivantes
+        chaine["active"] = False
         return None
 
-    M.annuler_us_auto = annuler_us_auto
+    M.annuler_suivante = annuler_suivante
+    gabarits.env.globals["chaine_annulation"] = lambda: chaine["active"]
 
-    @app.post("/commandes/annulation-auto")
-    async def regler_annulation_auto(request: Request):
-        f = await formulaire(request)
-        actif = f.get("actif") == "1"
-        mg().regler(CLE_ANNULATION_AUTO, "1" if actif else "0")
-        E.base.journal("reglage", "Annulation automatique des commandes américaines " + ("activée" if actif else "désactivée"))
-        if actif and annuler_us_auto():
-            E.message = "Annulation automatique activée : Claude annule la commande américaine en attente."
-        dest = f.get("retour", "/commandes")
-        return retour(dest if dest.startswith("/commandes") else "/commandes")
+    @app.post("/commandes/a-annuler/chaine")
+    async def lancer_chaine_annulation(request: Request):
+        await formulaire(request)
+        if not chaine["active"]:
+            chaine.update(active=True, faites=set())
+            E.base.journal("annulation", "Annulations à la suite lancées")
+            if annuler_suivante() or chaine["active"]:
+                E.message = "Claude annule les commandes une par une. Sa fenêtre se ferme après chaque commande."
+            elif not E.erreur:
+                E.message = "Aucune commande à annuler."
+        return retour("/commandes/a-annuler")
+
+    @app.post("/commandes/a-annuler/chaine/arreter")
+    async def arreter_chaine_annulation(request: Request):
+        await formulaire(request)
+        if chaine["active"]:
+            chaine["active"] = False
+            E.base.journal("annulation", "Annulations à la suite arrêtées par Mehdi")
+            E.message = "Annulations à la suite arrêtées : Claude finit celle en cours, puis s'arrête."
+        return retour("/commandes/a-annuler")
 
     ATTENTES_ANNULATION = (2, 10, 30, 90)
 
