@@ -9,7 +9,7 @@ Mehdi vend des cubes « scientifiques » sur Etsy (boutique Mindly Lab, Lyon, mi
 - **Ne jamais rien supprimer** dans `2-ENTREPRISE` sans son accord explicite préalable. Ce qui est à retirer va dans un dossier `archives/`. Le dossier est dans une Dropbox : une suppression ici supprime aussi la sauvegarde.
 - **Ne jamais ouvrir `config.toml` ni `tokens.json`** (dossier `~/.mindly-expeditions`, hors dépôt). Mehdi y place lui-même la clé et le secret Etsy. Ne jamais lui demander de les coller dans la conversation.
 - **Ne jamais saisir de mot de passe ni de code.** Si une session expire, s'arrêter et le dire.
-- **Ne jamais rien envoyer à sa place** : pas de clic sur « Envoyer » dans la fenêtre d'envoi du suivi, pas de message à un client, pas de création d'étiquette ni de paiement, pas de vraie proforma ni de vraie facture. Préparer, puis le laisser cliquer. Ne pas ouvrir la fenêtre d'envoi du suivi sur ses vraies commandes pour « vérifier ».
+- **Ne jamais rien envoyer à sa place** : pas de clic sur « Envoyer » dans la fenêtre d'envoi du suivi, pas de message à un client (sauf celui joint à une annulation, voir « Choix arrêtés »), pas de création d'étiquette ni de paiement, pas de vraie proforma ni de vraie facture. Préparer, puis le laisser cliquer. Ne pas ouvrir la fenêtre d'envoi du suivi sur ses vraies commandes pour « vérifier ».
 - **Ne pas recopier les coordonnées de vrais clients** dans le code, les tests, les maquettes ou les messages. Données fictives uniquement.
 - Pas de service payant en plus (pas de MakeBox, pas de clé API Claude : l'IA passe par la commande `claude` de son abonnement). États-Unis hors périmètre : ces commandes sont annulées.
 - **Commits** : les faire de soi-même à chaque étape qui fonctionne, sans demander. Auteur `medkar` (déjà réglé dans le dépôt).
@@ -70,7 +70,7 @@ Cette fenêtre Claude n'a accès qu'au dossier de l'outil. Une pièce jointe sit
 
 ### Fait mais jamais essayé en réel
 
-- Préparation d'une annulation de commande sur Etsy (Claude remplit la page et s'arrête avant « Annuler la commande »). Mehdi testera à la prochaine commande américaine.
+- Annulation d'une commande sur Etsy par Claude, validation comprise (depuis le 10 décembre). Mehdi a annulé lui-même la première commande américaine (4275025145) : jamais essayé en réel.
 - Création d'un avoir (AV-AAAA-NNNN).
 - Valeur de transporteur `la-poste-colissimo` pour Delivengo auprès d'Etsy : pas de retour précis.
 - « Tout traiter » qui écarte les commandes déjà traitées : vérifié seulement avec de fausses commandes.
@@ -128,7 +128,7 @@ Demande de Mehdi : une commande ne passe en « Suivi à envoyer » qu'une fois s
 
 ### Onglet « À annuler » (10 décembre)
 
-- Commandes américaines (`etapes.a_annuler` : pays US et service `non_traite`) : étape `annuler`, hors des colonnes et des compteurs « À expédier » (menu, page Commandes, Aujourd'hui). Onglet « À annuler » à côté de « À expédier » (`/commandes/a-annuler`, `a_annuler.html`, fiche en surimpression) avec « Préparer l'annulation » (page d'annulation existante) ou « Annulation à confirmer sur Etsy » pendant que Claude travaille. Lien sur Aujourd'hui. Ni analyse d'adresse ni relève d'e-mail (c'était déjà le cas pour `non_traite`). Un service choisi à la main dans la fiche la remet dans le circuit normal. Test : `tests\test_a_annuler.py`.
+- Commandes américaines (`etapes.a_annuler` : pays US et service `non_traite`) : étape `annuler`, hors des colonnes et des compteurs « À expédier » (menu, page Commandes, Aujourd'hui). Onglet « À annuler » à côté de « À expédier » (`/commandes/a-annuler`, `a_annuler.html`, fiche en surimpression) avec « Annuler la commande » (page d'annulation) ou « Annulation en cours par Claude ». Lien sur Aujourd'hui. Ni analyse d'adresse ni relève d'e-mail (c'était déjà le cas pour `non_traite`). Un service choisi à la main dans la fiche la remet dans le circuit normal. Page d'annulation d'une commande américaine : message habituel de Mehdi (`MESSAGE_ANNULATION_US` dans `gestion.py`, avec sa traduction) et motif « Le vendeur ne peut compléter la transaction » choisis d'avance. Claude valide l'annulation ; l'outil relit ensuite la commande sur Etsy (`verifier_annulation`, 2, 10, 30 et 90 s) et la retire dès qu'elle est annulée. Test : `tests\test_a_annuler.py`.
 
 ### Pages en direct (9 décembre, étapes 1 à 3 faites)
 
@@ -223,7 +223,7 @@ Choix de Mehdi : maquette B (liste + fiche en panneau à onglets) et création p
 
 ## Choix arrêtés avec Mehdi
 
-- **Annulation** : Claude prépare, le dernier clic est fait par Mehdi sur Etsy.
+- **Annulation** : depuis le 10 décembre (choix de Mehdi), Claude remplit la page d'annulation d'Etsy **et valide** (« Annuler la commande »), avec le message relu par Mehdi dans l'outil, pour toutes les annulations. Avant, le dernier clic était le sien.
 - **Messages** : rien ne part sans son clic sur « Envoyer » dans la page Messages. Un bouton qui « prépare » ne doit jamais envoyer.
 - **Factures pro** : modèle à bandeau noir (logo à gauche, « FACTURE » ou « INVOICE » au centre, numéro et date à droite), un seul bloc client, pas d'adresse de livraison, pied de page avec « Mindly Lab », le nom légal suivi de « EI » sur la ligne suivante, SIRET, adresse, et une section « Contact ». Pas de coordonnées bancaires. Français pour un client français, anglais sinon. Mention « TVA non applicable, art. 293 B du CGI » toujours présente.
 - **Numérotation** : `FP-AAAA-NNNN`, continue, attribuée à la création seulement, fichiers dans `99-FACTURES\FACTURES_PROS`. Une facture créée ne se modifie pas, elle s'annule par un avoir. La série des proformas de douane reste à part.
