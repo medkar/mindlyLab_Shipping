@@ -9,10 +9,11 @@
 </form>
 <div class="onglets" role="tablist">
   <a href="/commandes">À expédier{% set cm = compteurs_menu() %}{% if cm.commandes %} <b>{{ cm.commandes }}</b>{% endif %}</a>
-  <a href="/commandes/a-annuler">À annuler{% if cm.a_annuler %} <b>{{ cm.a_annuler }}</b>{% endif %}</a>
   <a href="/commandes/historique?onglet=expediees&q={{ q|urlencode }}" class="{{ 'on' if onglet == 'expediees' }}">Expédiées <span class="discret">{{ nb.expediees }}</span></a>
+  <a href="/commandes/a-annuler">À annuler{% if cm.a_annuler %} <b>{{ cm.a_annuler }}</b>{% endif %}</a>
   <a href="/commandes/historique?onglet=annulees&q={{ q|urlencode }}" class="{{ 'on' if onglet == 'annulees' }}">Annulées <span class="discret">{{ nb.annulees }}</span></a>
   <a href="/commandes/historique?onglet=toutes&q={{ q|urlencode }}" class="{{ 'on' if onglet == 'toutes' }}">Toutes <span class="discret">{{ nb.toutes }}</span></a>
+  {% set retour_bascule = "/commandes/historique?onglet=" ~ onglet %}{% include "_bascule_annulation.html" %}
 </div>
 <div>
   <section class="carte sans-marge">

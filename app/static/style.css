@@ -512,3 +512,12 @@ main, main.large { max-width:none; padding:0 32px; }
   main h2 { font-size:20px; } main h3 { font-size:14px; }
   main button, main .bouton { font-size:16px; }
 }
+
+/* Interrupteur « annulation automatique des commandes US » (onglets de Commandes) */
+.onglets .bascule-annulation { margin:0 0 0 auto; align-self:center; }
+.bascule { background:none; color:var(--texte); border:0; padding:6px 4px; display:inline-flex; align-items:center; gap:10px; font-weight:600; }
+.bascule:hover { opacity:1; }
+.bascule .interrupteur { position:relative; width:42px; height:24px; border-radius:12px; background:#c9ced6; transition:background .15s; flex:none; }
+.bascule .interrupteur::after { content:""; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.25); transition:left .15s; }
+.bascule.allumee .interrupteur { background:var(--vert); }
+.bascule.allumee .interrupteur::after { left:21px; }

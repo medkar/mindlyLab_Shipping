@@ -398,6 +398,15 @@ class Magasin:
     def factures(self) -> list[dict]:
         return self._tous("SELECT * FROM factures_pro ORDER BY cree_le DESC, numero DESC")
 
+    # ----- reglage simple (cle -> texte) -----
+    def reglage(self, cle: str, defaut: str = "") -> str:
+        r = self._un("SELECT valeur FROM reglages WHERE cle=?", (cle,))
+        return r["valeur"] if r and r["valeur"] is not None else defaut
+
+    def regler(self, cle: str, valeur: str) -> None:
+        self._faire("INSERT INTO reglages (cle, valeur) VALUES (?,?) ON CONFLICT(cle) DO UPDATE SET valeur=excluded.valeur",
+                    (cle, valeur))
+
     def facture(self, numero: str) -> dict | None:
         return self._un("SELECT * FROM factures_pro WHERE numero=?", (numero,))
 
@@ -914,6 +923,7 @@ def installer(M) -> None:
                 verifier_annulation(int(a["cible"]))
             else:
                 E.erreur = f"La commande {a['cible']} n'a pas été annulée : {detail or 'raison inconnue'}"
+            annuler_us_auto()   # interrupteur allume : commande americaine suivante
 
     # ----- analyse des messages -----
     def contexte_commande(rid) -> dict | None:
@@ -1004,7 +1014,11 @@ def installer(M) -> None:
         etat["historique_en_cours"] = True
         threading.Thread(target=synchroniser_historique, args=(nombre,), daemon=True).start()
 
-    M.apres_recuperation = lancer_historique   # apres chaque lecture des commandes (demarrage, Actualiser)
+    def apres_recuperation() -> None:
+        lancer_historique()
+        annuler_us_auto()
+
+    M.apres_recuperation = apres_recuperation   # apres chaque lecture des commandes (demarrage, Actualiser)
 
     # ----- page Aujourd'hui (l'accueil « / » est la page Commandes, choix de Mehdi le 9 decembre) -----
     @app.get("/")
@@ -1235,16 +1249,57 @@ def installer(M) -> None:
         if fausse(rid):
             E.erreur = "Commande d'essai fictive : rien n'est confié à Claude."
             return retour(f"/commande/{rid}/annuler")
-        contenu = {"commande": rid, "page_commande": lots.URL_COMMANDE_ETSY.format(rid), "motif": motif,
-                   "acheteur_renvoie_des_articles": "Oui" if f.get("retour") == "oui" else "Non",
-                   "message_pour_l_acheteur": f.get("texte", "").strip(),
-                   "fin": "Cliquer sur « Annuler la commande » pour valider (choix de Mehdi, 10 décembre), puis vérifier que la commande est annulée."}
-        if confier("annulation", str(rid), contenu,
-                   "Annule une commande sur Etsy : remplis la page d'annulation puis valide-la avec le bouton Annuler la commande."):
-            E.base.journal("annulation", f"Annulation confiée à Claude, motif : {motif}", rid)
+        if confier_annulation(rid, motif, f.get("texte", ""), f.get("retour") == "oui"):
             E.message = (f"Fenêtre Claude ouverte : il annule la commande {rid} sur Etsy et valide lui-même. "
                          "La commande quitte la liste une fois l'annulation vue sur Etsy.")
         return retour(f"/commandes/historique?onglet=toutes&rid={rid}")
+
+    def confier_annulation(rid: int, motif: str, texte: str, renvoi: bool = False, auto: bool = False) -> int | None:
+        contenu = {"commande": rid, "page_commande": lots.URL_COMMANDE_ETSY.format(rid), "motif": motif,
+                   "acheteur_renvoie_des_articles": "Oui" if renvoi else "Non",
+                   "message_pour_l_acheteur": texte.strip(),
+                   "fin": "Cliquer sur « Annuler la commande » pour valider (choix de Mehdi, 10 décembre), puis vérifier que la commande est annulée."}
+        aid = confier("annulation", str(rid), contenu,
+                      "Annule une commande sur Etsy : remplis la page d'annulation puis valide-la avec le bouton Annuler la commande.")
+        if aid:
+            E.base.journal("annulation", ("Annulation automatique (commande américaine) confiée à Claude"
+                                          if auto else "Annulation confiée à Claude") + f", motif : {motif}", rid)
+        return aid
+
+    # ----- annulation automatique des commandes americaines (interrupteur de l'onglet, choix de Mehdi le 10 decembre) -----
+    CLE_ANNULATION_AUTO = "annulation_auto_us"
+
+    def annulation_auto_active() -> bool:
+        return bool(E.base) and mg().reglage(CLE_ANNULATION_AUTO) == "1"
+
+    gabarits.env.globals["annulation_auto_us"] = annulation_auto_active
+
+    def annuler_us_auto() -> int | None:
+        """Interrupteur allume : confie a Claude l'annulation de la prochaine commande americaine,
+        avec le message et le motif habituels. Une seule fenetre a la fois (la suivante part a l'import
+        du resultat) ; une commande deja confiee une fois, meme en echec, n'est jamais relancee seule."""
+        if not annulation_auto_active() or en_cours("annulation"):
+            return None
+        m = mg()
+        for f in commandes_a_annuler():
+            rid = int(f["etsy_receipt_id"])
+            if fausse(rid) or m._un("SELECT 1 AS x FROM actions_chrome WHERE genre='annulation' AND cible=?", (str(rid),)):
+                continue
+            return confier_annulation(rid, MOTIF_ANNULATION_US, MESSAGE_ANNULATION_US, auto=True)
+        return None
+
+    M.annuler_us_auto = annuler_us_auto
+
+    @app.post("/commandes/annulation-auto")
+    async def regler_annulation_auto(request: Request):
+        f = await formulaire(request)
+        actif = f.get("actif") == "1"
+        mg().regler(CLE_ANNULATION_AUTO, "1" if actif else "0")
+        E.base.journal("reglage", "Annulation automatique des commandes américaines " + ("activée" if actif else "désactivée"))
+        if actif and annuler_us_auto():
+            E.message = "Annulation automatique activée : Claude annule la commande américaine en attente."
+        dest = f.get("retour", "/commandes")
+        return retour(dest if dest.startswith("/commandes") else "/commandes")
 
     ATTENTES_ANNULATION = (2, 10, 30, 90)
 

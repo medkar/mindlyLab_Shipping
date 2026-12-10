@@ -4,10 +4,11 @@
 {% set cm = compteurs_menu() %}
 <div class="onglets" role="tablist">
   <a href="/commandes">À expédier{% if cm.commandes %} <b>{{ cm.commandes }}</b>{% endif %}</a>
-  <a href="/commandes/a-annuler" class="on">À annuler{% if cm.a_annuler %} <b>{{ cm.a_annuler }}</b>{% endif %}</a>
   <a href="/commandes/historique?onglet=expediees">Expédiées</a>
+  <a href="/commandes/a-annuler" class="on">À annuler{% if cm.a_annuler %} <b>{{ cm.a_annuler }}</b>{% endif %}</a>
   <a href="/commandes/historique?onglet=annulees">Annulées</a>
   <a href="/commandes/historique?onglet=toutes">Toutes</a>
+  {% set retour_bascule = "/commandes/a-annuler" %}{% include "_bascule_annulation.html" %}
 </div>
 <div>
   <section class="carte sans-marge">

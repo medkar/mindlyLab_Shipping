@@ -112,4 +112,42 @@ l1 = m.lignes_commandes(); l2 = m.lignes_commandes()
 assert l1 == l2 and l1[0] is not l2[0]
 B.maj(301, a_expedier=1)
 assert next(x for x in m.lignes_commandes() if x["etsy_receipt_id"] == 301)["a_expedier"] == 1
+print("6 ok : lignes en mémoire")
+
+# 7. Onglet « À annuler » juste avant « Annulées » ; interrupteur d'annulation automatique (eteint par defaut)
+for page in ("/commandes", "/commandes/a-annuler", "/commandes/historique?onglet=expediees"):
+    t = cl.get(page).text
+    i_exp, i_ann, i_annulees = t.index(">Expédiées"), t.index(">À annuler"), t.index(">Annulées")
+    assert i_exp < i_ann < i_annulees, page
+    assert "Annulation automatique des commandes US" in t and 'aria-checked="false"' in t, page
+COMMANDES.extend([rec(303, "US", "CA"), rec(304, "US", "TX")])
+n = len(lancements)
+main.recuperer()
+while main.E.analyse_en_cours: time.sleep(0.1)
+assert len(lancements) == n, "eteint : rien ne part seul"
+r = cl.post("/commandes/annulation-auto", data={"actif": "1", "retour": "/commandes/a-annuler"}, follow_redirects=False)
+assert r.status_code == 303 and r.headers["location"] == "/commandes/a-annuler"
+assert 'aria-checked="true"' in cl.get("/commandes/a-annuler").text
+assert len(lancements) == n + 1 and "valide-la" in lancements[-1][1], "allume : la commande en attente part tout de suite"
+def consigne(cmd):
+    return json.loads((main.DOSSIER_EXPORTS / cmd[1].split("exports/")[1].rstrip(".").strip()).read_text(encoding="utf-8"))
+c1 = consigne(lancements[-1])
+assert c1["commande"] in (303, 304) and c1["motif"] == gestion.MOTIF_ANNULATION_US
+assert c1["message_pour_l_acheteur"] == gestion.MESSAGE_ANNULATION_US.strip()
+main.recuperer()   # nouvelle lecture pendant que Claude travaille : pas de deuxieme fenetre
+assert len(lancements) == n + 1, "une seule fenetre a la fois"
+# Claude echoue : la suivante part, celle en echec n'est pas relancee
+(depot / f"annulation-{c1['action_id']}.json").write_text(json.dumps({"action_id": c1["action_id"], "resultat": "echec", "detail": "page introuvable"}), encoding="utf-8")
+main.importer_depot()
+assert len(lancements) == n + 2, lancements[n:]
+c2 = consigne(lancements[-1])
+assert {c1["commande"], c2["commande"]} == {303, 304}
+(depot / f"annulation-{c2['action_id']}.json").write_text(json.dumps({"action_id": c2["action_id"], "resultat": "fait", "detail": "ok"}), encoding="utf-8")
+main.importer_depot()
+main.recuperer()
+assert len(lancements) == n + 2, "une commande deja confiee n'est jamais relancee seule"
+assert "automatique" in " ".join(r["detail"] for r in B._cx().execute("SELECT detail FROM journal WHERE etsy_receipt_id=303").fetchall()) or        "automatique" in " ".join(r["detail"] for r in B._cx().execute("SELECT detail FROM journal WHERE etsy_receipt_id=304").fetchall())
+cl.post("/commandes/annulation-auto", data={"actif": "0", "retour": "/commandes"})
+assert 'aria-checked="false"' in cl.get("/commandes").text
+print("7 ok : onglet avant Annulées, annulation automatique une par une, sans relance d'un échec")
 print("TOUT OK")

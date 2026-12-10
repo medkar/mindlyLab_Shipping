@@ -26,10 +26,11 @@
 {% if vue == "commandes" %}
 <div class="onglets" role="tablist">
   <a href="/commandes" class="on">À expédier<span id="nb-a-expedier" data-vivant>{% if commandes %} <b>{{ commandes|length }}</b>{% endif %}</span></a>
-  <a href="/commandes/a-annuler">À annuler<span id="nb-a-annuler" data-vivant>{% if a_annuler %} <b>{{ a_annuler|length }}</b>{% endif %}</span></a>
   <a href="/commandes/historique?onglet=expediees">Expédiées</a>
+  <a href="/commandes/a-annuler">À annuler<span id="nb-a-annuler" data-vivant>{% if a_annuler %} <b>{{ a_annuler|length }}</b>{% endif %}</span></a>
   <a href="/commandes/historique?onglet=annulees">Annulées</a>
   <a href="/commandes/historique?onglet=toutes">Toutes</a>
+  {% set retour_bascule = "/commandes" %}{% include "_bascule_annulation.html" %}
 </div>
 {% endif %}
 
