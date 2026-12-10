@@ -9,7 +9,8 @@ Vérifiée le 7 décembre 2026 avec de fausses commandes, retirées ensuite. Les
 - Ne jamais payer, ne jamais cliquer sur un bouton qui crée ou imprime une étiquette. S'arrêter au panier.
 - Ne jamais ouvrir `config.toml` ni `tokens.json`.
 - Ne jamais saisir de mot de passe ni de code. Si une session a expiré, s'arrêter et le dire à Mehdi.
-- Refuser les cookies non essentiels. Ouvrir un nouvel onglet, le fermer à la fin.
+- Refuser les cookies non essentiels. Travailler dans un nouvel onglet.
+- Lots La Poste (Delivengo, Colissimo Pro, Coliship hors UE) : **ne jamais fermer l'onglet du site à la fin**. Le laisser ouvert sur le panier (ou la page de paiement) : Mehdi termine la commande lui-même dans cet onglet. Autres tâches (messagerie, e-mails, relèves) : fermer l'onglet à la fin.
 - Ne pas enregistrer les destinataires dans les carnets d'adresses des sites.
 - E-mail du destinataire : il sert à lui envoyer le suivi, il faut toujours le renseigner. Etsy ne le donne pas à l'app. Quand `email` est vide dans les consignes, ouvrir l'adresse `email_a_lire_sur` (page de la commande sur Etsy, Mehdi y est connecté), y lire l'e-mail de l'acheteur et l'utiliser. Ne rien modifier sur Etsy. Si l'e-mail est introuvable, continuer sans et le signaler à la fin.
 - Téléphone du destinataire : le renseigner quand les consignes en donnent un.
@@ -26,7 +27,7 @@ Site : https://easy.mydelivengo.laposte.fr/courrier/envois/creer
 3. En haut de page : saisir le descriptif donné dans les consignes, cocher « Notifier le destinataire par e-mail » et décocher « Enregistrer les destinataires dans votre carnet d'adresses ». Vérifier que l'e-mail de l'expéditeur est bien `expediteur_email`. Pour chaque destinataire dont l'e-mail est vide, le saisir dans le champ « Email » de sa carte (lu sur Etsy, voir les règles).
 4. Cliquer « Valider et aller à "Impression des étiquettes" ». La page « Détails douaniers de l'envoi » s'ouvre.
 5. Pour chaque colis, « Détails » : la nature (Vente de marchandises), le n° de facture et l'article (PUZZLE CUBE, 95030069, quantité, poids net, valeur, FRANCE) viennent de l'import. Les contrôler contre les consignes, puis remplacer « Frais de port » (0.01 par défaut) par la valeur `frais_port` de la commande, et « Enregistrer ».
-6. « Continuer » : la page « Impression des étiquettes » affiche l'envoi et le total à régler. S'arrêter là. Mehdi clique lui-même sur « Payer et imprimer les étiquettes ».
+6. « Continuer » : la page « Impression des étiquettes » affiche l'envoi et le total à régler. S'arrêter là, onglet laissé ouvert sur cette page. Mehdi clique lui-même sur « Payer et imprimer les étiquettes ».
 
 Pour retirer un envoi en attente : flèche à droite de la ligne, « Supprimer l'envoi », puis « Ok ».
 
@@ -48,7 +49,7 @@ Pour chaque colis des consignes :
 5. Après l'enregistrement de l'adresse, cocher « Envoyer le suivi à votre destinataire » et saisir l'e-mail du destinataire (toujours), ainsi que le téléphone quand les consignes en donnent un.
 6. Colis suivant : « Ajouter un colis ».
 
-Quand tous les colis sont saisis : « Ajouter au panier ». La page « Votre panier » s'ouvre. S'arrêter là, ne pas cliquer « Valider mon panier ».
+Quand tous les colis sont saisis : « Ajouter au panier ». La page « Votre panier » s'ouvre. S'arrêter là, ne pas cliquer « Valider mon panier », et laisser l'onglet ouvert sur le panier : Mehdi valide et paie lui-même.
 
 Pour retirer un colis du panier : icône corbeille, puis « Oui le retirer ».
 
@@ -66,7 +67,7 @@ Pour chaque colis des consignes :
 5. Laisser « Générer la déclaration douanière » coché.
 6. Cliquer « Ajouter au panier ». Ne jamais cliquer « Imprimer » : le Module Coliship imprimerait l'étiquette aussitôt.
 
-Le panier (icône en haut à droite) garde les bordereaux 7 jours. Mehdi clique « Tout imprimer ».
+Le panier (icône en haut à droite) garde les bordereaux 7 jours. À la fin, ouvrir le panier et laisser l'onglet ouvert dessus. Mehdi clique « Tout imprimer ».
 Ne pas toucher aux bordereaux présents dans « Affranchir en lot ».
 
 Pour retirer un bordereau du panier : icône corbeille, puis « Valider ».

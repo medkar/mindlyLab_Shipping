@@ -196,6 +196,7 @@ def lancer_claude(racine: Path, fichiers: list[str]) -> None:
         raise RuntimeError("Aucun lot à passer.")
     consigne = ("Lis le fichier consignes-claude.md et suis-le a la lettre. "
                 "Lots a passer dans Chrome, dans le dossier exports : " + ", ".join(noms) + ". "
-                "Arrete-toi aux paniers. Ne paie rien et ne cree aucune etiquette.")
+                "Arrete-toi aux paniers et laisse chaque onglet ouvert sur son panier (ne le ferme pas) : "
+                "Mehdi termine la commande lui-meme. Ne paie rien et ne cree aucune etiquette.")
     options = {"creationflags": subprocess.CREATE_NEW_CONSOLE} if sys.platform == "win32" else {}
     subprocess.Popen([exe, "--chrome", consigne], cwd=str(racine), **options)

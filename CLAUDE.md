@@ -52,7 +52,7 @@ Vérifié dans la spécification officielle (`https://www.etsy.com/openapi/gener
 3. Claude suit `consignes-claude.md` et dépose son résultat dans `messages/a-importer/<genre>-<id>.json` ;
 4. l'app l'importe au prochain affichage et le déplace dans `messages/a-importer/faits/`.
 
-Claude est lancé en mode conversation : sa fenêtre resterait ouverte après le travail. Depuis le 9 décembre, l'outil la ferme 5 s après l'import du résultat (`fermer_fenetre` dans `gestion.py`, `taskkill /T`) pour les relèves (messages, e-mails) et les envois de réponse. Annulation et lots La Poste : laissées ouvertes (Claude peut poser une question). Une fenêtre ouverte avant un redémarrage de l'outil n'est plus connue : à fermer à la main. Test : `tests	est_fenetres.py`.
+Claude est lancé en mode conversation : sa fenêtre resterait ouverte après le travail. Depuis le 9 décembre, l'outil la ferme 5 s après l'import du résultat (`fermer_fenetre` dans `gestion.py`, `taskkill /T`) pour les relèves (messages, e-mails) et les envois de réponse. Annulation et lots La Poste : laissées ouvertes (Claude peut poser une question). Depuis le 10 décembre, Claude laisse aussi l'onglet du site ouvert sur le panier à la fin d'un lot La Poste (avant, la règle générale lui faisait fermer son onglet) : Mehdi termine la commande dedans. Une fenêtre ouverte avant un redémarrage de l'outil n'est plus connue : à fermer à la main. Test : `tests	est_fenetres.py`.
 
 Cette fenêtre Claude n'a accès qu'au dossier de l'outil. Une pièce jointe située ailleurs est copiée dans `exports/pieces/` avant l'envoi (`copie_piece` dans `gestion.py`).
 
