@@ -491,3 +491,24 @@ form.consignes h3 { margin:0 0 8px; font-size:14px; }
 .fp-pc-img:hover { border-color:#c9c6bd; } .fp-pc-img.on { border-color:#111; box-shadow:0 0 0 2px #fff, 0 0 0 4px #111; }
 .fp-pc-img.on::after { content:"✓"; position:absolute; top:-9px; right:-9px; width:20px; height:20px; border-radius:50%; background:#111; color:#fff; font-size:12px; line-height:20px; text-align:center; font-weight:700; }
 .cc-marquer { margin:2px 0 0; font-size:12.5px; }
+
+/* Toutes les pages en pleine largeur, texte agrandi sur grand ecran (10 decembre, demande de Mehdi) */
+main, main.large { max-width:none; padding:0 32px; }
+@media (min-width:1500px) {
+  main:not(.pr-ecrans) { font-size:16.5px; }
+  main .onglets a { font-size:16.5px; padding:12px 18px; }
+  main .barre-cmd, main .discret, main .journal, main table.journal { font-size:15px; }
+  main .colonnes { gap:22px; }
+  main .colonne { padding:18px; gap:12px; }
+  main .col-tete h2 { font-size:18px; }
+  main .col-aide { font-size:14px; }
+  main .carte-cmd { padding:15px 16px; gap:8px; }
+  main .cc-ligne, main .cc-info, main .cc-alerte, main .cc-rappel, main .cc-ok { font-size:15px; }
+  main .cc-photos .mini, main .cc-photos img { width:54px; height:54px; }
+  main .pastille, main .etat, main .filtres a { font-size:14px; }
+  main table.liste th { font-size:14px; padding:10px 12px; }
+  main table.liste td { padding:11px 12px; }
+  main .mono { font-size:15px; }
+  main h2 { font-size:20px; } main h3 { font-size:14px; }
+  main button, main .bouton { font-size:16px; }
+}
