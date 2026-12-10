@@ -194,3 +194,12 @@ Claude remplit la page et valide l'annulation (choix de Mehdi, 10 décembre : il
 6. Vérifier une dernière fois le numéro de commande, le motif et le message, puis cliquer sur « Annuler la commande ». Une confirmation demandée par Etsy se valide aussi.
 7. Vérifier que la commande apparaît annulée (bandeau de confirmation, ou statut de la commande). Si Etsy affiche une erreur ou demande une connexion, s'arrêter : ne pas recommencer l'annulation.
 8. Fermer l'onglet, puis déposer `{"action_id": …, "resultat": "fait", "detail": "commande annulée sur Etsy"}`, ou `"resultat": "echec"` avec la raison.
+
+### Annuler plusieurs commandes (`annulations-….json`)
+
+Lancé par Mehdi (« Tout annuler à la suite » dans l'onglet « À annuler »). Le fichier contient une liste `commandes` ; chaque élément a les mêmes champs qu'une annulation seule (`commande`, `page_commande`, `motif`, `acheteur_renvoie_des_articles`, `message_pour_l_acheteur`).
+
+1. Traiter les commandes **une par une, dans l'ordre**, chacune avec les étapes 1 à 7 de « Annuler une commande », dans un seul onglet.
+2. **Juste après chaque commande**, sans attendre la fin du lot, déposer son résultat dans `messages/a-importer/annulations-<action_id>-<commande>.json` : `{"action_id": …, "commande": <numéro>, "resultat": "fait", "detail": "commande annulée sur Etsy"}`, ou `"resultat": "echec"` avec la raison. L'outil vérifie alors cette commande sur Etsy.
+3. Un échec sur une commande (numéro différent, erreur d'Etsy) : déposer l'échec et passer à la suivante. Une demande de connexion ou une session expirée : déposer l'échec pour la commande en cours et s'arrêter là (ne pas continuer les suivantes).
+4. À la fin, fermer l'onglet, puis déposer `deposer_le_resultat_dans` : `{"action_id": …, "resultat": "fait", "detail": "<n> annulée(s), <m> échec(s)"}`. La fenêtre est fermée par l'outil ensuite.

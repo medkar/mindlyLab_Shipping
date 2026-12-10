@@ -629,14 +629,13 @@ def installer(M) -> None:
     # fenetre reste ouverte une fois le travail fini. Pour ces genres, elle est fermee quelques secondes
     # apres l'import du resultat. Annulation (et lots La Poste, lances par lots.py) : laissee ouverte, au
     # cas ou Claude pose une question. Une fenetre ouverte avant un redemarrage de l'outil n'est plus connue.
-    FERMER_APRES_RESULTAT = ("releve", "emails", "reponse")
+    FERMER_APRES_RESULTAT = ("releve", "emails", "reponse", "annulations")
     DELAI_FERMETURE = 5
     fenetres: dict[int, object] = {}
 
     def fermer_fenetre(aid: int, genre: str) -> None:
         proc = fenetres.pop(aid, None)
-        # Annulations a la suite : fenetre fermee aussi, sinon une console resterait ouverte par commande
-        if proc is None or (genre not in FERMER_APRES_RESULTAT and aid not in chaine["fenetres"]) or not hasattr(proc, "poll"):
+        if proc is None or genre not in FERMER_APRES_RESULTAT or not hasattr(proc, "poll"):
             return
 
         def fermer() -> None:
@@ -867,8 +866,8 @@ def installer(M) -> None:
             traiter_resultat(m, donnees)
             try:
                 aid = int(donnees.get("action_id"))
-                action = m._un("SELECT genre FROM actions_chrome WHERE id=?", (aid,))
-                if action:
+                action = m._un("SELECT genre, statut FROM actions_chrome WHERE id=?", (aid,))
+                if action and action["statut"] != "en_attente":   # lot d'annulations : seulement une fois fini
                     fermer_fenetre(aid, action["genre"])
             except (TypeError, ValueError):
                 pass
@@ -893,6 +892,9 @@ def installer(M) -> None:
             return
         reussi = str(donnees.get("resultat") or "fait").lower() not in ("echec", "échec", "erreur")
         detail = str(donnees.get("detail") or "")
+        if a["genre"] == "annulations":   # plusieurs commandes dans une seule fenetre : un resultat par commande
+            importer_annulations(m, a, donnees, reussi, detail)
+            return
         m.terminer_action(aid, "fait" if reussi else "echec", detail)
         n_facture = a["contenu"].get("facture") if a["genre"] == "reponse" else None
         if n_facture:
@@ -918,13 +920,7 @@ def installer(M) -> None:
         elif a["genre"] == "coliship":
             importer_diagnostic(a, donnees)
         elif a["genre"] == "annulation":
-            E.base.journal("annulation", ("Annulation validée sur Etsy par Claude. " if reussi else "Annulation non faite. ") + detail,
-                           int(a["cible"]))
-            if reussi:
-                verifier_annulation(int(a["cible"]))
-            else:
-                E.erreur = f"La commande {a['cible']} n'a pas été annulée : {detail or 'raison inconnue'}"
-            annuler_suivante()   # annulations a la suite : commande suivante
+            resultat_annulation(int(a["cible"]), reussi, detail)
 
     # ----- analyse des messages -----
     def contexte_commande(rid) -> dict | None:
@@ -1134,7 +1130,7 @@ def installer(M) -> None:
         if not pret():
             return retour("/commandes")
         m = mg()
-        en_attente = {a["cible"] for a in m.actions_en_attente() if a["genre"] == "annulation"}
+        en_attente = {str(r) for r in rids_en_cours_d_annulation()}
         lignes = {l["etsy_receipt_id"]: l for l in m.lignes_commandes()}
         resumes = []
         for f in sorted(commandes_a_annuler(), key=lambda f: -int(f["etsy_receipt_id"])):
@@ -1251,7 +1247,7 @@ def installer(M) -> None:
                          "La commande quitte la liste une fois l'annulation vue sur Etsy.")
         return retour(f"/commandes/historique?onglet=toutes&rid={rid}")
 
-    def confier_annulation(rid: int, motif: str, texte: str, renvoi: bool = False, chaine: bool = False) -> int | None:
+    def confier_annulation(rid: int, motif: str, texte: str, renvoi: bool = False) -> int | None:
         contenu = {"commande": rid, "page_commande": lots.URL_COMMANDE_ETSY.format(rid), "motif": motif,
                    "acheteur_renvoie_des_articles": "Oui" if renvoi else "Non",
                    "message_pour_l_acheteur": texte.strip(),
@@ -1259,60 +1255,88 @@ def installer(M) -> None:
         aid = confier("annulation", str(rid), contenu,
                       "Annule une commande sur Etsy : remplis la page d'annulation puis valide-la avec le bouton Annuler la commande.")
         if aid:
-            E.base.journal("annulation", ("Annulation à la suite confiée à Claude" if chaine
-                                          else "Annulation confiée à Claude") + f", motif : {motif}", rid)
+            E.base.journal("annulation", f"Annulation confiée à Claude, motif : {motif}", rid)
         return aid
 
     # ----- annulations a la suite (bouton de l'onglet « A annuler », choix de Mehdi le 10 decembre) -----
-    # Rien ne part tout seul : Mehdi lance la chaine quand il a le temps (la fenetre de Claude prend le clavier).
-    chaine = {"active": False, "faites": set(), "fenetres": set()}
+    # Rien ne part tout seul : Mehdi lance quand il a le temps (la fenetre de Claude prend le clavier).
+    # Une seule fenetre Claude pour toutes les commandes ; il depose un resultat apres chacune
+    # (annulations-<action>-<commande>.json), l'outil verifie alors celle-ci sur Etsy sans attendre la fin.
+    def deja_annulee(rid: int) -> bool:
+        """Annulee par Claude, l'outil attend encore de le voir sur Etsy."""
+        return bool(mg()._un("SELECT 1 AS x FROM journal WHERE action='annulation' AND etsy_receipt_id=? "
+                             "AND detail LIKE 'Annulation validée%'", (rid,)))
 
-    def annuler_suivante() -> int | None:
-        """Chaine lancee : confie a Claude l'annulation de la prochaine commande americaine, avec le message
-        et le motif habituels. Une seule fenetre a la fois, la suivante part a l'import du resultat.
-        Chaque commande n'est tentee qu'une fois par chaine ; plus rien a faire : la chaine s'arrete."""
-        if not chaine["active"] or en_cours("annulation"):
-            return None
+    def lot_en_cours() -> dict | None:
         m = mg()
-        for f in commandes_a_annuler():
-            rid = int(f["etsy_receipt_id"])
-            if fausse(rid) or rid in chaine["faites"] or \
-                    m._un("SELECT 1 AS x FROM actions_chrome WHERE genre='annulation' AND cible=? AND statut='fait'", (str(rid),)):
-                continue   # deja annulee, l'outil attend de le voir sur Etsy
-            chaine["faites"].add(rid)
-            aid = confier_annulation(rid, MOTIF_ANNULATION_US, MESSAGE_ANNULATION_US, chaine=True)
-            if aid:
-                chaine["fenetres"].add(aid)
-                return aid
-            break   # Claude ne se lance pas : inutile d'essayer les suivantes
-        chaine["active"] = False
+        for a in m.actions_en_attente():
+            if a["genre"] == "annulations" and en_cours("annulations"):
+                return m.action(a["id"])
         return None
 
-    M.annuler_suivante = annuler_suivante
-    gabarits.env.globals["chaine_annulation"] = lambda: chaine["active"]
+    def rids_en_cours_d_annulation() -> set[int]:
+        rids = {int(a["cible"]) for a in mg().actions_en_attente() if a["genre"] == "annulation"}
+        lot = lot_en_cours()
+        if lot:
+            rids |= {int(c["commande"]) for c in lot["contenu"].get("commandes", [])} - set(lot["contenu"].get("faites", []))
+        return rids
+
+    gabarits.env.globals["annulations_en_cours"] = lambda: lot_en_cours() is not None
+
+    def annuler_tout() -> int | None:
+        if en_cours("annulations", "annulation"):
+            E.erreur = "Une annulation est déjà en cours dans une fenêtre Claude : attends qu'elle finisse."
+            return None
+        rids = [int(f["etsy_receipt_id"]) for f in sorted(commandes_a_annuler(), key=lambda f: int(f["etsy_receipt_id"]))]
+        rids = [r for r in rids if not fausse(r) and not deja_annulee(r)]
+        if not rids:
+            E.message = "Aucune commande à annuler."
+            return None
+        contenu = {"commandes": [{"commande": r, "page_commande": lots.URL_COMMANDE_ETSY.format(r), "motif": MOTIF_ANNULATION_US,
+                                  "acheteur_renvoie_des_articles": "Non", "message_pour_l_acheteur": MESSAGE_ANNULATION_US.strip()}
+                                 for r in rids],
+                   "fin": "Annuler les commandes une par une ; après chacune, déposer son résultat (voir consignes-claude.md)."}
+        aid = confier("annulations", "", contenu,
+                      "Annule plusieurs commandes sur Etsy, une par une, et depose un resultat apres chacune.")
+        if aid:
+            for r in rids:
+                E.base.journal("annulation", f"Annulation à la suite confiée à Claude, motif : {MOTIF_ANNULATION_US}", r)
+        return aid
+
+    M.annuler_tout = annuler_tout
 
     @app.post("/commandes/a-annuler/chaine")
     async def lancer_chaine_annulation(request: Request):
         await formulaire(request)
-        if not chaine["active"]:
-            chaine.update(active=True, faites=set())
-            E.base.journal("annulation", "Annulations à la suite lancées")
-            if annuler_suivante() or chaine["active"]:
-                E.message = "Claude annule les commandes une par une. Sa fenêtre se ferme après chaque commande."
-            elif not E.erreur:
-                E.message = "Aucune commande à annuler."
+        if annuler_tout():
+            E.message = "Fenêtre Claude ouverte : il annule les commandes une par une. Chacune quitte la liste dès que l'outil voit l'annulation sur Etsy."
         return retour("/commandes/a-annuler")
 
-    @app.post("/commandes/a-annuler/chaine/arreter")
-    async def arreter_chaine_annulation(request: Request):
-        await formulaire(request)
-        if chaine["active"]:
-            chaine["active"] = False
-            E.base.journal("annulation", "Annulations à la suite arrêtées par Mehdi")
-            E.message = "Annulations à la suite arrêtées : Claude finit celle en cours, puis s'arrête."
-        return retour("/commandes/a-annuler")
+    def importer_annulations(m: Magasin, a: dict, donnees: dict, reussi: bool, detail: str) -> None:
+        contenu = a["contenu"]
+        du_lot = [int(c["commande"]) for c in contenu.get("commandes", [])]
+        if donnees.get("commande") is not None:   # resultat d'une commande
+            rid = int(donnees["commande"])
+            if rid not in du_lot or rid in contenu.get("faites", []):
+                return
+            resultat_annulation(rid, reussi, detail)
+            contenu["faites"] = contenu.get("faites", []) + [rid]
+            m._faire("UPDATE actions_chrome SET contenu=? WHERE id=?", (json.dumps(contenu, ensure_ascii=False), a["id"]))
+            if set(du_lot) - set(contenu["faites"]):
+                return   # il en reste : le lot continue
+        restantes = [r for r in du_lot if r not in contenu.get("faites", [])]
+        m.terminer_action(a["id"], "fait", detail or "lot terminé")
+        E.base.journal("annulation", f"Annulations à la suite terminées ({len(du_lot) - len(restantes)} sur {len(du_lot)} traitées)"
+                       + (f", non faites : {', '.join(map(str, restantes))}" if restantes else ""))
 
     ATTENTES_ANNULATION = (2, 10, 30, 90)
+
+    def resultat_annulation(rid: int, reussi: bool, detail: str) -> None:
+        E.base.journal("annulation", ("Annulation validée sur Etsy par Claude. " if reussi else "Annulation non faite. ") + detail, rid)
+        if reussi:
+            verifier_annulation(rid)
+        else:
+            E.erreur = f"La commande {rid} n'a pas été annulée : {detail or 'raison inconnue'}"
 
     def verifier_annulation(rid: int) -> None:
         """Apres l'annulation par Claude : relit la commande sur Etsy ; annulee, elle quitte « A annuler »."""

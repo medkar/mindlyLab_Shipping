@@ -114,50 +114,59 @@ B.maj(301, a_expedier=1)
 assert next(x for x in m.lignes_commandes() if x["etsy_receipt_id"] == 301)["a_expedier"] == 1
 print("6 ok : lignes en mémoire")
 
-# 7. Onglet « À annuler » juste avant « Annulées » ; rien ne part seul ; bouton « Tout annuler a la suite »
+# 7. Onglet « À annuler » juste avant « Annulées » ; rien ne part seul ; « Tout annuler a la suite » dans UNE fenetre
 for page in ("/commandes", "/commandes/a-annuler", "/commandes/historique?onglet=expediees"):
     t = cl.get(page).text
     assert t.index(">Expédiées") < t.index(">À annuler") < t.index(">Annulées"), page
-COMMANDES.extend([rec(303, "US", "CA"), rec(304, "US", "TX")])
+COMMANDES.extend([rec(303, "US", "CA"), rec(304, "US", "TX"), rec(305, "US", "WA")])
 n = len(lancements)
 main.recuperer()
 while main.E.analyse_en_cours: time.sleep(0.1)
 assert len(lancements) == n, "rien ne part sans le clic de Mehdi"
 t = cl.get("/commandes/a-annuler").text
-assert "Tout annuler à la suite (2)" in t and "prend le clavier" in t, t
+assert "Tout annuler à la suite (3)" in t and "prend le clavier" in t, t
 r = cl.post("/commandes/a-annuler/chaine", follow_redirects=False)
 assert r.status_code == 303 and r.headers["location"] == "/commandes/a-annuler"
-assert len(lancements) == n + 1 and "valide-la" in lancements[-1][1]
+assert len(lancements) == n + 1 and "plusieurs commandes" in lancements[-1][1], lancements[n:]
+lot = json.loads((main.DOSSIER_EXPORTS / lancements[-1][1].split("exports/")[1].rstrip(".").strip()).read_text(encoding="utf-8"))
+aid = lot["action_id"]
+assert [c["commande"] for c in lot["commandes"]] == [303, 304, 305]
+assert all(c["motif"] == gestion.MOTIF_ANNULATION_US and c["message_pour_l_acheteur"] == gestion.MESSAGE_ANNULATION_US.strip() for c in lot["commandes"])
 t = cl.get("/commandes/a-annuler").text
 assert "Annulations à la suite en cours" in t and "Tout annuler à la suite" not in t
-def consigne(cmd):
-    return json.loads((main.DOSSIER_EXPORTS / cmd[1].split("exports/")[1].rstrip(".").strip()).read_text(encoding="utf-8"))
-c1 = consigne(lancements[-1])
-assert c1["commande"] in (303, 304) and c1["motif"] == gestion.MOTIF_ANNULATION_US
-assert c1["message_pour_l_acheteur"] == gestion.MESSAGE_ANNULATION_US.strip()
-cl.post("/commandes/a-annuler/chaine"); main.recuperer()
-assert len(lancements) == n + 1, "une seule fenêtre à la fois"
-# Claude echoue sur la premiere : la suivante part
-(depot / f"annulation-{c1['action_id']}.json").write_text(json.dumps({"action_id": c1["action_id"], "resultat": "echec", "detail": "page introuvable"}), encoding="utf-8")
-main.importer_depot()
-assert len(lancements) == n + 2, lancements[n:]
-c2 = consigne(lancements[-1])
-assert {c1["commande"], c2["commande"]} == {303, 304}
-(depot / f"annulation-{c2['action_id']}.json").write_text(json.dumps({"action_id": c2["action_id"], "resultat": "fait", "detail": "ok"}), encoding="utf-8")
-main.importer_depot()
-assert len(lancements) == n + 2, "chaque commande une seule fois par chaîne"
-assert "Annulations à la suite en cours" not in cl.get("/commandes/a-annuler").text, "chaîne terminée"
-journal = " ".join(r["detail"] for r in B._cx().execute("SELECT detail FROM journal WHERE etsy_receipt_id IN (303, 304)").fetchall())
-assert "Annulation à la suite confiée à Claude" in journal
-# Nouvelle chaine : seule celle en echec repart (l'autre est annulee, en attente de confirmation par Etsy)
-B.maj(c2["commande"], a_expedier=1)
+assert t.count("Annulation en cours par Claude") == 3
 cl.post("/commandes/a-annuler/chaine")
-assert len(lancements) == n + 3 and consigne(lancements[-1])["commande"] == c1["commande"]
-r = cl.post("/commandes/a-annuler/chaine/arreter")
-assert "Annulations à la suite en cours" not in cl.get("/commandes/a-annuler").text
-c3 = consigne(lancements[-1])
-(depot / f"annulation-{c3['action_id']}.json").write_text(json.dumps({"action_id": c3["action_id"], "resultat": "echec", "detail": "x"}), encoding="utf-8")
+assert len(lancements) == n + 1, "une seule fenêtre"
+# Resultat apres chaque commande : 303 annulee (verifiee sur Etsy tout de suite), 304 en echec
+etsy.Etsy.commande = lambda self, rid: {"receipt_id": rid, "status": "Canceled" if rid == 303 else "Paid"}
+(depot / f"annulations-{aid}-303.json").write_text(json.dumps({"action_id": aid, "commande": 303, "resultat": "fait", "detail": "commande annulée sur Etsy"}), encoding="utf-8")
 main.importer_depot()
-assert len(lancements) == n + 3, "arrêtée : rien ne repart"
-print("7 ok : onglet avant Annulées, annulations à la suite une par une, arrêt")
+for _ in range(100):
+    if B.commande(303)["a_expedier"] == 0: break
+    time.sleep(0.1)
+assert B.commande(303)["a_expedier"] == 0, "vérifiée sur Etsy sans attendre la fin du lot"
+assert main.mg().action(aid)["statut"] == "en_attente"
+(depot / f"annulations-{aid}-304.json").write_text(json.dumps({"action_id": aid, "commande": 304, "resultat": "echec", "detail": "erreur Etsy"}), encoding="utf-8")
+main.importer_depot()
+t = cl.get("/commandes/a-annuler").text
+assert t.count("Annulation en cours par Claude") == 1, "305 seulement"
+assert "304 n'a pas été annulée" in (main.E.erreur or "") or "304" in t
+# Fin du lot (305 non traitee : session expiree par exemple)
+(depot / f"annulations-{aid}.json").write_text(json.dumps({"action_id": aid, "resultat": "fait", "detail": "1 annulée, 1 échec"}), encoding="utf-8")
+main.importer_depot()
+assert main.mg().action(aid)["statut"] == "fait"
+assert "Annulations à la suite en cours" not in cl.get("/commandes/a-annuler").text
+journal = " | ".join(r["detail"] for r in B._cx().execute("SELECT detail FROM journal WHERE action='annulation' ORDER BY id DESC LIMIT 8").fetchall())
+assert "1 sur 3" not in journal and "2 sur 3" in journal and "non faites : 305" in journal, journal
+# Nouveau lot : 304 et 305 repartent ; une commande annulee pas encore vue sur Etsy est sautee
+B.maj(303, a_expedier=1)
+cl.post("/commandes/a-annuler/chaine")
+lot2 = json.loads((main.DOSSIER_EXPORTS / lancements[-1][1].split("exports/")[1].rstrip(".").strip()).read_text(encoding="utf-8"))
+assert len(lancements) == n + 2 and [c["commande"] for c in lot2["commandes"]] == [304, 305], lot2["commandes"]
+# Le lot se termine seul quand toutes ses commandes ont leur resultat (sans fichier final)
+for rid in (304, 305):
+    (depot / f"annulations-{lot2['action_id']}-{rid}.json").write_text(json.dumps({"action_id": lot2["action_id"], "commande": rid, "resultat": "echec", "detail": "x"}), encoding="utf-8")
+main.importer_depot()
+assert main.mg().action(lot2["action_id"])["statut"] == "fait"
+print("7 ok : onglet avant Annulées, toutes les annulations dans une seule fenêtre, résultat après chacune")
 print("TOUT OK")

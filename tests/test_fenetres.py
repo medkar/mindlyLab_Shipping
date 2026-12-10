@@ -87,16 +87,18 @@ time.sleep(6.5)
 assert len(arrets) == 1
 print("3 ok : fenêtre déjà fermée laissée tranquille")
 
-# 4. Annulations a la suite : la fenetre de chaque commande est fermee apres son resultat
+# 4. Annulations a la suite : une seule fenetre, fermee une fois le lot fini (pas apres chaque commande)
 from fastapi.testclient import TestClient
 n = len(lancements); na = len(arrets)
 TestClient(main.app).post("/commandes/a-annuler/chaine")
 assert len(lancements) == n + 1, "commande américaine 104 confiée"
 k = lancements[-1]
 c = json.loads((racine / "exports" / k.cmd[1].split("exports/")[1].rstrip(".").strip()).read_text(encoding="utf-8"))
-assert c["commande"] == 104
-deposer(c["action_id"], "annulation")
+assert [x["commande"] for x in c["commandes"]] == [104]
+d = racine / "messages" / "a-importer"
+(d / f"annulations-{c['action_id']}-104.json").write_text(json.dumps({"action_id": c["action_id"], "commande": 104, "resultat": "fait"}), encoding="utf-8")
+main.compteurs_menu()
 time.sleep(6.5)
-assert arrets[na:] == [attendu(k.pid)], arrets
-print("4 ok : fenêtre fermée après chaque annulation à la suite")
+assert arrets[na:] == [attendu(k.pid)], arrets   # sa seule commande a son resultat : lot fini, fenetre fermee
+print("4 ok : fenêtre des annulations à la suite fermée une fois le lot fini")
 print("TOUT OK")

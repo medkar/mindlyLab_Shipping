@@ -13,12 +13,11 @@
   <section class="carte sans-marge">
     <div class="marge actions">
       <p class="discret" style="margin:0; flex:1; min-width:280px">Commandes américaines : pas traitées pour l'instant, ni adresse découpée ni e-mail relevé. Claude annule la commande sur Etsy avec ton message habituel. Elle quitte cette liste dès que l'outil voit l'annulation sur Etsy.</p>
-      {% if chaine_annulation() %}
-      <span class="pastille statut">Annulations à la suite en cours</span>
-      <form method="post" action="/commandes/a-annuler/chaine/arreter"><button class="secondaire">Arrêter après celle en cours</button></form>
+      {% if annulations_en_cours() %}
+      <span class="pastille statut" title="Pour arrêter : fermer la fenêtre de Claude.">Annulations à la suite en cours</span>
       {% elif lignes %}
       <form method="post" action="/commandes/a-annuler/chaine"
-            onsubmit="return confirm('Claude va annuler {{ lignes|length }} commande(s) sur Etsy, une par une, avec ton message habituel. Sa fenêtre s\'ouvre au premier plan et prend le clavier : à lancer quand tu n\'utilises pas l\'ordinateur. Continuer ?')">
+            onsubmit="return confirm('Claude va annuler {{ lignes|length }} commande(s) sur Etsy, une par une dans une seule fenêtre, avec ton message habituel. Sa fenêtre s\'ouvre au premier plan et prend le clavier : clique ailleurs ensuite, ou lance quand tu n\'utilises pas l\'ordinateur. Continuer ?')">
         <button class="etsy">Tout annuler à la suite ({{ lignes|length }})</button></form>
       {% endif %}
     </div>
