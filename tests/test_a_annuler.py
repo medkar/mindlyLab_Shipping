@@ -57,7 +57,7 @@ print("1 ok : commande américaine ni découpée ni cherchée pour l'e-mail")
 # 2. Page Commandes : absente des colonnes et des compteurs, onglet « À annuler » avec son nombre
 t = cl.get("/commandes?partiel=1").text
 assert 'id="c302"' not in t and 'id="c301"' in t
-assert 'id="nb-a-expedier" data-vivant>1<' in t and 'id="nb-a-annuler" data-vivant>1<' in t, t[t.index("onglets"):][:600]
+assert 'id="nb-a-expedier" data-vivant> <b>1</b>' in t and 'id="nb-a-annuler" data-vivant> <b>1</b>' in t, t[t.index("onglets"):][:600]
 assert main.compteurs_menu()["commandes"] == 1 and main.compteurs_menu()["a_annuler"] == 1
 print("2 ok : hors des colonnes, compteurs justes")
 
@@ -99,4 +99,17 @@ print("4 ok : message habituel, motif, validation par Claude, annulation vue sur
 B.maj(302, corrections={"service": "colissimo_pro"})
 assert etapes.etape(vue.effective(B.commande(302))) != "annuler"
 assert "Aucune commande à annuler" in cl.get("/commandes/a-annuler").text
+t = cl.get("/commandes?partiel=1").text
+assert 'id="nb-a-annuler" data-vivant></span>' in t, "pas de pastille vide"
+B.maj(301, a_expedier=0); B.maj(302, a_expedier=0)
+t = cl.get("/commandes?partiel=1").text
+assert 'id="nb-a-expedier" data-vivant></span>' in t, "pas de pastille 0"
+print("5 ok : pas de pastille vide ni à 0")
+# 6. Lignes de commandes en memoire, rafraichies a la moindre ecriture
+from app import gestion
+m = gestion.Magasin(B)
+l1 = m.lignes_commandes(); l2 = m.lignes_commandes()
+assert l1 == l2 and l1[0] is not l2[0]
+B.maj(301, a_expedier=1)
+assert next(x for x in m.lignes_commandes() if x["etsy_receipt_id"] == 301)["a_expedier"] == 1
 print("TOUT OK")

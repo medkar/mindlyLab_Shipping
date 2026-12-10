@@ -25,8 +25,8 @@
 {% if erreur %}<p class="bandeau ko">{{ erreur }}</p>{% endif %}
 {% if vue == "commandes" %}
 <div class="onglets" role="tablist">
-  <a href="/commandes" class="on">À expédier <b id="nb-a-expedier" data-vivant>{{ commandes|length }}</b></a>
-  <a href="/commandes/a-annuler">À annuler <b id="nb-a-annuler" data-vivant>{{ a_annuler|length if a_annuler else "" }}</b></a>
+  <a href="/commandes" class="on">À expédier<span id="nb-a-expedier" data-vivant>{% if commandes %} <b>{{ commandes|length }}</b>{% endif %}</span></a>
+  <a href="/commandes/a-annuler">À annuler<span id="nb-a-annuler" data-vivant>{% if a_annuler %} <b>{{ a_annuler|length }}</b>{% endif %}</span></a>
   <a href="/commandes/historique?onglet=expediees">Expédiées</a>
   <a href="/commandes/historique?onglet=annulees">Annulées</a>
   <a href="/commandes/historique?onglet=toutes">Toutes</a>

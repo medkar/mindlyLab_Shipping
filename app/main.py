@@ -81,6 +81,11 @@ def recuperer(emails: bool = True) -> None:
     lancer_analyse()
     if emails:
         relever_emails()
+    apres_recuperation()
+
+
+def apres_recuperation() -> None:
+    """Remplacee par gestion.installer : relit en fond les dernieres commandes (onglets Expediees, Annulees)."""
 
 
 def relever_emails() -> None:

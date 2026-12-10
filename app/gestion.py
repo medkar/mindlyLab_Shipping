@@ -21,7 +21,7 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from . import analyse, facture_pro, lots, regles
-from .base import fausse
+from .base import GENERATION, fausse
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS conversations (
@@ -233,13 +233,21 @@ class Magasin:
             return cx.execute(sql, args).lastrowid
 
     # ----- commandes (historique) -----
+    _cache_lignes: tuple = (None, None, [])   # (base, generation, lignes) : relire ~3 000 commandes coute
+
     def lignes_commandes(self) -> list[dict]:
-        sortie = []
-        for r in self._tous("SELECT etsy_receipt_id, statut, fiche, brut, a_expedier, n_suivi, suivi_envoye_le, "
-                            "n_facture, fichier_facture, cree_le FROM commandes ORDER BY etsy_receipt_id DESC"):
-            r["fiche"], r["brut"] = json.loads(r["fiche"]), json.loads(r["brut"])
-            sortie.append(r)
-        return sortie
+        """Toutes les commandes de la base, fiche et reponse Etsy decodees. Gardees en memoire tant que
+        rien n'a ete ecrit en base (compteur GENERATION) ; chaque appel recoit des copies des lignes."""
+        base_, gen, lignes = Magasin._cache_lignes
+        if base_ is not self.base.chemin or gen != GENERATION[0]:
+            gen = GENERATION[0]
+            lignes = []
+            for r in self._tous("SELECT etsy_receipt_id, statut, fiche, brut, a_expedier, n_suivi, suivi_envoye_le, "
+                                "n_facture, fichier_facture, cree_le FROM commandes ORDER BY etsy_receipt_id DESC"):
+                r["fiche"], r["brut"] = json.loads(r["fiche"]), json.loads(r["brut"])
+                lignes.append(r)
+            Magasin._cache_lignes = (self.base.chemin, gen, lignes)
+        return [dict(r) for r in lignes]
 
     def enregistrer_historique(self, fiches: list[tuple[dict, dict]]) -> int:
         """Ajoute les commandes passees inconnues et rafraichit la reponse Etsy des autres,
@@ -996,6 +1004,8 @@ def installer(M) -> None:
         etat["historique_en_cours"] = True
         threading.Thread(target=synchroniser_historique, args=(nombre,), daemon=True).start()
 
+    M.apres_recuperation = lancer_historique   # apres chaque lecture des commandes (demarrage, Actualiser)
+
     # ----- page Aujourd'hui (l'accueil « / » est la page Commandes, choix de Mehdi le 9 decembre) -----
     @app.get("/")
     def accueil():
@@ -1090,8 +1100,8 @@ def installer(M) -> None:
         if not pret():
             return retour("/commandes")
         m = mg()
-        if etat["historique_le"] is None and not etat["historique_en_cours"]:
-            lancer_historique()
+        if not etat["historique_en_cours"] and not m._un("SELECT 1 AS x FROM journal WHERE action='historique_complet' LIMIT 1"):
+            lancer_historique()   # tout premier affichage : l'historique complet n'a jamais ete lu
         resumes = [resume_commande(l) for l in m.lignes_commandes()]
         nb = {"expediees": sum(r["etat"] == "expediee" for r in resumes),
               "annulees": sum(r["etat"] == "annulee" for r in resumes), "toutes": len(resumes)}
