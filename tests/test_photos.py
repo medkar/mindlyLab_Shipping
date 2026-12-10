@@ -5,12 +5,15 @@ _ICI = os.path.dirname(os.path.abspath(__file__))
 T = tempfile.mkdtemp(prefix="mindly-test-")
 P = os.path.join(T, "proj")
 shutil.copytree(os.path.dirname(_ICI), P, ignore=shutil.ignore_patterns(
-    ".git", "exports", "messages", "coliship", "etiquettes", "archives", "tests", "__pycache__", "photos"))
+    ".git", "exports", "messages", "coliship", "etiquettes", "archives", "tests", "__pycache__", "photos", "atelier"))
+import atexit; atexit.register(shutil.rmtree, T, True)   # copie effacee a la fin du test (sinon ~150 Mo par test dans %TEMP%)
+import glob as _g, time as _t   # restes verrouilles par Windows (base SQLite encore ouverte a la sortie) : effaces au test suivant
+[shutil.rmtree(_v, True) for _v in _g.glob(os.path.join(tempfile.gettempdir(), "mindly-test-*")) if _t.time() - os.path.getmtime(_v) > 3600]
 shutil.copytree(os.path.join(_ICI, "cfg"), os.path.join(T, "cfg"))
 import sys, os, tempfile, pathlib
 sys.path.insert(0, P)
 from app import photos, fiche, vue
-tmp = pathlib.Path(tempfile.mkdtemp()); photos.DOSSIER = tmp / "photos"
+tmp = pathlib.Path(tempfile.mkdtemp(dir=T)); photos.DOSSIER = tmp / "photos"
 T = photos.toutes(); cles = [c["cle"] for m in T for c in m["cases"]]
 assert len(cles) == 24 and len(set(cles)) == 24, cles
 K = photos.cle_article

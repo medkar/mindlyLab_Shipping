@@ -5,7 +5,10 @@ _ICI = os.path.dirname(os.path.abspath(__file__))
 T = tempfile.mkdtemp(prefix="mindly-test-")
 P = os.path.join(T, "proj")
 shutil.copytree(os.path.dirname(_ICI), P, ignore=shutil.ignore_patterns(
-    ".git", "exports", "messages", "coliship", "etiquettes", "archives", "tests", "__pycache__", "photos"))
+    ".git", "exports", "messages", "coliship", "etiquettes", "archives", "tests", "__pycache__", "photos", "atelier"))
+import atexit; atexit.register(shutil.rmtree, T, True)   # copie effacee a la fin du test (sinon ~150 Mo par test dans %TEMP%)
+import glob as _g, time as _t   # restes verrouilles par Windows (base SQLite encore ouverte a la sortie) : effaces au test suivant
+[shutil.rmtree(_v, True) for _v in _g.glob(os.path.join(tempfile.gettempdir(), "mindly-test-*")) if _t.time() - os.path.getmtime(_v) > 3600]
 shutil.copytree(os.path.join(_ICI, "cfg"), os.path.join(T, "cfg"))
 import os, sys, time, shutil, json
 shutil.rmtree(os.path.join(T,"cfg3"), ignore_errors=True); shutil.copytree(os.path.join(T,"cfg"),os.path.join(T,"cfg3"))
@@ -218,7 +221,7 @@ print("gestion ok")
 # --- factures pro
 import pathlib, tempfile
 from app import facture_pro
-fd=pathlib.Path(tempfile.mkdtemp()); main.E.cfg.dossier_factures=fd
+fd=pathlib.Path(tempfile.mkdtemp(dir=T)); main.E.cfg.dossier_factures=fd
 t=c.get("/factures").text
 for s_ in ["Aucune facture pro","Tes informations sur la facture","EI",'href="/factures" class="on"']: assert s_ in t, s_
 t=c.get("/commande/2/facture").text

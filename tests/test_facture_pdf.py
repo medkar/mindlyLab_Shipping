@@ -5,7 +5,10 @@ _ICI = os.path.dirname(os.path.abspath(__file__))
 T = tempfile.mkdtemp(prefix="mindly-test-")
 P = os.path.join(T, "proj")
 shutil.copytree(os.path.dirname(_ICI), P, ignore=shutil.ignore_patterns(
-    ".git", "exports", "messages", "coliship", "etiquettes", "archives", "tests", "__pycache__", "photos"))
+    ".git", "exports", "messages", "coliship", "etiquettes", "archives", "tests", "__pycache__", "photos", "atelier"))
+import atexit; atexit.register(shutil.rmtree, T, True)   # copie effacee a la fin du test (sinon ~150 Mo par test dans %TEMP%)
+import glob as _g, time as _t   # restes verrouilles par Windows (base SQLite encore ouverte a la sortie) : effaces au test suivant
+[shutil.rmtree(_v, True) for _v in _g.glob(os.path.join(tempfile.gettempdir(), "mindly-test-*")) if _t.time() - os.path.getmtime(_v) > 3600]
 shutil.copytree(os.path.join(_ICI, "cfg"), os.path.join(T, "cfg"))
 import sys, datetime as dt
 sys.path.insert(0,P)
@@ -27,7 +30,7 @@ assert F.total(d["lignes"])==68.3
 assert F.montant(1234.5,"EUR","fr")=="1 234,50 €" and F.montant(-5,"EUR","en")=="-€5.00"
 assert F.libelle_identifiant("123456789","fr")=="SIREN 123 456 789" and F.libelle_identifiant("DE1","en")=="VAT ID DE1"
 import tempfile, pathlib
-t=pathlib.Path(tempfile.mkdtemp())
+t=pathlib.Path(tempfile.mkdtemp(dir=T))
 n1,c1=F.creer(d,t); n2,c2=F.creer(d,t); n3,_=F.creer(a,t); n4,_=F.creer(d,t,deja=["FP-2026-0009"])
 assert (n1,n2,n3,n4)==("FP-2026-0001","FP-2026-0002","AV-2026-0001","FP-2026-0010"),(n1,n2,n3,n4)
 assert c1.parent.name=="FACTURES_PROS" and c1.name=="FP-2026-0001 - Laboratoires Exemple SAS.pdf", c1
