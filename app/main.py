@@ -189,11 +189,14 @@ def accueil(request: Request):
             if f["etsy_receipt_id"] in en_retard:
                 f["alerte_coliship"] = cause_coliship(f, ouvert)
     commandes.sort(key=lambda f: -int(f["etsy_receipt_id"]))  # plus recentes en haut de chaque colonne
+    a_annuler = [f for f in commandes if f["etape"] == "annuler"]   # onglet « A annuler »
+    commandes = [f for f in commandes if f["etape"] != "annuler"]
     return _page(
         request,
         partiel=partiel,
         vue="commandes",
         commandes=commandes,
+        a_annuler=a_annuler,
         colonnes=etapes.colonnes(commandes),
         titres_colonnes=etapes.COLONNES,
         nb_cubes=etapes.total_cubes(etapes.a_preparer(commandes)),

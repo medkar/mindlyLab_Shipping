@@ -1,0 +1,32 @@
+{% extends "_cadre.html" %}
+{% block titre %}Commandes{% endblock %}
+{% block corps %}
+{% set cm = compteurs_menu() %}
+<div class="onglets" role="tablist">
+  <a href="/commandes">À expédier{% if cm.commandes %} <b>{{ cm.commandes }}</b>{% endif %}</a>
+  <a href="/commandes/a-annuler" class="on">À annuler{% if cm.a_annuler %} <b>{{ cm.a_annuler }}</b>{% endif %}</a>
+  <a href="/commandes/historique?onglet=expediees">Expédiées</a>
+  <a href="/commandes/historique?onglet=annulees">Annulées</a>
+  <a href="/commandes/historique?onglet=toutes">Toutes</a>
+</div>
+<div>
+  <section class="carte sans-marge">
+    <p class="marge discret">Commandes américaines : pas traitées pour l'instant, ni adresse découpée ni e-mail relevé. Claude prépare l'annulation sur Etsy, tu fais le dernier clic. Une commande annulée sur Etsy quitte cette liste à la prochaine lecture des commandes.</p>
+    {% if lignes %}
+    <table class="liste cliquable">
+      <tr><th>Commande</th><th>Date</th><th>Client</th><th>Articles</th><th>Montant</th><th></th></tr>
+      {% for r in lignes %}
+      <tr>
+        <td><a href="/commandes/a-annuler?rid={{ r.rid }}">n° {{ r.rid }}</a></td>
+        <td>{{ r.date }}</td><td>{{ r.nom }} · {{ r.pays }}</td><td>{{ r.articles }}</td>
+        <td>{% if r.total %}{{ r.total }} {{ r.devise }}{% endif %}</td>
+        <td>{% if r.annulation_en_cours %}<span class="pastille statut">Annulation à confirmer sur Etsy</span>
+            {% else %}<a class="bouton secondaire" href="/commande/{{ r.rid }}/annuler" data-vue-garder>Préparer l'annulation</a>{% endif %}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p class="marge">Aucune commande à annuler.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

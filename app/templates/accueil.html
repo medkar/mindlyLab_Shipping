@@ -26,6 +26,7 @@
 {% if vue == "commandes" %}
 <div class="onglets" role="tablist">
   <a href="/commandes" class="on">À expédier <b id="nb-a-expedier" data-vivant>{{ commandes|length }}</b></a>
+  <a href="/commandes/a-annuler">À annuler <b id="nb-a-annuler" data-vivant>{{ a_annuler|length if a_annuler else "" }}</b></a>
   <a href="/commandes/historique?onglet=expediees">Expédiées</a>
   <a href="/commandes/historique?onglet=annulees">Annulées</a>
   <a href="/commandes/historique?onglet=toutes">Toutes</a>

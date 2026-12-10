@@ -530,12 +530,21 @@ def installer(M) -> None:
 
     def compteurs() -> dict:
         if not E.base:
-            return {"commandes": 0, "messages": 0}
+            return {"commandes": 0, "a_annuler": 0, "messages": 0}
         try:
             importer_depot()  # ce que Claude a depose depuis le dernier affichage
         except Exception:  # noqa: BLE001
             pass
-        return {"commandes": len(E.base.commandes_a_expedier()), "messages": mg().nb_a_repondre()}
+        nb_annuler = len(commandes_a_annuler())
+        return {"commandes": len(E.base.commandes_a_expedier()) - nb_annuler, "a_annuler": nb_annuler,
+                "messages": mg().nb_a_repondre()}
+
+    def commandes_a_annuler() -> list[dict]:
+        """Commandes americaines : onglet « A annuler » (choix de Mehdi, 10 decembre)."""
+        return [f for f in (M.vue.effective(c) for c in E.base.commandes_a_expedier())
+                if M.etapes.etape(f) == "annuler"]
+
+    M.commandes_a_annuler = commandes_a_annuler
 
     M.compteurs_menu = compteurs
     gabarits.env.globals["compteurs_menu"] = compteurs
@@ -979,7 +988,8 @@ def installer(M) -> None:
             except Exception as e:  # noqa: BLE001
                 E.erreur = f"Récupération impossible : {e}"
         M.relever_suivi()
-        commandes = [M.vue.effective(c) for c in E.base.commandes_a_expedier()]
+        commandes = [f for f in (M.vue.effective(c) for c in E.base.commandes_a_expedier())
+                     if M.etapes.etape(f) != "annuler"]
         par_service: dict[str, int] = {}
         cubes: dict[str, dict] = {}
         for c in commandes:
@@ -1068,6 +1078,25 @@ def installer(M) -> None:
         return page(request, "historique.html", "commandes", onglet=onglet, q=q, lignes=visibles[:200], total=len(visibles),
                     nb=nb, ailleurs=ailleurs, vue_rid=rid, en_cours=etat["historique_en_cours"],
                     historique_le=etat["historique_le"], vivante=True)
+
+    @app.get("/commandes/a-annuler", response_class=HTMLResponse)
+    def a_annuler(request: Request, rid: int = 0):
+        """Onglet « A annuler » : commandes americaines, pas traitees pour l'instant. L'annulation
+        se prepare avec Claude (page d'annulation), le dernier clic reste celui de Mehdi sur Etsy."""
+        if not pret():
+            return retour("/commandes")
+        m = mg()
+        en_attente = {a["cible"] for a in m.actions_en_attente() if a["genre"] == "annulation"}
+        lignes = {l["etsy_receipt_id"]: l for l in m.lignes_commandes()}
+        resumes = []
+        for f in sorted(commandes_a_annuler(), key=lambda f: -int(f["etsy_receipt_id"])):
+            l = lignes.get(f["etsy_receipt_id"])
+            r = resume_commande(l) if l else {"rid": f["etsy_receipt_id"], "date": f.get("date_commande", ""),
+                                               "nom": f.get("etsy_nom", ""), "pays": f.get("pays_iso", ""), "articles": "",
+                                               "total": f.get("valeur_articles"), "devise": f.get("devise", ""), "echeance": None}
+            r["annulation_en_cours"] = str(f["etsy_receipt_id"]) in en_attente
+            resumes.append(r)
+        return page(request, "a_annuler.html", "commandes", lignes=resumes, vue_rid=rid, vivante=True)
 
     @app.get("/commande/{rid}/vue", response_class=HTMLResponse)
     def vue_commande(request: Request, rid: int):

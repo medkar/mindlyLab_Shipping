@@ -62,7 +62,7 @@
     if (!a || a.target === "_blank" || a.hasAttribute("data-vue-garder") || a.closest("form")) return null;
     const u = new URL(a.getAttribute("href") || "", location.href);
     if (u.origin !== location.origin) return null;
-    if (u.pathname === "/commandes/historique" && /^\d+$/.test(u.searchParams.get("rid") || "")) return u.searchParams.get("rid");
+    if ((u.pathname === "/commandes/historique" || u.pathname === "/commandes/a-annuler") && /^\d+$/.test(u.searchParams.get("rid") || "")) return u.searchParams.get("rid");
     const m = u.pathname === "/commandes" && u.hash.match(/^#c(\d+)$/);
     return m ? m[1] : null;
   }

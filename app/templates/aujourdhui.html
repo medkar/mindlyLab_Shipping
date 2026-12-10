@@ -7,6 +7,7 @@
   <div class="carte tache">
     <div class="chiffre"><strong>{{ a_preparer|length }}</strong> commande(s) à préparer</div>
     <p class="discret">{% for s, n in par_service.items() %}{{ n }} en {{ s }}{{ ", " if not loop.last }}{% else %}Rien à expédier pour l'instant.{% endfor %}</p>
+    {% set cm = compteurs_menu() %}{% if cm.a_annuler %}<p class="discret"><a href="/commandes/a-annuler">{{ cm.a_annuler }} commande(s) américaine(s) à annuler</a></p>{% endif %}
     <a class="bouton {{ 'etsy' if a_preparer }}" href="/commandes">Préparer les commandes</a>
   </div>
   <div class="carte tache">

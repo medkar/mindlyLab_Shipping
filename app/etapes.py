@@ -59,6 +59,12 @@ def attente_coliship(f: dict) -> bool:
             and not (f.get("n_suivi") and imprime(f)) and not f.get("suivi_envoye_le"))
 
 
+def a_annuler(f: dict) -> bool:
+    """Commande americaine : pas traitee pour l'instant (choix de Mehdi), a annuler sur Etsy. Ni
+    analyse d'adresse ni releve d'e-mail. Un service choisi a la main la remet dans le circuit normal."""
+    return f.get("pays_iso") == "US" and f.get("service") == "non_traite"
+
+
 def etape(f: dict) -> str:
     """Colonne de la commande. Choix de Mehdi (10 decembre) : « Suivi a envoyer » seulement quand le
     numero est connu ET que tout est imprime ; avant, « Etiquette en cours ». Coliship UE ne passe pas
@@ -67,6 +73,8 @@ def etape(f: dict) -> str:
         return "expediee"
     if f.get("statut") == "ignorée":
         return "ignoree"
+    if a_annuler(f) and not f.get("n_suivi"):
+        return "annuler"
     if f.get("n_suivi") and imprime(f):
         return "suivi"
     if attente_coliship(f):
@@ -126,6 +134,7 @@ def colonnes(fiches: list[dict]) -> dict[str, list[dict]]:
     """Une liste par colonne affichee ; les expediees restent dans « suivi » jusqu'a la prochaine lecture."""
     col: dict[str, list[dict]] = {k: [] for k, _ in COLONNES}
     col["ignoree"] = []
+    col["annuler"] = []   # onglet « A annuler », hors des colonnes
     for f in fiches:
         e = etape(f)
         col["suivi" if e == "expediee" else e].append(f)
