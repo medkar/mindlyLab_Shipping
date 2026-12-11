@@ -236,3 +236,6 @@ for v in prep:
 c.post("/tout/traiter",data={"ids":ids}); t=c.get("/commandes").text; assert "déjà traitée(s), ignorée(s)" in t and "Rien à traiter" not in t and len(appels)==n0+1, t[:800]
 assert "déjà traitée(s), ignorée(s)" not in c.get("/commandes").text
 print("TOUT TRAITER OK")
+# Delivengo : poids net et valeur PAR CUBE (Delivengo les multiplie par la quantite)
+assert L.ligne_delivengo(dict(pays_iso="CA",poids_colis_kg=0.25,nb_cubes=2,poids_net_douane_kg=0.24,valeur_articles=59.8))[16:20]==["Puzzle cube",2,0.12,29.9]
+print("DELIVENGO PAR CUBE OK")

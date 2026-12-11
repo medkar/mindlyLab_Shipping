@@ -56,14 +56,17 @@ def _pays(f: dict) -> str:
 
 
 def ligne_delivengo(f: dict) -> list:
+    n = int(f.get("nb_cubes") or 0)
     return [
         f.get("prenom", ""), f.get("nom", ""), f.get("societe", ""), f.get("batiment", ""),
         f.get("numero_voie", ""), f.get("complement", ""), f.get("code_postal", ""), f.get("commune", ""),
         f.get("etat_province", ""), _pays(f), f.get("pays_iso", ""), f.get("email", ""), f.get("telephone", ""),
         int(round(float(f["poids_colis_kg"]) * 1000)), str(f.get("n_facture") or ""), NATURE_VENTE,
         # Un seul article : tous les produits sont des « Puzzle cube », comme sur la proforma.
-        "Puzzle cube", int(f.get("nb_cubes") or 0), float(f.get("poids_net_douane_kg") or 0),
-        float(f.get("valeur_articles") or 0), "95030069", "FRANCE",
+        # Delivengo lit poids et valeur PAR ARTICLE et les multiplie par la quantite (11 decembre :
+        # 2 cubes a 0,24 kg / 59,80 EUR au total affiches 0,48 kg / 119,60 EUR) : on donne donc l'unitaire.
+        "Puzzle cube", n, round(float(f.get("poids_net_douane_kg") or 0) / max(n, 1), 3),
+        round(float(f.get("valeur_articles") or 0) / max(n, 1), 2), "95030069", "FRANCE",
     ]
 
 
