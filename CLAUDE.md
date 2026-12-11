@@ -158,6 +158,7 @@ Demande de Mehdi : une commande ne passe en « Suivi à envoyer » qu'une fois s
 - En haut de l'adresse de la fiche : l'adresse formatée par Etsy (`adresse_brute`), pour la comparer aux champs remplis. Elle remplace l'encadré « Reçu de l'API Etsy » (champs bruts) et le repli du bas.
 - Région masquée : Etsy envoie parfois une région (champ `state`, ex. un Land allemand) qu'il n'imprime pas dans son adresse formatée. L'IA ne la recopie plus (consigne), `analyse.retirer_region` la retire de « Complément » et « État » après l'analyse (pays à code d'État exceptés : CA, AU, US), et la fiche l'affiche sous l'adresse formatée (« Région envoyée par Etsy, absente de l'adresse formatée »).
 - Une commande passe seule dans « À préparer » quand l'adresse est analysée par l'IA, sans aucune alerte (doute de l'IA, contrôles, message d'acheteur, pays à confirmer…) et sans champ obligatoire vide (`etapes.raisons`).
+- Code postal luxembourgeois (11 décembre, Mehdi) : 4 chiffres seuls (« 4140 »). Une commande avec « L-4140 » n'était pas passée chez La Poste. Consigne de l'IA précisée, préfixe retiré après l'analyse (`analyse.analyser`), et « L-… » signalé par le contrôle du format (`FORMATS_CP`).
 
 ### Journal (9 décembre)
 

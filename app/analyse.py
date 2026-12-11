@@ -38,7 +38,7 @@ Champs de chaque objet :
 - "numero_voie" : le numéro et la rue uniquement, sur une ligne, dans l'ordre d'usage du pays ("12 rue des Lilas", "Hauptstraße 5", "9 Example Way", "Via Roma 12"). Jamais l'appartement, jamais la ville. S'il n'y a ni numéro ni rue mais un nom de maison ou un lieu-dit qui sert d'adresse, mets-le ici et ajoute une alerte.
 - "batiment" : appartement, étage, entrée, bâtiment, résidence, nom de maison quand il y a aussi une rue, mention "c/o ...". Sinon "".
 - "complement" : lieu-dit, village, quartier, comté, district ou région qui n'est pas la ville postale. Sinon "".
-- "code_postal" : le code postal écrit selon l'usage du pays (majuscules, espace d'usage : "EC1A 1BB", "D02 X285", "K1A 0B1", "1234 AB", "00-950", "1000-205"). Ne l'invente jamais : s'il manque, laisse "" et ajoute une alerte.
+- "code_postal" : le code postal écrit selon l'usage du pays (majuscules, espace d'usage : "EC1A 1BB", "D02 X285", "K1A 0B1", "1234 AB", "00-950", "1000-205"). Luxembourg : 4 chiffres seuls, sans le préfixe "L-" ("4140", jamais "L-4140", refusé par La Poste) ; retire ce préfixe si l'acheteur l'a saisi. Ne l'invente jamais : s'il manque, laisse "" et ajoute une alerte.
 - "commune" : la ville postale, pas le village ni le comté. Exemple : "9 Example Way, Littlevillage, Bigtown, Someshire AB1 2CD" donne commune "Bigtown" et complement "Littlevillage, Someshire".
 - "etat_province" : code de l'État ou de la province pour les pays qui l'utilisent (Canada "ON", Australie "NSW", États-Unis "CA"), sinon "". Si Etsy donne le nom complet, convertis-le en code.
 - "alertes" : liste de phrases courtes en français, une par doute réel (code postal absent ou incohérent avec la ville, adresse sans numéro ni rue, ville incertaine, nom incomplet, élément que tu n'as pas su placer, correction que tu as faite par rapport à ce qu'a saisi l'acheteur). Liste vide si tout est clair. N'ajoute pas d'alerte pour un simple changement de casse.
@@ -165,6 +165,8 @@ def analyser(fiches: list[dict], dossier_travail: Path, modele: str = "opus") ->
         a = res.get(f["etsy_receipt_id"])
         if a:
             retirer_region(a, f)
+            if f.get("pays_iso") == "LU":  # filet : "L-4140" refuse par La Poste, "4140" attendu
+                a["code_postal"] = re.sub(r"^L\s*-?\s*(?=\d{4}$)", "", a["code_postal"].upper())
             if f.get("pays_iso") != "FR":
                 a["civilite"] = ""
             elif not a["civilite"]:
@@ -199,7 +201,7 @@ def analyser_chacune(fiches: list[dict], dossier_travail: Path, modele: str, sur
 FORMATS_CP = {
     "FR": r"\d{5}", "DE": r"\d{5}", "IT": r"\d{5}", "ES": r"\d{5}", "FI": r"\d{5}",
     "EE": r"\d{5}", "HR": r"\d{5}", "LT": r"(LT-)?\d{5}", "BE": r"\d{4}", "AT": r"\d{4}",
-    "DK": r"\d{4}", "LU": r"(L-)?\d{4}", "HU": r"\d{4}", "SI": r"\d{4}", "BG": r"\d{4}",
+    "DK": r"\d{4}", "LU": r"\d{4}", "HU": r"\d{4}", "SI": r"\d{4}", "BG": r"\d{4}",
     "CY": r"\d{4}", "CH": r"\d{4}", "NO": r"\d{4}", "AU": r"\d{4}", "NZ": r"\d{4}",
     "LV": r"(LV-)?\d{4}", "NL": r"\d{4} ?[A-Z]{2}", "PL": r"\d{2}-\d{3}",
     "PT": r"\d{4}-\d{3}", "SE": r"\d{3} ?\d{2}", "CZ": r"\d{3} ?\d{2}", "SK": r"\d{3} ?\d{2}",
