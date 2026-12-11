@@ -421,6 +421,10 @@ def imprimer_proforma(fichier: Path, imprimante: str) -> int:
 PLANCHE = {"colonnes": 2, "lignes": 7, "largeur": 99.1, "hauteur": 38.1,
            "marge_haut": 15.15, "marge_gauche": 4.65, "pas_x": 101.6, "pas_y": 38.1}
 CASES_PLANCHE = PLANCHE["colonnes"] * PLANCHE["lignes"]
+# Mehdi glisse la planche tete-beche dans le bac arriere (essai du 11 decembre : sa case 1 sortait sur la
+# case 14) : la page entiere est tournee de 180 degres a l'impression, texte compris, pour que ses
+# numeros et le sens de lecture restent les siens. Le gabarit est symetrique, le calage ne bouge pas.
+PLANCHE_RETOURNEE = True
 
 
 def case_xy(case: int) -> tuple[float, float]:
@@ -440,6 +444,19 @@ def _pdf_planche():
     p.add_font("Inter", "B", str(POLICES / "Inter-Bold.ttf"))
     p.add_page()
     return p
+
+
+def _retourner(cible: Path) -> None:
+    """Tourne la page de 180 degres dans son contenu (pas seulement l'affichage)."""
+    if not PLANCHE_RETOURNEE:
+        return
+    from pypdf import PdfWriter, Transformation
+    w = PdfWriter(clone_from=str(cible))
+    for page in w.pages:
+        l, h = float(page.mediabox.width), float(page.mediabox.height)
+        page.add_transformation(Transformation().rotate(180).translate(l, h))
+    with open(cible, "wb") as fh:
+        w.write(fh)
 
 
 def planche_pdf(mentions: list[tuple[int, list[str], str]], cible: Path) -> None:
@@ -468,6 +485,7 @@ def planche_pdf(mentions: list[tuple[int, list[str], str]], cible: Path) -> None
             p.set_xy(x + bord, y + H - bord - 3)
             p.cell(L - 2 * bord, 3, nom, align="C")
     p.output(str(cible))
+    _retourner(cible)
 
 
 def planche_essai_pdf(cible: Path) -> None:
@@ -487,6 +505,7 @@ def planche_essai_pdf(cible: Path) -> None:
     p.cell(190, 5, "Essai de planche Avery J8163 : poser sur une planche, contre la lumière. "
                    "Les cadres doivent tomber sur les étiquettes.", align="C")
     p.output(str(cible))
+    _retourner(cible)
 
 
 def imprimer_planche(mentions: list[tuple[int, list[str], str]], imprimante: str, essai: bool = False) -> None:
