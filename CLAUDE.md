@@ -67,12 +67,12 @@ Cette fenêtre Claude n'a accès qu'au dossier de l'outil. Une pièce jointe sit
 - Historique complet (lu une seule fois, puis les 300 dernières commandes), recherche, avis, fiches produits en lecture seule.
 - Relève de la messagerie par Claude, analyse par l'IA, tri « appelle une réponse » (premier message d'un client : toujours ; ensuite seulement s'il y a une question, une demande ou un problème).
 - Factures pro : création (FP-2026-0001 existe), puis envoi au client par la messagerie Etsy avec le PDF en pièce jointe, pour une commande sans conversation préalable.
+- Delivengo de bout en bout (11 décembre, Canada et Australie) : lot rempli par Claude jusqu'au paiement, étiquette enregistrée à la main, numéros `LL…FR` lus, étiquettes imprimées, suivi envoyé à Etsy avec le transporteur `la-poste-colissimo`, expédition confirmée par Etsy.
 
 ### Fait mais jamais essayé en réel
 
 - Annulation d'une commande sur Etsy par Claude, validation comprise (depuis le 10 décembre). Mehdi a annulé lui-même la première commande américaine (4275025145) : jamais essayé en réel.
 - Création d'un avoir (AV-AAAA-NNNN).
-- Valeur de transporteur `la-poste-colissimo` pour Delivengo auprès d'Etsy : pas de retour précis.
 - « Tout traiter » qui écarte les commandes déjà traitées : vérifié seulement avec de fausses commandes.
 
 ### Étiquettes Coliship conservées et réimpression (fait le 8 décembre, pas encore vu en réel)
