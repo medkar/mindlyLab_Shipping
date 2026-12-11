@@ -48,6 +48,11 @@ COLONNES_PLUS = {
     "proforma_imprimee_le": "TEXT",
     # Suivi envoye mais commande encore ouverte sur Etsy a la verification : texte de l'alerte
     "alerte_etsy": "TEXT",
+    # Mention a mettre sur la boite, recopiee par Claude du message d'Etsy sur la page de la commande
+    # (JSON : liste des textes a ecrire, [] si Etsy n'en affiche pas ; NULL : pas encore lue).
+    "mention_etsy": "TEXT",
+    # Mention imprimee sur une planche d'autocollants (Avery J8163)
+    "mention_imprimee_le": "TEXT",
 }
 
 
@@ -160,6 +165,8 @@ class Base:
             "etiquette_imprimee_le": l["etiquette_imprimee_le"] if "etiquette_imprimee_le" in l.keys() else None,
             "proforma_imprimee_le": l["proforma_imprimee_le"] if "proforma_imprimee_le" in l.keys() else None,
             "alerte_etsy": l["alerte_etsy"] if "alerte_etsy" in l.keys() else None,
+            "mention_etsy": json.loads(l["mention_etsy"]) if "mention_etsy" in l.keys() and l["mention_etsy"] else None,
+            "mention_imprimee_le": l["mention_imprimee_le"] if "mention_imprimee_le" in l.keys() else None,
             "a_expedier": l["a_expedier"],
         }
 

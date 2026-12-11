@@ -31,7 +31,7 @@
     <div class="pn-cadeau"><strong>Message cadeau.</strong> Carte à télécharger sur <a href="https://www.etsy.com/your/orders/sold?order_id={{ rid }}" target="_blank" rel="noopener">Etsy</a> et à joindre.</div>
     {% endif %}
     {% if c.mention_boite %}
-    <div class="pn-boite"><strong>À écrire sur la boîte :</strong> {{ c.mention_boite }}</div>
+    <div class="pn-boite"><strong>{{ "Autocollant pour la boîte :" if c.mention_requise else "Mention pour la boîte :" }}</strong> {{ c.mention_boite }}</div>
     {% endif %}
 
     <div class="pn-articles">
@@ -95,6 +95,11 @@
         <button class="secondaire" formaction="/proforma/{{ rid }}/imprimer" formnovalidate>{{ "Réimprimer" if c.proforma_imprimee_le else "Imprimer" }} la proforma</button>
         {% if c.proforma_imprimee_le %}<span class="discret">imprimée le {{ c.proforma_imprimee_le|replace("T", " à ") }}</span>{% endif %}
         {% else %}Proforma à créer · <a href="/apercu/{{ rid }}" target="_blank">aperçu</a>{% endif %}</p>
+      {% endif %}
+      {% if c.mention_requise %}
+      <p class="pn-ligne"><strong>Autocollant pour la boîte</strong> (planche du bac arrière)
+        <button class="secondaire" formaction="/commande/{{ rid }}/mention/imprimer" formnovalidate>{{ "Réimprimer" if c.mention_imprimee_le else "Imprimer" }} l'autocollant</button>
+        {% if c.mention_imprimee_le %}<span class="discret">imprimé le {{ c.mention_imprimee_le|replace("T", " à ") }}</span>{% endif %}</p>
       {% endif %}
       {% if c.statut == "préparée" %}
       <p class="pn-ligne">Préparée pour {{ c.service_libelle }} le {{ c.exporte_le|replace("T", " à ") }}.{% if c.n_suivi %} <strong>Numéro de colis : {{ c.n_suivi }}</strong>{% endif %}</p>

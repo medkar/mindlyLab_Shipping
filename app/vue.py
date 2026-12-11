@@ -25,33 +25,53 @@ EMAIL_INTROUVABLE = "-"  # valeur de email_etsy quand Claude n'a pas trouve l'e-
 FICHIER_MENTIONS = Path(__file__).parent.parent / "mentions_boite.toml"
 
 
-def mentions_boite() -> dict[str, str]:
-    """Texte a ecrire sur la boite, par pays. Relu a chaque affichage."""
+def mentions_boite() -> dict[str, dict]:
+    """Regle de mention par pays (mentions_boite.toml), relue a chaque affichage :
+    {"texte": texte fixe, "sur_la_commande": True si le texte est a lire sur la page Etsy de la commande}."""
     try:
         data = tomllib.loads(FICHIER_MENTIONS.read_text(encoding="utf-8-sig"))
     except Exception:  # noqa: BLE001  (fichier absent ou mal forme : pas de mention)
         return {}
-    return {
-        pays.upper(): str(v.get("texte", "")).strip()
-        for pays, v in data.items()
-        if isinstance(v, dict) and str(v.get("texte", "")).strip()
-    }
+    regles_ = {}
+    for pays, v in data.items():
+        if not isinstance(v, dict):
+            continue
+        texte, lire = str(v.get("texte", "")).strip(), bool(v.get("sur_la_commande"))
+        if texte or lire:
+            regles_[pays.upper()] = {"texte": texte, "sur_la_commande": lire}
+    return regles_
 
 
-def _mention(f: dict) -> str:
-    """Mention a ecrire sur la boite. Le texte vient de mentions_boite.toml pour les pays
-    connus. Pour un autre pays hors UE (Etats-Unis exclus) ou Etsy a collecte une taxe,
-    l'outil previent seulement : Mehdi verifie sur la commande Etsy."""
-    pays = f.get("pays_iso", "")
-    texte = _remplir_mention(mentions_boite().get(pays, ""), f)
+def mention(f: dict, lue_sur_etsy: list | None) -> dict:
+    """Mention a coller sur la boite (choix de Mehdi, 11 decembre) :
+    1. le message qu'Etsy affiche sur la page de la commande, recopie par Claude (montant dans la
+       devise du pays compris : Royaume-Uni, Singapour...) ;
+    2. sinon, pour un pays ou Etsy demande une mention sans montant ni message sur la commande
+       (Australie, Nouvelle-Zelande), le texte fixe de mentions_boite.toml, si Etsy a collecte la taxe ;
+    3. pays « sur_la_commande » pas encore releve par Claude : a lire (pas d'etiquette d'ici la).
+    Renvoie {"lignes": [...], "a_lire": bool, "absente": bool}."""
+    lignes = [str(x).strip() for x in (lue_sur_etsy or []) if str(x).strip()]
+    res = {"lignes": lignes, "a_lire": False, "absente": False}
+    if lignes:
+        return res
+    regle = mentions_boite().get(f.get("pays_iso", ""))
     taxe = f.get("taxe_collectee")  # None pour une commande lue avant l'ajout de ce champ
-    if texte:
-        if taxe == 0:
-            texte += "   (Etsy n'a collecté aucune taxe sur cette commande : vérifie sur Etsy si la mention est demandée)"
-        return texte
-    if taxe and pays not in regles.UE and pays not in ("US", "FR"):
-        return (f"Etsy a collecté {_prix(taxe, f.get('devise', ''))} de taxe pour ce pays : "
-                "vérifie sur la commande Etsy si une mention est demandée sur la boîte.")
+    if not regle or taxe == 0:
+        return res
+    if regle["texte"]:
+        res["lignes"] = [_remplir_mention(regle["texte"], f)]
+    elif regle["sur_la_commande"]:
+        res["a_lire" if lue_sur_etsy is None else "absente"] = True
+    return res
+
+
+def _texte_mention(m: dict) -> str:
+    if m["lignes"]:
+        return "  ·  ".join(m["lignes"])
+    if m["a_lire"]:
+        return "à lire sur la commande Etsy (Claude la relève avec l'e-mail de l'acheteur)"
+    if m["absente"]:
+        return "Etsy n'affiche aucune mention sur cette commande : vérifie sur la commande Etsy"
     return ""
 
 
@@ -111,7 +131,11 @@ def effective(c: dict) -> dict:
     f["alertes_vues"] = [x for x in alertes if x in vues]
     # Deux mises en evidence demandees par Mehdi, cumulables sur une meme commande.
     f["a_message_cadeau"] = bool(f.get("message_cadeau"))
-    f["mention_boite"] = _mention(f)
+    m = mention(f, c.get("mention_etsy"))
+    f["mention_lignes"] = m["lignes"]            # a imprimer sur la planche d'autocollants
+    f["mention_requise"] = bool(m["lignes"])
+    f["mention_a_lire"] = m["a_lire"]
+    f["mention_boite"] = _texte_mention(m)
     # Photo de chaque article (le numero d'annonce arrive a la lecture Etsy suivante
     # pour les commandes lues avant l'ajout des photos ; d'ici la, le titre suffit).
     articles = [dict(a) for a in f.get("articles") or []]
@@ -144,6 +168,7 @@ def effective(c: dict) -> dict:
     f["alerte_etsy"] = c.get("alerte_etsy")
     f["etiquette_imprimee_le"] = c.get("etiquette_imprimee_le")
     f["proforma_imprimee_le"] = c.get("proforma_imprimee_le")
+    f["mention_imprimee_le"] = c.get("mention_imprimee_le")
     return f
 
 

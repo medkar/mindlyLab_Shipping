@@ -74,9 +74,10 @@ Pour retirer un bordereau du panier : icône corbeille, puis « Valider ».
 
 ## Relève des e-mails des acheteurs (`emails-….json`)
 
-Lancée par l'app juste après la lecture des commandes, pour les commandes dont Etsy ne donne pas l'e-mail à l'app. Lecture seule.
+Lancée par l'app juste après la lecture des commandes, pour les commandes dont Etsy ne donne pas l'e-mail à l'app, ou dont la mention pour la boîte n'est pas encore relevée. Lecture seule.
 
 1. Pour chaque entrée de `commandes`, ouvrir `page` (page de la commande sur Etsy, Mehdi y est connecté) et y lire l'e-mail de l'acheteur.
+   Sur la même page, regarder s'il y a un encadré d'Etsy du type « Pensez à indiquer ces informations sur votre colis » (souvent sous une pastille « TPS de Singapour collectée », « TVA du Royaume-Uni collectée »…). Si oui, mettre dans `mention_colis` la liste des textes qu'Etsy demande d'écrire sur le colis, **mot pour mot**, sans les guillemets, un texte par élément, montants et devise compris tels qu'Etsy les affiche (exemple : `["GST paid – 400 SGD", "SG M90373362R"]`). Pas de tel encadré : `"mention_colis": []`. Toujours mettre ce champ.
 2. Ne rien modifier sur Etsy, ne cliquer sur aucun bouton d'action (expédier, rembourser, annuler, message), n'écrire à personne.
 3. E-mail introuvable sur la page : laisser `email` vide pour cette commande et continuer.
 4. Si Etsy demande une connexion, s'arrêter et le dire à Mehdi.
@@ -85,8 +86,8 @@ Lancée par l'app juste après la lecture des commandes, pour les commandes dont
 ```json
 {"action_id": 12, "resultat": "fait",
  "emails": [
-  {"commande": 4270000000, "email": "adresse@exemple.com"},
-  {"commande": 4270000001, "email": ""}
+  {"commande": 4270000000, "email": "adresse@exemple.com", "mention_colis": []},
+  {"commande": 4270000001, "email": "", "mention_colis": ["GST paid – 400 SGD", "SG M90373362R"]}
  ]}
 ```
 
@@ -160,7 +161,7 @@ Lecture seule. Page : `boite` (https://www.etsy.com/messages, dossier « Boîte 
 ```json
 {"action_id": 12, "resultat": "fait",
  "conversations": [ … ],
- "emails": [{"commande": 4270000000, "email": "adresse@exemple.com"}]}
+ "emails": [{"commande": 4270000000, "email": "adresse@exemple.com", "mention_colis": []}]}
 ```
 
 `sens` vaut `recu` pour un message du client et `envoye` pour un message de la boutique. Recopier les textes sans les traduire ni les corriger. Les messages automatiques d'Etsy (« Commande envoyée », etc.) ne sont pas à recopier. Une pièce jointe se signale par `"pieces": ["nom ou description"]`. Si rien n'a pu être lu, déposer `{"action_id": …, "resultat": "echec", "detail": "raison"}`.

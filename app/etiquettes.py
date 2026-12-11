@@ -414,6 +414,92 @@ def imprimer_proforma(fichier: Path, imprimante: str) -> int:
     return n
 
 
+# ---------- planches d'autocollants Avery J8163 : mentions a coller sur la boite ----------
+# A4 portrait, 2 colonnes x 7 lignes d'etiquettes de 99,1 x 38,1 mm, numerotees comme Mehdi les
+# compte : 1-2 sur la premiere ligne, 3-4 sur la deuxieme... Marges du gabarit Avery habituel
+# (le meme que la L7163), pas trouvees sur une source officielle : a verifier avec l'essai de planche.
+PLANCHE = {"colonnes": 2, "lignes": 7, "largeur": 99.1, "hauteur": 38.1,
+           "marge_haut": 15.15, "marge_gauche": 4.65, "pas_x": 101.6, "pas_y": 38.1}
+CASES_PLANCHE = PLANCHE["colonnes"] * PLANCHE["lignes"]
+
+
+def case_xy(case: int) -> tuple[float, float]:
+    """Coin haut gauche de la case (1 a 14), en mm depuis le coin haut gauche de la feuille."""
+    i = case - 1
+    return (PLANCHE["marge_gauche"] + (i % PLANCHE["colonnes"]) * PLANCHE["pas_x"],
+            PLANCHE["marge_haut"] + (i // PLANCHE["colonnes"]) * PLANCHE["pas_y"])
+
+
+def _pdf_planche():
+    from fpdf import FPDF
+    from .facture_pro import POLICES
+    p = FPDF(unit="mm", format="A4")
+    p.set_auto_page_break(False)
+    p.set_margins(0, 0, 0)
+    p.add_font("Inter", "", str(POLICES / "Inter-Regular.ttf"))
+    p.add_font("Inter", "B", str(POLICES / "Inter-Bold.ttf"))
+    p.add_page()
+    return p
+
+
+def planche_pdf(mentions: list[tuple[int, list[str], str]], cible: Path) -> None:
+    """Une page A4 : chaque mention (case, lignes a coller, nom du destinataire) dans sa case.
+    Les autres cases restent blanches (deja decollees ou gardees pour la suite)."""
+    p = _pdf_planche()
+    L, H, bord = PLANCHE["largeur"], PLANCHE["hauteur"], 5.0
+    for case, lignes, nom in mentions:
+        x, y = case_xy(case)
+        lignes = [l for l in lignes if l] or [""]
+        taille = 18.0
+        while taille > 7:   # le plus gros texte qui tient dans la case
+            p.set_font("Inter", "B", taille)
+            haut = len(lignes) * taille * 0.42
+            if max(p.get_string_width(l) for l in lignes) <= L - 2 * bord and haut <= H - 2 * bord - 5:
+                break
+            taille -= 0.5
+        p.set_font("Inter", "B", taille)
+        interligne = taille * 0.42
+        y0 = y + (H - 5 - len(lignes) * interligne) / 2
+        for k, l in enumerate(lignes):
+            p.set_xy(x + bord, y0 + k * interligne)
+            p.cell(L - 2 * bord, interligne, l, align="C")
+        if nom:
+            p.set_font("Inter", "", 7.5)
+            p.set_xy(x + bord, y + H - bord - 3)
+            p.cell(L - 2 * bord, 3, nom, align="C")
+    p.output(str(cible))
+
+
+def planche_essai_pdf(cible: Path) -> None:
+    """Contour et numero de chaque case, a imprimer sur une feuille blanche et a poser sur une
+    planche contre la lumiere pour verifier que les cases tombent juste."""
+    p = _pdf_planche()
+    p.set_draw_color(0, 0, 0)
+    p.set_line_width(0.2)
+    for case in range(1, CASES_PLANCHE + 1):
+        x, y = case_xy(case)
+        p.rect(x, y, PLANCHE["largeur"], PLANCHE["hauteur"])
+        p.set_font("Inter", "B", 20)
+        p.set_xy(x, y + PLANCHE["hauteur"] / 2 - 5)
+        p.cell(PLANCHE["largeur"], 10, str(case), align="C")
+    p.set_font("Inter", "", 8)
+    p.set_xy(10, 4)
+    p.cell(190, 5, "Essai de planche Avery J8163 : poser sur une planche, contre la lumière. "
+                   "Les cadres doivent tomber sur les étiquettes.", align="C")
+    p.output(str(cible))
+
+
+def imprimer_planche(mentions: list[tuple[int, list[str], str]], imprimante: str, essai: bool = False) -> None:
+    import tempfile
+    fd, nom = tempfile.mkstemp(prefix="planche-", suffix=".pdf"); os.close(fd)
+    tmp = Path(nom)
+    try:
+        planche_essai_pdf(tmp) if essai else planche_pdf(mentions, tmp)
+        imprimer(tmp, imprimante)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def imprimer(fichier: Path, imprimante: str) -> None:
     """Envoie le PDF a l'imprimante, de la meme facon que le Module Coliship."""
     outil = outil_impression()

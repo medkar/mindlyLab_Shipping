@@ -694,11 +694,14 @@ def installer(M) -> None:
         return False
 
     def emails_manquants() -> list[dict]:
+        """Commandes dont la page Etsy est a lire : e-mail de l'acheteur absent, ou mention de la
+        boite pas encore relevee (pays ou Etsy l'affiche sur la commande, montant compris)."""
         manquants = []
         for c in E.base.commandes_a_expedier():
             f = M.vue.effective(c)
-            if (f.get("email") or c.get("email_etsy") or c["statut"] == "ignorée" or f.get("service") == "non_traite"
-                    or fausse(c["etsy_receipt_id"])):
+            if c["statut"] == "ignorée" or f.get("service") == "non_traite" or fausse(c["etsy_receipt_id"]):
+                continue
+            if (f.get("email") or c.get("email_etsy")) and not f.get("mention_a_lire"):
                 continue
             manquants.append({"commande": c["etsy_receipt_id"],
                               "page": lots.URL_COMMANDE_ETSY.format(c["etsy_receipt_id"])})
@@ -836,8 +839,16 @@ def installer(M) -> None:
             email = str(e.get("email") or "").strip()
             if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
                 email = ""
-            if not E.base.commande(rid):
+            c = E.base.commande(rid)
+            if not c:
                 continue
+            if isinstance(e.get("mention_colis"), list):   # message d'Etsy « a indiquer sur votre colis »
+                lignes = [" ".join(str(x).split()) for x in e["mention_colis"] if str(x).strip()]
+                E.base.maj(rid, mention_etsy=lignes)
+                E.base.journal("emails", ("Mention pour la boîte lue sur Etsy : " + " · ".join(lignes)) if lignes
+                               else "Aucune mention pour la boîte sur la commande Etsy", rid)
+            if not email and c.get("email_etsy") not in (None, "", M.vue.EMAIL_INTROUVABLE):
+                continue   # page relue pour la mention : l'e-mail deja connu reste
             E.base.maj(rid, email_etsy=email or M.vue.EMAIL_INTROUVABLE)
             if email:
                 trouves += 1

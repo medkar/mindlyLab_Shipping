@@ -49,6 +49,8 @@ def imprime(f: dict) -> bool:
     pour Coliship hors UE), et la proforma quand elle est demandee."""
     if not f.get("etiquette_imprimee_le"):
         return False
+    if f.get("mention_requise") and not f.get("mention_imprimee_le"):   # autocollant de la boite
+        return False
     return not (f.get("proforma_requise") and not f.get("proforma_imprimee_le"))
 
 
@@ -92,7 +94,8 @@ def rappels(f: dict) -> list[dict]:
     if f.get("a_message_cadeau"):
         r.append({"genre": "cadeau", "texte": "Joindre la carte cadeau"})
     if f.get("mention_boite"):
-        r.append({"genre": "boite", "texte": f"Écrire sur la boîte : {f['mention_boite']}"})
+        r.append({"genre": "boite", "texte": (f"Coller l'autocollant sur la boîte : {f['mention_boite']}"
+                                              if f.get("mention_requise") else f"Mention sur la boîte : {f['mention_boite']}")})
     if f.get("proforma_requise"):
         r.append({"genre": "proforma", "texte": "Proforma dans le colis"})
     return r

@@ -1,28 +1,34 @@
-# Mentions à écrire sur la boîte, par pays de destination (code ISO à 2 lettres).
-# L'outil affiche ce texte en évidence sur chaque commande du pays concerné.
-# Tu peux modifier, ajouter ou supprimer des pays : le changement est pris en compte
-# dès que tu actualises la page de l'outil.
-# Dans un texte, {valeur} est remplacé par la valeur des articles de la commande
-# et {total} par la valeur des articles plus les frais de port.
-# Source des textes de départ : aide Etsy « Custom Fees and Physical VAT Collection »
-# https://help.etsy.com/hc/en-us/articles/360000337247 (lue le 7 décembre 2026).
+# Mentions à coller sur la boîte, par pays de destination (code ISO à 2 lettres).
+# Elles s'impriment sur les planches d'autocollants Avery J8163 (bouton « Imprimer » de la page
+# Commandes). Le changement est pris en compte dès que tu actualises la page de l'outil.
+#
+# Choix de Mehdi (11 décembre 2026) :
+# - Quand Etsy affiche un message sur la page de la commande (« Pensez à indiquer ces informations
+#   sur votre colis… »), Claude le recopie en relevant l'e-mail de l'acheteur, montant dans la devise
+#   du pays compris : c'est ce texte qui est imprimé, quel que soit le pays.
+# - sur_la_commande = true : pays où Etsy donne le texte (et le montant) sur la commande. Tant que
+#   Claude ne l'a pas relevé, rien n'est imprimé.
+# - texte = "..." : pays où Etsy demande une mention sans montant ni message sur la commande.
+#   Imprimé seulement si Etsy a collecté la taxe sur la commande. {valeur} et {total} sont
+#   remplacés par la valeur des articles (et frais de port) en euros, si besoin.
+# Source : aide Etsy « Custom Fees and Physical VAT Collection »
+# https://help.etsy.com/hc/en-us/articles/360000337247 (relue le 11 décembre 2026).
 
 [GB]
-texte = "VAT 370 6004 28 + la valeur en livres indiquée sur la commande Etsy (articles : {valeur})"
+sur_la_commande = true
 
 [SG]
-# Texte exact de la page de commande Etsy (commande lue le 7 décembre 2026).
-texte = "GST paid – 400 SGD   et   SG M90373362R"
+sur_la_commande = true
 
-# Pas de mention sur la boîte pour ces pays (Mehdi, 7 décembre 2026). Lignes gardées pour mémoire.
+[AU]
+texte = "Etsy ARN 3000 0920 7152 – GST paid"
+
+[NZ]
+texte = "Etsy IRD 122-669-181 – GST paid"
+
+# Suisse et Norvège : Etsy demande ses numéros dans les données électroniques du transporteur,
+# pas sur la boîte. Lignes gardées pour mémoire.
 # [NO]
 # texte = "VOEC 2021137"
-
 # [CH]
 # texte = "Etsy - UID VAT: CHE-373.086.513"
-
-# [NZ]
-# texte = "Etsy IRD 122-669-181 - GST applied"
-
-# [AU]
-# texte = "Etsy ARN 3000 0920 7152"

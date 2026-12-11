@@ -86,7 +86,7 @@ def fake_get2(self,chemin,params=None):
     if chemin.endswith("/receipts/3947788326"):
         d=rec(3947788326,"DE",1); d["gift_message"]="Coucou"; return d
     assert params["was_shipped"]=="true" and params["limit"]==5, (chemin,params)
-    return {"count":3,"results":[rec(21,"FR",1),rec(22,"US",1),rec(23,"GB",1,zipc="EC1A 1BB")]}
+    return {"count":3,"results":[rec(21,"FR",1),rec(22,"US",1),dict(rec(23,"GB",1,zipc="EC1A 1BB"),total_vat_cost={"amount":500,"divisor":100,"currency_code":"EUR"})]}
 etsy.Etsy._get=fake_get2
 assert 'value="4266605032 3947788326"' in c.get("/essai").text
 r=c.post("/essai",data=dict(nombre="5",en_plus="3947788326")); assert r.status_code==303
@@ -95,16 +95,17 @@ for _ in range(50):
     time.sleep(0.1)
 t=c.get("/essai").text; assert "3 adresse(s) analysée(s)" in t, t[:1500]
 assert t.index("n° 3947788326") < t.index("n° 23") < t.index("n° 21")
-assert "gift card" in t and "VAT 370 6004 28 + la valeur en livres" in t and "25,00 EUR" in t
+assert "gift card" in t and "à lire sur la commande Etsy" in t   # mention britannique : lue sur la commande Etsy depuis le 11 decembre
 assert main.E.base.commande(21) is None
 print(c.get("/essai/etat").json(), "ESSAI OK")
 # --- mises en evidence ---
 from app import fiche
 x=vue.effective({"etsy_receipt_id":1,"statut":"nouvelle","corrections":{},"adresse":None,"erreur_analyse":None,
-  "fiche":fiche.construire({"receipt_id":1,"gift_message":"Bon &#39;anniv","country_iso":"GB","transactions":[{"quantity":1}]})})
-assert x["a_message_cadeau"] and "370 6004 28" in x["mention_boite"] and not any("cadeau" in a for a in x["alertes"]), x
+  "fiche":fiche.construire({"receipt_id":1,"gift_message":"Bon &#39;anniv","country_iso":"GB","total_vat_cost":{"amount":858,"divisor":100,"currency_code":"EUR"},"transactions":[{"quantity":1}]})})
+assert x["a_message_cadeau"] and "à lire sur la commande Etsy" in x["mention_boite"] and not any("cadeau" in a for a in x["alertes"]), x
+main.E.base.maj(3, mention_etsy=["VAT 370 6004 28", "£20.00"])   # lue sur la commande Etsy par Claude
 t=c.get("/commandes").text
-assert "À écrire sur la boîte" in t and "370 6004 28" in t and "Écrire sur la boîte : " in t  # fiche et carte (le compteur du haut a disparu)
+assert "Autocollant pour la boîte" in t and "370 6004 28" in t and "Coller l&#39;autocollant sur la boîte : " in t  # fiche et carte (le compteur du haut a disparu)
 print("EVIDENCE OK")
 # --- proformas ---
 import pathlib, shutil as sh

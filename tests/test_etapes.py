@@ -51,7 +51,7 @@ print("raisons ok")
 assert ET.rappels(fiche()) == []
 r = ET.rappels(fiche(a_message_cadeau=True, mention_boite="Gift", proforma_requise=True))
 assert [x["genre"] for x in r] == ["cadeau", "boite", "proforma"], r
-assert r[1]["texte"] == "Écrire sur la boîte : Gift"
+assert r[1]["texte"] == "Mention sur la boîte : Gift"
 print("rappels ok")
 
 # fin du numero de suivi

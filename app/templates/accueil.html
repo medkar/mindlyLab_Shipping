@@ -119,9 +119,14 @@
         {% endif %}
       {% elif cle == "en_cours" and (liste or lots_chrome) %}
         {% if liste %}
-        {% set imp = impressions or {} %}{% set ne, np = (imp.etiquettes or [])|length, (imp.proformas or [])|length %}
-        <form method="post" action="/impressions"><button class="principal col-action" {% if not (ne or np) %}disabled{% endif %} title="Étiquettes Colissimo Pro, Delivengo et Coliship hors UE sur la VEVOR (10 × 15) ; déclarations en douane CN23 et proformas sur l'Epson (A4)">{% if ne or np %}Imprimer{% if ne %} {{ ne }} étiquette{{ "s" if ne > 1 }}{% endif %}{% if ne and np %} et{% endif %}{% if np %} {{ np }} proforma{{ "s" if np > 1 }}{% endif %}{% else %}Rien à imprimer pour l'instant{% endif %}</button></form>
-        <p class="col-aide">Étiquettes sur la VEVOR, déclarations en douane et proformas sur l'Epson. Une commande imprimée, avec son numéro de suivi, passe dans « Suivi à envoyer ».</p>
+        {% set imp = impressions or {} %}{% set ne, np, nm = (imp.etiquettes or [])|length, (imp.proformas or [])|length, (imp.mentions or [])|length %}
+        {% set morceaux = [] %}{% if ne %}{% set _ = morceaux.append(ne ~ " étiquette" ~ ("s" if ne > 1 else "")) %}{% endif %}{% if np %}{% set _ = morceaux.append(np ~ " proforma" ~ ("s" if np > 1 else "")) %}{% endif %}{% if nm %}{% set _ = morceaux.append(nm ~ " mention" ~ ("s" if nm > 1 else "") ~ " pour la boîte") %}{% endif %}
+        <form method="post" action="/impressions"><button class="principal col-action" {% if not morceaux %}disabled{% endif %} title="Étiquettes Colissimo Pro, Delivengo et Coliship hors UE sur la VEVOR (10 × 15) ; déclarations en douane CN23 et proformas sur l'Epson (A4) ; mentions pour la boîte sur la planche d'autocollants (bac arrière de l'Epson)">{% if morceaux %}Imprimer {{ morceaux[:-1]|join(", ") }}{% if morceaux|length > 1 %} et {% endif %}{{ morceaux[-1] }}{% else %}Rien à imprimer pour l'instant{% endif %}</button></form>
+        <form method="post" action="/planche/case" class="planche-case">
+          <label>Planche d'autocollants : prochaine case <input type="number" name="case" min="1" max="{{ cases_planche }}" value="{{ case_planche }}" onchange="this.form.submit()"> sur {{ cases_planche }}</label>
+          <button class="lien" formaction="/planche/essai" formnovalidate title="Imprime les cadres numérotés des 14 cases sur une feuille blanche mise dans le bac arrière, pour vérifier le calage">Essai de planche</button>
+        </form>
+        <p class="col-aide">Étiquettes sur la VEVOR, déclarations en douane et proformas sur l'Epson, mentions pour la boîte sur la planche du bac arrière (cases 1-2 sur la première ligne, 3-4 sur la deuxième…). Une commande imprimée, avec son numéro de suivi, passe dans « Suivi à envoyer ».</p>
         {% set sans_suivi = liste|rejectattr("n_suivi")|list %}
         <form method="post" action="/suivis/lire"><button class="secondaire col-action" {% if not sans_suivi %}disabled title="Tous les numéros de suivi sont déjà connus"{% endif %}>Lire les numéros de suivi</button></form>
         {% endif %}

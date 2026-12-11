@@ -212,6 +212,7 @@ def accueil(request: Request):
         services=regles.SERVICES,
         dossier=str(E.cfg.dossier),
         impressions=a_imprimer(),
+        case_planche=case_planche() if E.base else 1, cases_planche=etiquettes.CASES_PLANCHE,
         diagnostic_coliship=bool(globals().get("diagnostic_coliship_en_cours", lambda: False)()),
     )
 
@@ -270,8 +271,11 @@ def marquer_imprimee(rid: int):
         return RedirectResponse(URL_COMMANDES, status_code=303)
     maintenant = dt.datetime.now().isoformat(timespec="seconds")
     champs = {"etiquette_imprimee_le": c.get("etiquette_imprimee_le") or maintenant}
-    if vue.effective(c).get("proforma_requise"):
+    f = vue.effective(c)
+    if f.get("proforma_requise"):
         champs["proforma_imprimee_le"] = c.get("proforma_imprimee_le") or maintenant
+    if f.get("mention_requise"):
+        champs["mention_imprimee_le"] = c.get("mention_imprimee_le") or maintenant
     E.base.maj(rid, **champs)
     E.base.journal("etiquette", "Marquée comme imprimée à la main", rid)
     return RedirectResponse(URL_COMMANDES + f"#c{rid}", status_code=303)
@@ -805,19 +809,116 @@ def a_imprimer() -> dict:
     """Etiquettes conservees et proformas pas encore imprimees depuis l'outil : Colissimo Pro, Delivengo,
     et Coliship hors UE (telechargee du site, avec sa CN23). Les etiquettes Coliship UE sont
     imprimees par le Module Coliship lui-meme."""
-    etiq, prof = [], []
+    etiq, prof, ment = [], [], []
     if not E.base:
-        return {"etiquettes": etiq, "proformas": prof}
+        return {"etiquettes": etiq, "proformas": prof, "mentions": ment}
     for c in E.base.commandes_a_expedier():
         if c.get("suivi_envoye_le") or c["statut"] == "ignorée":   # fausses commandes comprises : imprimer ne part nulle part
             continue
-        service = vue.effective(c)["service"]
+        f = vue.effective(c)
+        service = f["service"]
+        if (f.get("mention_requise") and not c.get("mention_imprimee_le")
+                and (c["statut"] == "préparée" or c.get("n_suivi"))):
+            ment.append(c)
         p = etiquettes.chemin(c["n_suivi"]) if c.get("n_suivi") and not c.get("etiquette_imprimee_le") else None
         if p and (service in ("colissimo_pro", "delivengo") or (service == "coliship" and etiquettes.pages_documents(p))):
             etiq.append(c)
         if c.get("n_facture") and not c.get("proforma_imprimee_le") and _proforma_fichier(c):
             prof.append(c)
-    return {"etiquettes": etiq, "proformas": prof}
+    return {"etiquettes": etiq, "proformas": prof, "mentions": ment}
+
+
+# ---------- mentions a coller sur la boite : planches d'autocollants Avery J8163 ----------
+# Choix de Mehdi (11 decembre) : la planche reste dans le bac arriere de l'Epson (file d'impression
+# « planches »). L'outil retient la prochaine case libre ; Mehdi la corrige a la main quand il charge
+# une nouvelle planche. Les mentions d'un lot partent ensemble, sur des cases qui se suivent.
+def case_planche() -> int:
+    with E.base._cx() as cx:
+        cx.execute("CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, valeur TEXT)")
+        r = cx.execute("SELECT valeur FROM reglages WHERE cle='planche_case'").fetchone()
+    try:
+        n = int(r[0]) if r else 1
+    except ValueError:
+        n = 1
+    return n if 1 <= n <= etiquettes.CASES_PLANCHE else 1
+
+
+def regler_case_planche(n: int) -> None:
+    with E.base._cx() as cx:
+        cx.execute("CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, valeur TEXT)")
+        cx.execute("INSERT INTO reglages (cle, valeur) VALUES ('planche_case', ?) "
+                   "ON CONFLICT(cle) DO UPDATE SET valeur=excluded.valeur", (str(n),))
+
+
+def _nom_destinataire(f: dict) -> str:
+    return " ".join(x for x in (f.get("prenom"), f.get("nom")) if x) or f.get("etsy_nom", "")
+
+
+def _imprimer_mentions(cs: list[dict]) -> tuple[int, int, int]:
+    """Imprime les mentions a partir de la prochaine case libre, autant que la planche en contient.
+    Renvoie (imprimees, restantes faute de place, premiere case utilisee)."""
+    debut = case_planche()
+    lot = cs[: etiquettes.CASES_PLANCHE - debut + 1]
+    fiches = [vue.effective(c) for c in lot]
+    etiquettes.imprimer_planche([(debut + i, f["mention_lignes"], _nom_destinataire(f)) for i, f in enumerate(fiches)],
+                                E.cfg.imprimante_planches)
+    maintenant = dt.datetime.now().isoformat(timespec="seconds")
+    for i, c in enumerate(lot):
+        E.base.maj(c["etsy_receipt_id"], mention_imprimee_le=maintenant)
+        E.base.journal("etiquette", f"Mention de la boîte imprimée case {debut + i} de la planche ({E.cfg.imprimante_planches})",
+                       c["etsy_receipt_id"])
+    suivante = debut + len(lot)
+    regler_case_planche(suivante if suivante <= etiquettes.CASES_PLANCHE else 1)
+    return len(lot), len(cs) - len(lot), debut
+
+
+def _avis_planche(n: int, reste: int, debut: int) -> str:
+    cases = f"case {debut}" if n == 1 else f"cases {debut} à {debut + n - 1}"
+    texte = f"{n} mention{'s' if n > 1 else ''} pour la boîte sur la planche ({cases})."
+    if case_planche() == 1:
+        texte += " Planche terminée : mets-en une neuve dans le bac arrière de l'Epson"
+        texte += (f", puis clique de nouveau sur « Imprimer » pour les {reste} mention{'s' if reste > 1 else ''} restante{'s' if reste > 1 else ''}."
+                  if reste else ".")
+    return texte
+
+
+@app.post("/commande/{rid}/mention/imprimer")
+def imprimer_mention(rid: int):
+    """Bouton de la fiche : (re)imprime la mention de cette commande sur la prochaine case."""
+    c = E.base.commande(rid) if E.base else None
+    try:
+        if not c or not vue.effective(c).get("mention_requise"):
+            raise RuntimeError("pas de mention à imprimer pour cette commande")
+        E.message = _avis_planche(*_imprimer_mentions([c]))
+    except Exception as e:  # noqa: BLE001
+        E.erreur = f"Impression de la mention de la commande {rid} : {e}"
+    return RedirectResponse(URL_COMMANDES + f"#c{rid}", status_code=303)
+
+
+@app.post("/planche/case")
+async def choisir_case_planche(request: Request):
+    """Champ « prochaine case » : surtout quand Mehdi charge une nouvelle planche (case 1)."""
+    form = parse_qs((await request.body()).decode())
+    try:
+        n = int((form.get("case") or [""])[0])
+        if not 1 <= n <= etiquettes.CASES_PLANCHE:
+            raise ValueError
+        regler_case_planche(n)
+    except ValueError:
+        E.erreur = f"Case de la planche : un nombre de 1 à {etiquettes.CASES_PLANCHE}."
+    return RedirectResponse(URL_COMMANDES, status_code=303)
+
+
+@app.post("/planche/essai")
+def essai_planche():
+    """Cadres numerotes des 14 cases, sur une feuille blanche du bac arriere, pour verifier le calage."""
+    try:
+        etiquettes.imprimer_planche([], E.cfg.imprimante_planches, essai=True)
+        E.message = (f"Essai de planche envoyé à {E.cfg.imprimante_planches} : pose la feuille sur une planche, "
+                     "contre la lumière, les cadres doivent tomber sur les étiquettes.")
+    except Exception as e:  # noqa: BLE001
+        E.erreur = f"Essai de planche : {e}"
+    return RedirectResponse(URL_COMMANDES, status_code=303)
 
 
 def _imprimer_proforma(c: dict) -> None:
@@ -845,7 +946,8 @@ def imprimer_proforma(rid: int):
 
 @app.post("/impressions")
 def tout_imprimer():
-    """Bouton « Imprimer » de la page Commandes : etiquettes sur la VEVOR, proformas sur l'Epson."""
+    """Bouton « Imprimer » de la page Commandes : etiquettes sur la VEVOR, proformas sur l'Epson,
+    mentions de la boite sur la planche d'autocollants (bac arriere de l'Epson)."""
     lot = a_imprimer()
     faits, erreurs = [], []
     for c in lot["etiquettes"]:
@@ -865,11 +967,17 @@ def tout_imprimer():
             faits.append(f"proforma n° {c['n_facture']}")
         except Exception as e:  # noqa: BLE001
             erreurs.append(f"proforma de la commande {c['etsy_receipt_id']} : {e}")
-    if faits:
-        E.message = "Envoyé à l'impression : " + ", ".join(faits) + "."
+    avis = ""
+    if lot["mentions"]:
+        try:
+            avis = _avis_planche(*_imprimer_mentions(lot["mentions"]))
+        except Exception as e:  # noqa: BLE001
+            erreurs.append(f"mentions pour la boîte : {e}")
+    if faits or avis:
+        E.message = " ".join(x for x in ("Envoyé à l'impression : " + ", ".join(faits) + "." if faits else "", avis) if x)
     if erreurs:
         E.erreur = "Non imprimé, " + " ; ".join(erreurs)
-    if not faits and not erreurs:
+    if not faits and not avis and not erreurs:
         E.erreur = "Rien à imprimer."
     return RedirectResponse(URL_COMMANDES, status_code=303)
 
