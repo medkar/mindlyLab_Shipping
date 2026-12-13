@@ -34,11 +34,12 @@ gabarits = Jinja2Templates(directory=ICI / "templates")
 # Numero de version ajoute a l'adresse de la feuille de style, pour que le navigateur
 # ne garde pas une ancienne version en memoire apres une mise a jour.
 gabarits.env.globals["v"] = int((ICI / "static" / "style.css").stat().st_mtime)
+gabarits.env.globals["v_icone"] = int((ICI / "static" / "favicon.ico").stat().st_mtime)
 
 
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():
-    """Icone de l'onglet : le logo en noir (static/favicon.ico, tire de mindly.ico, demande de Mehdi le 13 decembre)."""
+    """Icone de l'onglet : le logo en vert (static/favicon.ico, tire de mindly.ico, demande de Mehdi le 13 decembre)."""
     return FileResponse(ICI / "static" / "favicon.ico", media_type="image/x-icon")
 
 
