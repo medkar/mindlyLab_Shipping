@@ -22,11 +22,20 @@ def _manques(f: dict) -> list[str]:
         b.append("La commune est vide.")
     if not f.get("poids_colis_kg"):
         b.append("Le poids du colis est vide.")
+    if f.get("proforma_requise"):   # proforma et declaration en douane (« Tout traiter » les cree)
+        if f.get("valeur_articles") is None:
+            b.append("La valeur des articles est vide (proforma, douane).")
+        if not f.get("nb_cubes"):
+            b.append("Le nombre de cubes est vide (douane).")
+        if not f.get("poids_net_douane_kg"):
+            b.append("Le poids net est vide (douane).")
     return b
 
 
 def raisons(f: dict) -> list[str]:
-    """Pourquoi la commande est « à vérifier » : alertes, puis analyse manquante, puis champs manquants."""
+    """Pourquoi la commande est « à vérifier » : alertes, puis analyse manquante, puis champs manquants.
+    Regle de Mehdi (13 decembre) : « A preparer » seulement quand tout ce qui s'imprime pour le colis
+    (etiquette, proforma et douane, autocollant de la boite) peut etre fait sans rien chercher de plus."""
     r = list(f.get("alertes") or [])
     if not f.get("adresse_analysee"):
         r.insert(0, "Adresse pas encore analysée par l'IA.")

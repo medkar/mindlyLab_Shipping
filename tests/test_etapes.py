@@ -17,6 +17,13 @@ assert ET.etape(fiche(alertes=["Code postal vide."])) == "verifier"
 assert ET.etape(fiche(adresse_analysee=False)) == "verifier"
 assert ET.etape(fiche(service="non_traite")) == "verifier"
 assert ET.etape(fiche(nom="")) == "verifier"
+# hors UE : tout ce que demandent la proforma et la douane, sinon « A verifier » (Mehdi, 13 decembre)
+douane = dict(proforma_requise=True, valeur_articles=29.9, nb_cubes=1, poids_net_douane_kg=0.1)
+assert ET.etape(fiche(**douane)) == "preparer"
+assert ET.etape(fiche(**dict(douane, valeur_articles=None))) == "verifier"
+assert "Le nombre de cubes est vide (douane)." in ET.raisons(fiche(**dict(douane, nb_cubes=0)))
+assert ET.etape(fiche(**dict(douane, poids_net_douane_kg=None))) == "verifier"
+assert ET.etape(fiche(valeur_articles=None)) == "preparer"   # UE : pas de proforma
 assert ET.etape(fiche(n_suivi="CB1", suivi_envoye_le="2026-12-08T10:00:00")) == "expediee"
 assert ET.etape(fiche(statut="ignorée")) == "ignoree"
 # Colissimo Pro, Delivengo, Coliship hors UE : « Etiquette en cours » jusqu'au numero ET a l'impression

@@ -82,6 +82,9 @@ assert f(301)["mention_lignes"] == ["VAT 370 6004 28", "£23.40"] and f(301)["me
 assert f(303)["mention_lignes"] == ["GST paid – 400 SGD", "SG M90373362R"]
 assert f(302)["mention_lignes"] == ["Etsy ARN 3000 0920 7152 – GST paid"]   # [] sur Etsy : texte fixe
 assert not f(304)["mention_requise"] and f(301)["email"] == "a@example.com"
+# Singapour, taxe collectee, aucun message sur la commande Etsy : autocollant impossible, a verifier
+B.maj(303, mention_etsy=[]); assert vue.MENTION_ABSENTE in f(303)["alertes"] and etapes.etape(f(303)) == "verifier"
+B.maj(303, mention_etsy=["GST paid – 400 SGD", "SG M90373362R"]); assert vue.MENTION_ABSENTE not in f(303)["alertes"]
 for rid in (301, 302, 303, 304):   # page lue : l'alerte tombe (les codes postaux fictifs gardent la leur)
     assert vue.PAGE_ETSY_A_LIRE not in f(rid)["alertes"], (rid, f(rid)["alertes"])
 # e-mail introuvable sur Etsy : cherche, donc rien a attendre ; mention encore a lire : on attend

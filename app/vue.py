@@ -28,6 +28,7 @@ FICHIER_MENTIONS = Path(__file__).parent.parent / "mentions_boite.toml"
 # reste « A verifier » au lieu de partir sans e-mail (Coliship UE) ou sans autocollant (Royaume-Uni...).
 # Texte fixe : « C'est verifie » la leve si la releve n'aboutit pas.
 PAGE_ETSY_A_LIRE = "E-mail et mention pour la boîte pas encore lus sur Etsy (relève par Claude en cours)."
+MENTION_ABSENTE = "Etsy a collecté la taxe mais n'affiche aucune mention pour la boîte : vérifie sur la commande Etsy."
 
 
 def mentions_boite() -> dict[str, dict]:
@@ -135,6 +136,8 @@ def effective(c: dict) -> dict:
                              and (not (f.get("email") or c.get("email_etsy")) or m["a_lire"]))
     if f["page_etsy_a_lire"]:
         alertes.append(PAGE_ETSY_A_LIRE)
+    if m["absente"]:   # autocollant impossible a imprimer : a verifier (« C'est verifie » si rien a coller)
+        alertes.append(MENTION_ABSENTE)
     # sans doublon, dans l'ordre ; les alertes deja vues et levees par Mehdi sont mises a part
     vues = set(c.get("alertes_vues") or [])
     alertes = list(dict.fromkeys(alertes))
@@ -195,4 +198,11 @@ def bloquants(f: dict) -> list[str]:
         b.append("La commune est vide.")
     if not f.get("poids_colis_kg"):
         b.append("Le poids du colis est vide.")
+    if f.get("proforma_requise"):   # proforma et declaration en douane (« Tout traiter » les cree)
+        if f.get("valeur_articles") is None:
+            b.append("La valeur des articles est vide (proforma, douane).")
+        if not f.get("nb_cubes"):
+            b.append("Le nombre de cubes est vide (douane).")
+        if not f.get("poids_net_douane_kg"):
+            b.append("Le poids net est vide (douane).")
     return b
