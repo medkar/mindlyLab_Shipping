@@ -702,7 +702,7 @@ def installer(M) -> None:
             f = M.vue.effective(c)
             if c["statut"] == "ignorée" or f.get("service") == "non_traite" or fausse(c["etsy_receipt_id"]):
                 continue
-            if (f.get("email") or c.get("email_etsy")) and not f.get("mention_a_lire"):
+            if not f.get("page_etsy_a_lire"):   # meme regle que l'alerte de vue.effective
                 continue
             manquants.append({"commande": c["etsy_receipt_id"],
                               "page": lots.URL_COMMANDE_ETSY.format(c["etsy_receipt_id"])})

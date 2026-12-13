@@ -65,6 +65,9 @@ assert f(301)["mention_a_lire"] and not f(301)["mention_requise"] and "à lire s
 assert f(302)["mention_lignes"] == ["Etsy ARN 3000 0920 7152 – GST paid"] and f(304)["mention_boite"] == ""
 c = json.loads(sorted((racine / "exports").glob("emails-*.json"))[-1].read_text(encoding="utf-8"))
 assert [x["commande"] for x in c["commandes"]] == [301, 302, 303, 304], c
+# Page Etsy pas encore lue par Claude : « A verifier », meme adresse parfaite (choix de Mehdi, 13 decembre)
+for rid in (301, 302, 303, 304):
+    assert etapes.etape(f(rid)) == "verifier" and vue.PAGE_ETSY_A_LIRE in etapes.raisons(f(rid)), (rid, etapes.raisons(f(rid)))
 print("2 ok : mention fixe pour l'Australie, à lire pour le Royaume-Uni")
 
 # 3. Resultat de Claude : e-mails et mentions lues sur Etsy
@@ -79,6 +82,18 @@ assert f(301)["mention_lignes"] == ["VAT 370 6004 28", "£23.40"] and f(301)["me
 assert f(303)["mention_lignes"] == ["GST paid – 400 SGD", "SG M90373362R"]
 assert f(302)["mention_lignes"] == ["Etsy ARN 3000 0920 7152 – GST paid"]   # [] sur Etsy : texte fixe
 assert not f(304)["mention_requise"] and f(301)["email"] == "a@example.com"
+for rid in (301, 302, 303, 304):   # page lue : l'alerte tombe (les codes postaux fictifs gardent la leur)
+    assert vue.PAGE_ETSY_A_LIRE not in f(rid)["alertes"], (rid, f(rid)["alertes"])
+# e-mail introuvable sur Etsy : cherche, donc rien a attendre ; mention encore a lire : on attend
+B.maj(304, email_etsy="-"); B.maj(301, mention_etsy=None)
+assert vue.PAGE_ETSY_A_LIRE not in f(304)["alertes"] and vue.PAGE_ETSY_A_LIRE in f(301)["alertes"]
+nb_avant = len(list((racine / "exports").glob("emails-*.json")))
+main.relever_emails()   # la releve reprend seulement la commande a lire
+c2 = json.loads(sorted((racine / "exports").glob("emails-*.json"))[-1].read_text(encoding="utf-8"))
+assert len(list((racine / "exports").glob("emails-*.json"))) == nb_avant + 1 and [x["commande"] for x in c2["commandes"]] == [301], c2
+(depot / f"emails-{c2['action_id']}.json").write_text(json.dumps({"action_id": c2["action_id"], "resultat": "fait", "emails": []}), encoding="utf-8")
+main.importer_depot()
+B.maj(301, mention_etsy=["VAT 370 6004 28", "£23.40"])
 print("3 ok : mentions lues sur Etsy enregistrées")
 
 # 4. Impression : seulement les commandes traitees, a partir de la prochaine case, planche qui se termine

@@ -101,7 +101,7 @@ L'API Etsy ne donne pas `buyer_email` : la spécification dit « accès au cas p
 
 - Après chaque lecture des commandes (`recuperer`), `relever_emails` (dans `gestion.py`) confie à Claude une action `emails` : il lit l'e-mail sur la page Etsy de chaque commande à expédier qui n'en a pas (hors ignorées et non traitées), une seule relève à la fois. Consigne : section « Relève des e-mails » de `consignes-claude.md`.
 - Résultat stocké dans la colonne `email_etsy` (`-` = cherché, introuvable : pas de nouvelle recherche). `vue.effective` le prend quand Etsy ne donne rien. Une correction à la main reste prioritaire. Il passe ensuite dans Coliship, Delivengo et Colissimo Pro.
-- Limite : un « Tout traiter » lancé avant la fin de la relève part sans e-mail pour les colis Coliship UE.
+- Limite levée le 13 décembre : une commande dont la page Etsy n’est pas encore lue reste « À vérifier » (voir « Pays dans la fiche »).
 - Bouton « Actualiser » (depuis le 8 décembre au soir) : relit les commandes, puis ouvre **une seule** fenêtre Claude qui relève la messagerie et, dans la même action `releve`, les e-mails manquants (champ `commandes` du fichier, résultat `conversations` + `emails`). Une fenêtre sans résultat au bout de 2 h ne bloque plus une nouvelle relève (`en_cours` dans `gestion.py`).
 - Les messages relevés s'affichent dans la fiche de la commande quand la conversation est reliée à la commande (nom d'acheteur identique ; client à plusieurs commandes : seulement la plus récente).
 
@@ -166,6 +166,7 @@ Demande de Mehdi : ne plus écrire à la main les mentions de douane sur la boî
 - En haut de l'adresse de la fiche : l'adresse formatée par Etsy (`adresse_brute`), pour la comparer aux champs remplis. Elle remplace l'encadré « Reçu de l'API Etsy » (champs bruts) et le repli du bas.
 - Région masquée : Etsy envoie parfois une région (champ `state`, ex. un Land allemand) qu'il n'imprime pas dans son adresse formatée. L'IA ne la recopie plus (consigne), `analyse.retirer_region` la retire de « Complément » et « État » après l'analyse (pays à code d'État exceptés : CA, AU, US), et la fiche l'affiche sous l'adresse formatée (« Région envoyée par Etsy, absente de l'adresse formatée »).
 - Une commande passe seule dans « À préparer » quand l'adresse est analysée par l'IA, sans aucune alerte (doute de l'IA, contrôles, message d'acheteur, pays à confirmer…) et sans champ obligatoire vide (`etapes.raisons`).
+- Depuis le 13 décembre (Mehdi : une commande allemande était passée « À préparer » 1 min 25 avant que Claude lise son e-mail) : alerte `vue.PAGE_ETSY_A_LIRE` tant que la page Etsy de la commande n'est pas lue (e-mail jamais cherché, ou mention à lire pour le Royaume-Uni et Singapour), donc « À vérifier ». Même règle que la relève (`f["page_etsy_a_lire"]`, repris par `emails_manquants`). « C'est vérifié » la lève si la relève n'aboutit pas. Fausses commandes et commandes `non_traite` : pas d'alerte.
 - Code postal luxembourgeois (11 décembre, Mehdi) : 4 chiffres seuls (« 4140 »). Une commande avec « L-4140 » n'était pas passée chez La Poste. Consigne de l'IA précisée, préfixe retiré après l'analyse (`analyse.analyser`), et « L-… » signalé par le contrôle du format (`FORMATS_CP`).
 
 ### Journal (9 décembre)

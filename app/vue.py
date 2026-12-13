@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from . import analyse, coliship, photos, regles
+from .base import fausse
 
 try:
     import tomllib  # Python 3.11+
@@ -23,6 +24,10 @@ CHAMPS_CORRIGEABLES = {
 STATUTS_FIGES = {"ignorée", "préparée"}
 EMAIL_INTROUVABLE = "-"  # valeur de email_etsy quand Claude n'a pas trouve l'e-mail sur Etsy
 FICHIER_MENTIONS = Path(__file__).parent.parent / "mentions_boite.toml"
+# Alerte tant que Claude n'a pas lu la page Etsy de la commande (choix de Mehdi, 13 decembre) : la commande
+# reste « A verifier » au lieu de partir sans e-mail (Coliship UE) ou sans autocollant (Royaume-Uni...).
+# Texte fixe : « C'est verifie » la leve si la releve n'aboutit pas.
+PAGE_ETSY_A_LIRE = "E-mail et mention pour la boîte pas encore lus sur Etsy (relève par Claude en cours)."
 
 
 def mentions_boite() -> dict[str, dict]:
@@ -124,6 +129,12 @@ def effective(c: dict) -> dict:
             alertes += coliship.controles(f)
     elif c.get("erreur_analyse"):
         alertes.append("Analyse de l'adresse en échec : " + c["erreur_analyse"])
+    m = mention(f, c.get("mention_etsy"))
+    # Page Etsy a lire par Claude : e-mail absent (ni Etsy, ni correction, ni deja cherche), ou mention a lire.
+    f["page_etsy_a_lire"] = (f.get("service") != "non_traite" and not fausse(c.get("etsy_receipt_id"))
+                             and (not (f.get("email") or c.get("email_etsy")) or m["a_lire"]))
+    if f["page_etsy_a_lire"]:
+        alertes.append(PAGE_ETSY_A_LIRE)
     # sans doublon, dans l'ordre ; les alertes deja vues et levees par Mehdi sont mises a part
     vues = set(c.get("alertes_vues") or [])
     alertes = list(dict.fromkeys(alertes))
@@ -131,7 +142,6 @@ def effective(c: dict) -> dict:
     f["alertes_vues"] = [x for x in alertes if x in vues]
     # Deux mises en evidence demandees par Mehdi, cumulables sur une meme commande.
     f["a_message_cadeau"] = bool(f.get("message_cadeau"))
-    m = mention(f, c.get("mention_etsy"))
     f["mention_lignes"] = m["lignes"]            # a imprimer sur la planche d'autocollants
     f["mention_requise"] = bool(m["lignes"])
     f["mention_a_lire"] = m["a_lire"]
