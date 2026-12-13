@@ -36,6 +36,12 @@ gabarits = Jinja2Templates(directory=ICI / "templates")
 gabarits.env.globals["v"] = int((ICI / "static" / "style.css").stat().st_mtime)
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    """Icone de l'onglet : le logo en noir (static/favicon.ico, tire de mindly.ico, demande de Mehdi le 13 decembre)."""
+    return FileResponse(ICI / "static" / "favicon.ico", media_type="image/x-icon")
+
+
 class Etat:
     cfg: config.Config | None = None
     erreur_config: str | None = None
