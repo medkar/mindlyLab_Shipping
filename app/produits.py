@@ -133,7 +133,7 @@ def installer(M) -> None:
         except Exception:  # noqa: BLE001  (pas de base, numero absent : l'ancien module prend le relais)
             return None
         a = idx["annonces"].get(lid)
-        combo = C.combinaison_article(a["lignes"], variations) if a else None
+        combo = C.combinaison_article(a["lignes"], variations, a["proprietes"]) if a else None
         reg = idx["choix"].get((lid, combo)) if combo is not None else None
         if not reg:
             return None

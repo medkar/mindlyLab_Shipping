@@ -226,14 +226,30 @@ def combinaison(valeurs) -> str:
     return " | ".join(sorted(_norme(v) for v in valeurs if _norme(v)))
 
 
-def combinaison_article(lignes: list[list[str]], variations) -> str | None:
+def _variante_dans(valeurs, proprietes, commande: list[tuple[str, str]]) -> bool:
+    """Chaque valeur de la variante est prise par une variation distincte de la commande, de la meme
+    propriete quand la commande porte ce nom. Le « Black / Noir » des autocollants ne vaut donc pas
+    pour celui du socle (avant : « Classique, socle noir » reconnu comme « Noir, socle noir »)."""
+    libres = list(commande)
+    noms = {n for n, _ in commande}
+    for i, v in enumerate(valeurs):
+        p = _norme(proprietes[i]) if i < len(proprietes) else ""
+        x = next((x for x in libres if x[1] == _norme(v) and (x[0] == p or p not in noms)), None)
+        if x is None:
+            return False
+        libres.remove(x)
+    return True
+
+
+def combinaison_article(lignes: list[list[str]], variations, proprietes: list[str] | None = None) -> str | None:
     """Variante de l'annonce qui correspond a un article commande. `lignes` = valeurs de chaque variante
-    de l'annonce ; `variations` = [[nom, valeur], ...] de la commande (personnalisation eventuelle ignoree).
-    La variante la plus precise gagne ; None si aucune ne correspond."""
-    vals = {_norme(v) for _, v in (variations or [])}
+    de l'annonce, `proprietes` = noms de ses proprietes (meme ordre) ; `variations` = [[nom, valeur], ...]
+    de la commande (personnalisation eventuelle ignoree). La variante la plus precise gagne ; None si
+    aucune ne correspond."""
+    commande = [(_norme(n), _norme(v)) for n, v in (variations or [])]
     meilleure = None
     for valeurs in lignes:
-        if all(_norme(v) in vals for v in valeurs) and (meilleure is None or len(valeurs) > len(meilleure)):
+        if _variante_dans(valeurs, proprietes or [], commande) and (meilleure is None or len(valeurs) > len(meilleure)):
             meilleure = valeurs
     return None if meilleure is None else combinaison(meilleure)
 
