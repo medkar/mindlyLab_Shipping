@@ -79,7 +79,7 @@
     <section class="carte">
       <h3>Commande liée</h3>
       {% if detail.commande %}{% set k = detail.commande %}
-      <p><a href="/commandes/historique?onglet=toutes&rid={{ k.rid }}">n° {{ k.rid }}</a> <span class="etat {{ k.etat }}">{{ k.etat_libelle }}</span><br>{{ k.articles }}<br><span class="discret">{{ k.date }} · {{ k.pays }}</span></p>
+      <p><a href="/commandes/historique?onglet=toutes&rid={{ k.rid }}">n° {{ k.rid }}</a> <span class="etat {{ k.etat }}">{{ k.etat_libelle }}</span><br>{% for a in k.articles_liste %}{{ a }}{% if not loop.last %}<br>{% endif %}{% endfor %}<br><span class="discret">{{ k.date }} · {{ k.pays }}</span></p>
       {% if k.suivi %}<p class="mono">{{ k.suivi }}</p>{% endif %}
       <p>{% if detail.facture_pro %}<a href="/facture-pro/{{ detail.facture_pro.numero }}" target="_blank" rel="noopener">Facture {{ detail.facture_pro.numero }}</a>{% if detail.facture_pro.envoi and detail.facture_pro.envoi.startswith("envoyée") %} <span class="pastille statut">{{ detail.facture_pro.envoi }}</span>{% else %}<form method="post" action="/facture-pro/{{ detail.facture_pro.numero }}/envoyer" style="display:inline"><input type="hidden" name="retour" value="/messages?c={{ conv.id|urlencode }}&filtre={{ filtre }}"><button type="submit" class="secondaire">Préparer le message au client</button></form>{% endif %}{% else %}<a class="bouton secondaire" href="/commande/{{ k.rid }}/facture">Créer une facture pro</a>{% endif %}</p>
       {% else %}<p class="discret">Aucune commande reliée.</p>{% endif %}

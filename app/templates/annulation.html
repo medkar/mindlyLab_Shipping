@@ -21,7 +21,7 @@
   <div>
     <section class="carte">
       <h3>Commande</h3>
-      <p><b>{{ c.nom }} · {{ c.pays }}</b><br>{{ c.articles }}<br><span class="discret">{{ c.date }}{% if c.total %} · {{ "%.2f"|format((c.total or 0) + (c.port or 0))|replace(".", ",") }} {{ c.devise }} port compris{% endif %}</span></p>
+      <p><b>{{ c.nom }} · {{ c.pays }}</b><br>{% for a in c.articles_liste %}{{ a }}{% if not loop.last %}<br>{% endif %}{% endfor %}<br><span class="discret">{{ c.date }}{% if c.total %} · {{ "%.2f"|format((c.total or 0) + (c.port or 0))|replace(".", ",") }} {{ c.devise }} port compris{% endif %}</span></p>
       {% if suivi_envoye %}<p class="bandeau ko">Le suivi de cette commande est déjà parti sur Etsy : le colis est peut-être en route.</p>
       {% elif etiquette %}<p class="bandeau ko">Une étiquette existe déjà pour cette commande. Pense à ne pas déposer le colis et à annuler l'étiquette.</p>{% endif %}
       {% if en_attente %}<p class="bandeau info">Claude est déjà en train d'annuler cette commande sur Etsy.</p>{% endif %}

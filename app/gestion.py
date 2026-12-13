@@ -481,6 +481,7 @@ def resume_commande(l: dict) -> dict:
         "rid": l["etsy_receipt_id"], "date": f.get("date_commande", ""), "nom": f.get("etsy_nom", ""),
         "pays": f.get("pays_iso", ""), "ville": f.get("etsy_ville", ""),
         "articles": ", ".join(f"{a.get('quantite', 1)} × {a.get('intitule', '')}"[:60] for a in arts),
+        "articles_liste": [f"{a.get('quantite', 1)} × {a.get('intitule', '')}"[:60] for a in arts],   # un produit par ligne a l'ecran
         "service": f.get("service", ""), "service_libelle": f.get("service_libelle", ""),
         "etat": etat, "etat_libelle": LIBELLES_ETAT[etat], "suivi": suivi_commande(l),
         "total": f.get("valeur_articles"), "port": f.get("frais_port"), "devise": f.get("devise", ""),
@@ -1147,7 +1148,7 @@ def installer(M) -> None:
         for f in sorted(commandes_a_annuler(), key=lambda f: -int(f["etsy_receipt_id"])):
             l = lignes.get(f["etsy_receipt_id"])
             r = resume_commande(l) if l else {"rid": f["etsy_receipt_id"], "date": f.get("date_commande", ""),
-                                               "nom": f.get("etsy_nom", ""), "pays": f.get("pays_iso", ""), "articles": "",
+                                               "nom": f.get("etsy_nom", ""), "pays": f.get("pays_iso", ""), "articles": "", "articles_liste": [],
                                                "total": f.get("valeur_articles"), "devise": f.get("devise", ""), "echeance": None}
             r["annulation_en_cours"] = str(f["etsy_receipt_id"]) in en_attente
             resumes.append(r)

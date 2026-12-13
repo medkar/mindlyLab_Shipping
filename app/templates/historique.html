@@ -22,7 +22,7 @@
       {% for r in lignes %}
       <tr>
         <td><a href="/commandes/historique?onglet={{ onglet }}&q={{ q|urlencode }}&rid={{ r.rid }}">n° {{ r.rid }}</a></td>
-        <td>{{ r.date }}</td><td>{{ r.nom }} · {{ r.pays }}</td><td>{{ r.articles }}</td>
+        <td>{{ r.date }}</td><td>{{ r.nom }} · {{ r.pays }}</td><td>{% for a in r.articles_liste %}{{ a }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
         <td><span class="etat {{ r.etat }}">{{ r.etat_libelle }}</span></td><td class="mono">{{ r.suivi }}</td></tr>
       {% endfor %}
     </table>
