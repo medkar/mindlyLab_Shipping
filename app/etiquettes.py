@@ -389,6 +389,39 @@ def imprimer_etiquette(fichier: Path, imprimante: str, imprimante_documents: str
             t.unlink(missing_ok=True)
 
 
+def fichiers_douane(numero: str | None) -> list[Path]:
+    """Declarations en douane (A4) rangees a cote de l'etiquette. Depuis l'installation du Module Coliship
+    (7 decembre), « Tout imprimer » sur le site ne telecharge plus de PDF : il passe par le Module, qui
+    imprime l'etiquette mais pas la CN23 (vu en reel le 14 decembre : il la dit imprimee, rien n'arrive sur
+    aucune imprimante). L'outil a copie les deux ; la CN23 est dans <colis>-document-2.pdf."""
+    p = chemin(numero)
+    return [d for d in sorted(p.parent.glob(f"{p.stem}-document-*.pdf")) if "-copie-" not in d.stem and pages_documents(d)] if p else []
+
+
+def imprimer_colis(numero: str, imprimante: str, imprimante_documents: str, sans_etiquette: bool = False) -> int:
+    """Etiquette d'un colis et sa declaration en douane, que celle-ci soit dans le meme fichier (PDF
+    telecharge du site) ou a part (copie du Module Coliship). sans_etiquette : la declaration seule.
+    Renvoie le nombre de pages de declaration imprimees."""
+    import tempfile
+    p = chemin(numero)
+    if not p:
+        raise RuntimeError("étiquette non conservée")
+    n = 0 if sans_etiquette else imprimer_etiquette(p, imprimante, imprimante_documents)
+    for source in ([p] if sans_etiquette and pages_documents(p) else []) + fichiers_douane(numero):
+        pages = pages_documents(source)[:max(0, EXEMPLAIRES_DOUANE - n)]
+        if not pages:
+            continue
+        fd, nom = tempfile.mkstemp(prefix="douane-a4-", suffix=".pdf"); os.close(fd)
+        tmp = Path(nom)
+        try:
+            extraire(source, pages, tmp)
+            imprimer(tmp, imprimante_documents)
+        finally:
+            tmp.unlink(missing_ok=True)
+        n += len(pages)
+    return n
+
+
 def extraire(fichier: Path, pages: list[int], cible: Path) -> None:
     """Copie du PDF reduite aux pages donnees (formulaire et rotation conserves)."""
     from pypdf import PdfWriter

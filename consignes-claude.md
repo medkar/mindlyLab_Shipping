@@ -67,7 +67,7 @@ Pour chaque colis des consignes :
 5. Laisser « Générer la déclaration douanière » coché.
 6. Cliquer « Ajouter au panier ». Ne jamais cliquer « Imprimer » : le Module Coliship imprimerait l'étiquette aussitôt.
 
-Le panier (icône en haut à droite) garde les bordereaux 7 jours. À la fin, ouvrir le panier et laisser l'onglet ouvert dessus. Mehdi clique « Tout imprimer ».
+Le panier (icône en haut à droite) garde les bordereaux 7 jours. À la fin, ouvrir le panier et laisser l'onglet ouvert dessus. Mehdi clique « Tout imprimer » : le Module Coliship imprime les étiquettes, l'outil imprime ensuite les déclarations en douane.
 Ne pas toucher aux bordereaux présents dans « Affranchir en lot ».
 
 Pour retirer un bordereau du panier : icône corbeille, puis « Valider ».

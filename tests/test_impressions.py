@@ -123,4 +123,26 @@ assert [e[0] for e in envois] == ["VEVOR Y468BT", "EPSON ET-8500 Series (Copie 2
 B.maj(303, n_suivi="CB000000303FR", etiquette_imprimee_le=None, proforma_imprimee_le="x")
 assert "Imprimer 1 étiquette" not in cl.get("/commandes").text
 print("4 ok : déclaration en douane en A4 sur l'Epson")
+
+# 5. Coliship hors UE passee par le Module (vu en reel le 14 decembre) : etiquette deja sortie sur la VEVOR,
+#    CN23 gardee a part (<colis>-document-2.pdf) et jamais imprimee -> le bouton n'imprime que la declaration
+doc = FPDF(unit="mm", format="A4"); doc.set_font("helvetica", size=10)
+for k in range(4): doc.add_page(); doc.text(20, 20, "CN23 exemplaire %d" % (k + 1))
+(ET.dossier("coliship") / "CB000000303FR-document-2.pdf").write_bytes(bytes(doc.output()))
+ET.noter_imprimes(["CB000000303FR"]); envois.clear()
+assert [c["etsy_receipt_id"] for c in main.a_imprimer()["douanes"]] == [303] and main.a_imprimer()["etiquettes"] == []
+from app import etapes, vue
+assert etapes.etape(vue.effective(B.commande(303))) == "en_cours"
+t = cl.get("/commandes").text
+assert "Imprimer 1 déclaration en douane" in t and "Voir la déclaration en douane" in t
+r = cl.post("/impressions")
+assert envois == [("EPSON ET-8500 Series (Copie 2)", 3, [210, 210, 210])] and "déclaration en douane du colis CB000000303FR (3 A4)" in r.text, envois
+assert etapes.etape(vue.effective(B.commande(303))) == "suivi" and main.a_imprimer()["douanes"] == []
+assert cl.get("/etiquette/CB000000303FR/douane").headers["content-type"] == "application/pdf"
+envois.clear(); cl.post("/etiquette/CB000000303FR/reimprimer", content="rid=303", headers={"content-type": "application/x-www-form-urlencoded"})
+assert [(e[0], e[1]) for e in envois] == [("VEVOR Y468BT", 1), ("EPSON ET-8500 Series (Copie 2)", 3)], envois
+# etiquette pas sortie par le Module : les deux partent
+B.maj(303, etiquette_imprimee_le=None); ET.fichier_imprimes().unlink(); envois.clear()
+cl.post("/impressions"); assert [e[0] for e in envois] == ["VEVOR Y468BT", "EPSON ET-8500 Series (Copie 2)"], envois
+print("5 ok : déclaration gardée à part, imprimée seule quand le Module a déjà sorti l'étiquette")
 print("TOUT OK")

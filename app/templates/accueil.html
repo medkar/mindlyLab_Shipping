@@ -89,7 +89,7 @@
     {% endif %}
     {% if dernier_export.douane %}
     <h2>{{ dernier_export.douane }} colis hors UE prêt(s) pour Claude</h2>
-    <p>Claude saisit chaque colis dans Coliship avec sa déclaration de douane et l'ajoute au panier, puis tu cliques sur « Tout imprimer » dans le panier Coliship. Consignes : <a href="/exports/{{ dernier_export.fichier_douane }}">{{ dernier_export.fichier_douane }}</a>.</p>
+    <p>Claude saisit chaque colis dans Coliship avec sa déclaration de douane et l'ajoute au panier, puis tu cliques sur « Tout imprimer » dans le panier Coliship : le Module Coliship sort les étiquettes sur la VEVOR, et les déclarations en douane s'impriment ensuite avec le bouton « Imprimer » de « Étiquette en cours ». Consignes : <a href="/exports/{{ dernier_export.fichier_douane }}">{{ dernier_export.fichier_douane }}</a>.</p>
     {% endif %}
   </section>
   {% endif %}
@@ -121,7 +121,7 @@
       {% elif cle == "en_cours" and (liste or lots_chrome) %}
         {% if liste %}
         {% set imp = impressions or {} %}{% set ne, np, nm = (imp.etiquettes or [])|length, (imp.proformas or [])|length, (imp.mentions or [])|length %}
-        {% set morceaux = [] %}{% if ne %}{% set _ = morceaux.append(ne ~ " étiquette" ~ ("s" if ne > 1 else "")) %}{% endif %}{% if np %}{% set _ = morceaux.append(np ~ " proforma" ~ ("s" if np > 1 else "")) %}{% endif %}{% if nm %}{% set _ = morceaux.append(nm ~ " mention" ~ ("s" if nm > 1 else "") ~ " pour la boîte") %}{% endif %}
+        {% set nc = (imp.douanes or [])|length %}{% set morceaux = [] %}{% if ne %}{% set _ = morceaux.append(ne ~ " étiquette" ~ ("s" if ne > 1 else "")) %}{% endif %}{% if nc %}{% set _ = morceaux.append(nc ~ (" déclarations" if nc > 1 else " déclaration") ~ " en douane") %}{% endif %}{% if np %}{% set _ = morceaux.append(np ~ " proforma" ~ ("s" if np > 1 else "")) %}{% endif %}{% if nm %}{% set _ = morceaux.append(nm ~ " mention" ~ ("s" if nm > 1 else "") ~ " pour la boîte") %}{% endif %}
         <form method="post" action="/impressions"><button class="principal col-action" {% if not morceaux %}disabled{% endif %} title="Étiquettes Colissimo Pro, Delivengo et Coliship hors UE sur la VEVOR (10 × 15) ; déclarations en douane CN23 et proformas sur l'Epson (A4) ; mentions pour la boîte sur la planche d'autocollants (bac arrière de l'Epson)">{% if morceaux %}Imprimer {{ morceaux[:-1]|join(", ") }}{% if morceaux|length > 1 %} et {% endif %}{{ morceaux[-1] }}{% else %}Rien à imprimer pour l'instant{% endif %}</button></form>
         <p class="col-aide">Étiquettes sur la VEVOR, déclarations en douane et proformas sur l'Epson, mentions pour la boîte sur la planche du bac arrière (cases 1-2 sur la première ligne, 3-4 sur la deuxième…). Une commande imprimée, avec son numéro de suivi, passe dans « Suivi à envoyer ».</p>
         {% set sans_suivi = liste|rejectattr("n_suivi")|list %}
