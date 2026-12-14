@@ -22,7 +22,14 @@ from app import lots as L
 b = dict(valeur_articles=29.9, frais_port=13.0, devise="EUR")
 m = vue.mention(dict(b, pays_iso="GB", taxe_collectee=8.58), None); assert m == {"lignes": [], "a_lire": True, "absente": False}, m
 m = vue.mention(dict(b, pays_iso="GB", taxe_collectee=8.58), []); assert m["absente"] and not m["lignes"], m
-m = vue.mention(dict(b, pays_iso="GB", taxe_collectee=8.58), ["VAT 370 6004 28", " £23.40 "]); assert m["lignes"] == ["VAT 370 6004 28", "£23.40"], m
+m = vue.mention(dict(b, pays_iso="GB", taxe_collectee=8.58), ["VAT 370 6004 28", " £23.40 "]); assert m["lignes"] == ["VAT paid", "Etsy VAT number: 370 6004 28", "Price: £23.40"], m
+# Ce qu'Etsy affiche vraiment (14 decembre) : numero et montant sans libelle
+gb = lambda *l: vue.mention(dict(b, pays_iso="GB", taxe_collectee=8.58), list(l))["lignes"]
+assert gb("370 6004 28", "23,45 £GB") == ["VAT paid", "Etsy VAT number: 370 6004 28", "Price: £23.45"]
+assert gb("370 6004 28 – 1\u202f234,5\xa0£GB")[2] == "Price: £1234.50" and gb("370600428", "£1,234.50")[2] == "Price: £1234.50"
+assert gb("370 6004 28", "20 GBP")[2] == "Price: £20.00"
+assert gb("370 6004 28") == ["370 6004 28"] and gb("Autre texte", "£5.00") == ["Autre texte", "£5.00"]   # pas reconnu : tel quel
+assert gb("370 6004 28", "£5.00", "Ref 12")[3] == "Ref 12"
 assert vue.mention(dict(b, pays_iso="GB", taxe_collectee=0), None) == {"lignes": [], "a_lire": False, "absente": False}
 assert vue.mention(dict(b, pays_iso="AU", taxe_collectee=3.89), None)["lignes"] == ["Etsy ARN 3000 0920 7152 – GST paid"]
 assert vue.mention(dict(b, pays_iso="AU", taxe_collectee=3.89), [])["lignes"] == ["Etsy ARN 3000 0920 7152 – GST paid"]
@@ -78,7 +85,7 @@ depot = racine / "messages" / "a-importer"; depot.mkdir(parents=True, exist_ok=T
     {"commande": 303, "email": "c@example.com", "mention_colis": ["GST paid – 400 SGD", "SG M90373362R"]},
     {"commande": 304, "email": "d@example.com", "mention_colis": []}]}), encoding="utf-8")
 main.importer_depot()
-assert f(301)["mention_lignes"] == ["VAT 370 6004 28", "£23.40"] and f(301)["mention_requise"]
+assert f(301)["mention_lignes"] == ["VAT paid", "Etsy VAT number: 370 6004 28", "Price: £23.40"] and f(301)["mention_requise"]
 assert f(303)["mention_lignes"] == ["GST paid – 400 SGD", "SG M90373362R"]
 assert f(302)["mention_lignes"] == ["Etsy ARN 3000 0920 7152 – GST paid"]   # [] sur Etsy : texte fixe
 assert not f(304)["mention_requise"] and f(301)["email"] == "a@example.com"

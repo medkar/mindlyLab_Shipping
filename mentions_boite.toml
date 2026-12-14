@@ -8,6 +8,9 @@
 #   du pays compris : c'est ce texte qui est imprimé, quel que soit le pays.
 # - sur_la_commande = true : pays où Etsy donne le texte (et le montant) sur la commande. Tant que
 #   Claude ne l'a pas relevé, rien n'est imprimé.
+# - modele = [...] : Etsy n'affiche que le numéro et le montant, sans dire ce que c'est. Le modèle les
+#   présente avec un libellé, une ligne par élément ({numero}, {montant}). Si l'un des deux n'est pas
+#   reconnu dans ce que Claude a lu, le texte d'Etsy est imprimé tel quel.
 # - texte = "..." : pays où Etsy demande une mention sans montant ni message sur la commande.
 #   Imprimé seulement si Etsy a collecté la taxe sur la commande. {valeur} et {total} sont
 #   remplacés par la valeur des articles (et frais de port) en euros, si besoin.
@@ -16,6 +19,7 @@
 
 [GB]
 sur_la_commande = true
+modele = ["VAT paid", "Etsy VAT number: {numero}", "Price: {montant}"]
 
 [SG]
 sur_la_commande = true

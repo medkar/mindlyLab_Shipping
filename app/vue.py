@@ -33,7 +33,8 @@ MENTION_ABSENTE = "Etsy a collecté la taxe mais n'affiche aucune mention pour l
 
 def mentions_boite() -> dict[str, dict]:
     """Regle de mention par pays (mentions_boite.toml), relue a chaque affichage :
-    {"texte": texte fixe, "sur_la_commande": True si le texte est a lire sur la page Etsy de la commande}."""
+    {"texte": texte fixe, "sur_la_commande": True si le texte est a lire sur la page Etsy de la commande,
+    "modele": lignes a imprimer, avec {numero} et {montant} lus sur cette page}."""
     try:
         data = tomllib.loads(FICHIER_MENTIONS.read_text(encoding="utf-8-sig"))
     except Exception:  # noqa: BLE001  (fichier absent ou mal forme : pas de mention)
@@ -43,9 +44,42 @@ def mentions_boite() -> dict[str, dict]:
         if not isinstance(v, dict):
             continue
         texte, lire = str(v.get("texte", "")).strip(), bool(v.get("sur_la_commande"))
+        modele = v.get("modele")
         if texte or lire:
-            regles_[pays.upper()] = {"texte": texte, "sur_la_commande": lire}
+            regles_[pays.upper()] = {"texte": texte, "sur_la_commande": lire,
+                                     "modele": [str(x) for x in modele] if isinstance(modele, list) else []}
     return regles_
+
+
+def _livres(texte: str) -> str:
+    """« 23,45 £GB », « £23.45 », « 1 234,50 GBP » -> « £23.45 », « £1234.50 » ; "" sans montant en livres."""
+    if not re.search(r"£|GBP", texte):
+        return ""
+    m = re.search(r"\d(?:[\d\s.,]*\d)?", texte)
+    if not m:
+        return ""
+    brut = re.sub(r"\s", "", m.group())
+    d = re.fullmatch(r"(.*?)(?:[.,](\d{1,2}))?", brut)   # separateur suivi de 1 ou 2 chiffres : les pence
+    return f"£{re.sub(r'[.,]', '', d.group(1))}.{(d.group(2) or '').ljust(2, '0')}"
+
+
+def _selon_modele(modele: list[str], lignes: list[str]) -> list[str]:
+    """Numero de TVA et montant lus sur Etsy, presentes avec leur libelle (demande de Mehdi, 14 decembre :
+    « 370 6004 28 » seul ne dit rien). Un element non reconnu : lignes d'Etsy telles quelles. Une ligne
+    d'Etsy qui contient autre chose est gardee a la suite."""
+    numero = montant = ""
+    reste = []
+    for l in lignes:
+        n = re.search(r"(?<!\d)\d{3}\s?\d{4}\s?\d{2}(?!\d)", l)
+        prix = _livres(l.replace(n.group(), " ") if n else l)
+        if n:
+            numero = numero or " ".join(n.group().split())
+        montant = montant or prix
+        if not n and not prix and l not in modele:
+            reste.append(l)
+    if not numero or not montant:
+        return lignes
+    return [x.replace("{numero}", numero).replace("{montant}", montant) for x in modele] + reste
 
 
 def mention(f: dict, lue_sur_etsy: list | None) -> dict:
@@ -58,9 +92,11 @@ def mention(f: dict, lue_sur_etsy: list | None) -> dict:
     Renvoie {"lignes": [...], "a_lire": bool, "absente": bool}."""
     lignes = [str(x).strip() for x in (lue_sur_etsy or []) if str(x).strip()]
     res = {"lignes": lignes, "a_lire": False, "absente": False}
-    if lignes:
-        return res
     regle = mentions_boite().get(f.get("pays_iso", ""))
+    if lignes:
+        if regle and regle["modele"]:
+            res["lignes"] = _selon_modele(regle["modele"], lignes)
+        return res
     taxe = f.get("taxe_collectee")  # None pour une commande lue avant l'ajout de ce champ
     if not regle or taxe == 0:
         return res
