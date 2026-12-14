@@ -11,8 +11,8 @@ N.webbrowser.open = lambda u: ouverts.append(u)
 N.chrome = lambda: Path("C:/Chrome/chrome.exe")
 N.ouvrir(N.onglets_demarrage("http://localhost:8764/"), config.PROFIL_CHROME)
 assert lances == [[str(Path("C:/Chrome/chrome.exe")), "--profile-directory=Profile 4",
-                   "http://localhost:8764/", N.ETSY, N.COLISSIMO_PRO, N.DELIVENGO]], lances
-print("1 ok : Chrome, profil Mindly Lab, 4 onglets")
+                   "http://localhost:8764/", N.ETSY, N.COLISSIMO_PRO, N.COLISHIP, N.DELIVENGO]], lances
+print("1 ok : Chrome, profil Mindly Lab, 5 onglets")
 
 N.chrome = lambda: None
 N.ouvrir(["http://localhost:8764/"], "Profile 4")

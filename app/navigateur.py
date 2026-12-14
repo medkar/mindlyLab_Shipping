@@ -1,7 +1,7 @@
 """Ouverture de l'outil dans Chrome, profil Mindly Lab (Mehdi a plusieurs profils Chrome, chacun
 connecte a un compte different : il faut le profil connecte au compte Etsy de la boutique).
 
-Au demarrage de l'outil : l'outil, Etsy (commandes), Colissimo Pro et Delivengo, dans ce profil.
+Au demarrage de l'outil : l'outil, Etsy (commandes), Colissimo Pro, Coliship et Delivengo, dans ce profil.
 Outil deja lance : seulement l'onglet de l'outil. Sans Chrome : navigateur par defaut.
 Les sites La Poste peuvent demander une reconnexion : c'est Mehdi qui la fait.
 """
@@ -14,6 +14,9 @@ from pathlib import Path
 
 ETSY = "https://www.etsy.com/your/orders/sold"
 COLISSIMO_PRO = "https://www.laposte.fr/professionnel/envoi-colis/colissimo-en-ligne/parcours"
+# « Expedier un colis » (colis hors UE). Session fermee : le site renvoie a l'accueil de la Colissimo Box,
+# ou Mehdi se connecte avant « Tout traiter » (sinon Claude s'arrete, vu le 14 decembre).
+COLISHIP = "https://www.coliship.colissimo.entreprise.laposte.fr/entreprise/coliship/#/unite"
 DELIVENGO = "https://easy.mydelivengo.laposte.fr/courrier/envois/creer"
 
 
@@ -38,4 +41,4 @@ def ouvrir(urls: list[str], profil: str) -> None:
 
 
 def onglets_demarrage(url_outil: str) -> list[str]:
-    return [url_outil, ETSY, COLISSIMO_PRO, DELIVENGO]
+    return [url_outil, ETSY, COLISSIMO_PRO, COLISHIP, DELIVENGO]
