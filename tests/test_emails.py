@@ -64,7 +64,8 @@ print("2 ok : une seule relève à la fois")
 depot = racine / c["deposer_le_resultat_dans"]
 depot.parent.mkdir(parents=True, exist_ok=True)
 depot.write_text(json.dumps({"action_id": c["action_id"], "resultat": "fait", "emails": [
-    {"commande": 101, "email": "jane@exemple.com"}, {"commande": 102, "email": ""},
+    {"commande": 101, "email": "jane@exemple.com", "telephone": "+33 6 12 34 56 78"}, {"commande": 102, "email": "", "telephone": "+49 151 2345678"},
+    {"commande": 103, "telephone": "voir message"},
     {"commande": 999, "email": "inconnu@exemple.com"}, {"commande": "abc", "email": "x@y.z"}]}), encoding="utf-8")
 main.compteurs_menu()
 assert not depot.exists() and list((depot.parent / "faits").glob("*emails-*.json"))
@@ -73,11 +74,14 @@ f102 = vue.effective(main.E.base.commande(102))
 f103 = vue.effective(main.E.base.commande(103))
 assert f101["email"] == "jane@exemple.com" and f102["email"] == "" and f103["email"] == "deja@exemple.com"
 assert main.E.base.commande(102)["email_etsy"] == "-"
+assert f101["telephone"] == "+33 6 12 34 56 78" and f102["telephone"] == "+49 151 2345678", (f101["telephone"], f102["telephone"])
+assert f103["telephone"] == "" and main.E.base.commande(103)["telephone_etsy"] is None   # texte qui n'est pas un numero : ignore
+assert "+33 6 12 34 56 78" in coliship.ligne(f101)
 assert main.E.base.commande(999) is None
 assert "jane@exemple.com" in coliship.ligne(f101)
 from app import lots
 assert lots._consigne(f101)["email_a_lire_sur"] == ""
-print("3 ok : e-mails importés, présents dans la fiche et le fichier Coliship")
+print("3 ok : e-mails et téléphones importés, présents dans la fiche et le fichier Coliship")
 
 # 4. Lecture suivante : rien a relever (101 trouve, 102 deja cherche)
 main.recuperer()
@@ -87,6 +91,8 @@ print("4 ok : pas de nouvelle relève pour des commandes déjà cherchées")
 # 5. Une correction a la main reste prioritaire, et une nouvelle commande relance une releve
 main.E.base.maj(101, corrections={"email": "corrige@exemple.com"})
 assert vue.effective(main.E.base.commande(101))["email"] == "corrige@exemple.com"
+main.E.base.maj(101, corrections={"email": "corrige@exemple.com", "telephone": "0600000000"})
+assert vue.effective(main.E.base.commande(101))["telephone"] == "0600000000"
 COMMANDES.append(rec(105, "IT"))
 main.recuperer()
 assert len(lancements) == 2

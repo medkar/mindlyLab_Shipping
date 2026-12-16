@@ -40,6 +40,8 @@ COLONNES_PLUS = {
     # E-mail de l'acheteur lu par Claude sur la page de la commande (l'API Etsy ne le donne pas).
     # « - » : cherche, introuvable (pour ne pas relancer la recherche a chaque lecture).
     "email_etsy": "TEXT",
+    # Telephone de l'acheteur lu par Claude sur la meme page, quand Etsy l'affiche (sinon NULL)
+    "telephone_etsy": "TEXT",
     # Alertes que Mehdi a vues et levees (« C'est verifie »), JSON : elles ne retiennent plus la
     # commande dans « A verifier ». Une alerte nouvelle ou differente l'y renvoie.
     "alertes_vues": "TEXT",
@@ -161,6 +163,7 @@ class Base:
             "n_suivi": l["n_suivi"],
             "suivi_envoye_le": l["suivi_envoye_le"],
             "email_etsy": l["email_etsy"] if "email_etsy" in l.keys() else None,
+            "telephone_etsy": l["telephone_etsy"] if "telephone_etsy" in l.keys() else None,
             "alertes_vues": json.loads(l["alertes_vues"]) if "alertes_vues" in l.keys() and l["alertes_vues"] else [],
             "etiquette_imprimee_le": l["etiquette_imprimee_le"] if "etiquette_imprimee_le" in l.keys() else None,
             "proforma_imprimee_le": l["proforma_imprimee_le"] if "proforma_imprimee_le" in l.keys() else None,

@@ -843,6 +843,11 @@ def installer(M) -> None:
             c = E.base.commande(rid)
             if not c:
                 continue
+            tel = " ".join(str(e.get("telephone") or "").split())
+            if (re.fullmatch(r"\+?[\d\s().\-/]{6,30}", tel) and len(re.sub(r"\D", "", tel)) >= 6
+                    and tel != c.get("telephone_etsy")):
+                E.base.maj(rid, telephone_etsy=tel)
+                E.base.journal("emails", "Téléphone de l'acheteur lu sur Etsy", rid)
             if isinstance(e.get("mention_colis"), list):   # message d'Etsy « a indiquer sur votre colis »
                 lignes = [" ".join(str(x).split()) for x in e["mention_colis"] if str(x).strip()]
                 E.base.maj(rid, mention_etsy=lignes)

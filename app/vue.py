@@ -149,6 +149,8 @@ def effective(c: dict) -> dict:
         alertes += a.get("alertes_ia") or []
     if not f.get("email") and c.get("email_etsy") not in (None, "", EMAIL_INTROUVABLE):
         f["email"] = c["email_etsy"]
+    if not f.get("telephone") and c.get("telephone_etsy"):
+        f["telephone"] = c["telephone_etsy"]
     corr = c.get("corrections") or {}
     if corr.get("pays_iso"):   # pays corrige : service, douane et alertes du nouveau pays
         f.update(regles_pays(c["fiche"], corr["pays_iso"]))
