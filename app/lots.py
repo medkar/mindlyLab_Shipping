@@ -186,11 +186,12 @@ def ecrire_coliship_douane(fiches: list[dict], dossier: Path, quand: dt.datetime
     return chemin
 
 
-def lancer_claude(racine: Path, fichiers: list[str]) -> None:
+def lancer_claude(racine: Path, fichiers: list[str]):
     """Ouvre une fenetre Claude Code reliee a Chrome, avec la consigne de passer les lots.
     La session est interactive : Mehdi voit ce que fait Claude et repond a ses demandes
     d'autorisation. Le texte de depart reste en ASCII simple pour passer sans souci
-    par la ligne de commande Windows."""
+    par la ligne de commande Windows. Renvoie le processus (l'outil ferme la fenetre une fois
+    les etiquettes du lot recues)."""
     exe = shutil.which("claude")
     if not exe:
         raise RuntimeError("Claude Code (commande « claude ») est introuvable sur cet ordinateur.")
@@ -202,4 +203,4 @@ def lancer_claude(racine: Path, fichiers: list[str]) -> None:
                 "Arrete-toi aux paniers et laisse chaque onglet ouvert sur son panier (ne le ferme pas) : "
                 "Mehdi termine la commande lui-meme. Ne paie rien et ne cree aucune etiquette.")
     options = {"creationflags": subprocess.CREATE_NEW_CONSOLE} if sys.platform == "win32" else {}
-    subprocess.Popen([exe, "--chrome", consigne], cwd=str(racine), **options)
+    return subprocess.Popen([exe, "--chrome", consigne], cwd=str(racine), **options)

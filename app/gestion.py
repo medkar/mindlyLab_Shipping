@@ -628,8 +628,8 @@ def installer(M) -> None:
 
     # Fenetres Claude ouvertes par cet outil, par action. Claude est lance en mode conversation : sa
     # fenetre reste ouverte une fois le travail fini. Pour ces genres, elle est fermee quelques secondes
-    # apres l'import du resultat. Annulation (et lots La Poste, lances par lots.py) : laissee ouverte, au
-    # cas ou Claude pose une question. Une fenetre ouverte avant un redemarrage de l'outil n'est plus connue.
+    # apres l'import du resultat. Annulation : laissee ouverte, au cas ou Claude pose une question.
+    # Lots La Poste (lances par lots.py) : fermes par main.fermer_fenetres_lots une fois les etiquettes recues. Une fenetre ouverte avant un redemarrage de l'outil n'est plus connue.
     FERMER_APRES_RESULTAT = ("releve", "emails", "reponse", "annulations")
     DELAI_FERMETURE = 5
     fenetres: dict[int, object] = {}

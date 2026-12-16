@@ -325,6 +325,7 @@ def _surveiller(intervalle: float = 1.0) -> None:
         time.sleep(intervalle)
         try:
             relever_suivi()
+            fermer_fenetres_lots()
             importer = globals().get("importer_depot")   # installe par gestion
             if importer:
                 importer()
@@ -1162,13 +1163,52 @@ def _lots_chrome() -> list[str]:
     return sorted(n for n in noms if (DOSSIER_EXPORTS / n).exists())
 
 
+# Fenetres Claude des lots La Poste : laissees ouvertes tant que Mehdi n'a pas paye (Claude peut
+# poser une question, l'onglet du panier reste ouvert). Choix de Mehdi (16 decembre) : une fois les
+# etiquettes recues (numero de colis connu pour toutes les commandes du lot), l'outil ferme la
+# fenetre Claude et son terminal. Une fenetre ouverte avant un redemarrage de l'outil n'est plus connue.
+FENETRES_LOTS: list[dict] = []
+DELAI_FERMETURE_LOT = 5
+
+
+def _tuer(proc) -> None:
+    """Ferme la fenetre entiere (console, claude et ses enfants)."""
+    if proc.poll() is not None:
+        return   # deja fermee a la main
+    try:
+        if sys.platform == "win32":
+            import subprocess
+            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True,
+                           creationflags=subprocess.CREATE_NO_WINDOW)
+        else:
+            proc.terminate()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def fermer_fenetres_lots(delai: float = DELAI_FERMETURE_LOT) -> None:
+    """Appelee par le fil de fond : ferme la fenetre Claude d'un lot dont toutes les etiquettes sont recues."""
+    for fen in list(FENETRES_LOTS):
+        if fen["proc"].poll() is not None:
+            FENETRES_LOTS.remove(fen)   # fermee a la main
+            continue
+        if all((E.base.commande(r) or {}).get("n_suivi") or not E.base.commande(r) for r in fen["commandes"]):
+            FENETRES_LOTS.remove(fen)
+            E.base.journal("export", "Étiquettes reçues : fenêtre Claude fermée (" + ", ".join(fen["lots"]) + ")")
+            proc = fen["proc"]
+            threading.Thread(target=lambda: (__import__("time").sleep(delai), _tuer(proc)), daemon=True).start()
+
+
 def _lancer_claude(noms: list[str]) -> None:
     """Ouvre la fenetre Claude pour les lots donnes. Sans lot, ne fait rien."""
     noms = [n for n in noms if n]
     if not noms:
         return
     try:
-        lots.lancer_claude(ICI.parent, noms)
+        proc = lots.lancer_claude(ICI.parent, noms)
+        rids = {c["etsy_receipt_id"] for c in E.base.commandes_a_expedier() if c.get("fichier_export") in noms}
+        if hasattr(proc, "poll") and rids:
+            FENETRES_LOTS.append({"proc": proc, "commandes": rids, "lots": noms})
         E.message = ((E.message + " " if E.message else "")
                      + f"Fenêtre Claude ouverte pour {len(noms)} lot(s) : il remplit les sites dans Chrome "
                        "et s'arrête aux paniers. Tu dois être connecté aux sites et à Etsy.")
