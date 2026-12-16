@@ -43,17 +43,18 @@ main.demarrer_etat(); assert main.E.cfg, main.E.erreur_config
 main.E.etsy._ecrire_jetons({"access_token": "1.x", "refresh_token": "r", "expires_in": 3600})
 racine = Path(P)
 
-# 1. Lecture des commandes : une releve confiee a Claude pour les commandes sans e-mail (pas les US, pas 103)
+# 1. Lecture des commandes : une releve confiee a Claude pour les commandes sans e-mail ou sans telephone (pas les US)
 main.recuperer()
 assert len(lancements) == 1 and lancements[0][2] == "--chrome", lancements
 consignes = sorted((racine / "exports").glob("emails-*.json"))
 assert len(consignes) == 1
 c = json.loads(consignes[0].read_text(encoding="utf-8"))
-assert [x["commande"] for x in c["commandes"]] == [101, 102], c["commandes"]
+assert [x["commande"] for x in c["commandes"]] == [101, 102, 103], c["commandes"]
 assert c["commandes"][0]["page"].endswith("order_id=101")
+assert vue.PAGE_ETSY_A_LIRE not in vue.effective(main.E.base.commande(103))["alertes"]   # telephone seul : pas d'alerte
 assert c["deposer_le_resultat_dans"].startswith("messages/a-importer/emails-")
 assert "exports/" + consignes[0].name in lancements[0][1]
-print("1 ok : relève confiée pour 101 et 102 seulement")
+print("1 ok : relève confiée pour 101, 102 et 103 (téléphone), pas 104")
 
 # 2. Deuxieme lecture pendant que la releve tourne : pas de seconde fenetre
 main.recuperer()
@@ -75,7 +76,7 @@ f103 = vue.effective(main.E.base.commande(103))
 assert f101["email"] == "jane@exemple.com" and f102["email"] == "" and f103["email"] == "deja@exemple.com"
 assert main.E.base.commande(102)["email_etsy"] == "-"
 assert f101["telephone"] == "+33 6 12 34 56 78" and f102["telephone"] == "+49 151 2345678", (f101["telephone"], f102["telephone"])
-assert f103["telephone"] == "" and main.E.base.commande(103)["telephone_etsy"] is None   # texte qui n'est pas un numero : ignore
+assert f103["telephone"] == "" and main.E.base.commande(103)["telephone_etsy"] == ""   # pas un numero : ignore, page notee lue
 assert "+33 6 12 34 56 78" in coliship.ligne(f101)
 assert main.E.base.commande(999) is None
 assert "jane@exemple.com" in coliship.ligne(f101)

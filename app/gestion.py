@@ -702,7 +702,10 @@ def installer(M) -> None:
             f = M.vue.effective(c)
             if c["statut"] == "ignorée" or f.get("service") == "non_traite" or fausse(c["etsy_receipt_id"]):
                 continue
-            if not f.get("page_etsy_a_lire"):   # meme regle que l'alerte de vue.effective
+            # meme regle que l'alerte de vue.effective ; en plus, telephone jamais cherche
+            # (sans alerte : le telephone n'est pas obligatoire)
+            telephone_a_lire = c.get("telephone_etsy") is None and not f.get("telephone")
+            if not f.get("page_etsy_a_lire") and not telephone_a_lire:
                 continue
             manquants.append({"commande": c["etsy_receipt_id"],
                               "page": lots.URL_COMMANDE_ETSY.format(c["etsy_receipt_id"])})
@@ -844,10 +847,12 @@ def installer(M) -> None:
             if not c:
                 continue
             tel = " ".join(str(e.get("telephone") or "").split())
-            if (re.fullmatch(r"\+?[\d\s().\-/]{6,30}", tel) and len(re.sub(r"\D", "", tel)) >= 6
-                    and tel != c.get("telephone_etsy")):
-                E.base.maj(rid, telephone_etsy=tel)
-                E.base.journal("emails", "Téléphone de l'acheteur lu sur Etsy", rid)
+            if re.fullmatch(r"\+?[\d\s().\-/]{6,30}", tel) and len(re.sub(r"\D", "", tel)) >= 6:
+                if tel != c.get("telephone_etsy"):
+                    E.base.maj(rid, telephone_etsy=tel)
+                    E.base.journal("emails", "Téléphone de l'acheteur lu sur Etsy", rid)
+            elif c.get("telephone_etsy") is None:
+                E.base.maj(rid, telephone_etsy="")   # page lue, pas de telephone : ne plus le chercher
             if isinstance(e.get("mention_colis"), list):   # message d'Etsy « a indiquer sur votre colis »
                 lignes = [" ".join(str(x).split()) for x in e["mention_colis"] if str(x).strip()]
                 E.base.maj(rid, mention_etsy=lignes)
