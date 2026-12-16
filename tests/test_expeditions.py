@@ -47,7 +47,7 @@ for _ in range(50):
     if not main.E.analyse_en_cours: break
     time.sleep(0.1)
 print("appels IA", appels)
-assert sorted(appels)==[["1"],["2"],["3"],["4"],["6"],["7"]], appels   # US non analysee
+assert sorted(a for a in appels if isinstance(a, list))==[["1"],["2"],["3"],["4"],["6"],["7"]], appels   # US non analysee (hors fenetre Claude de releve des telephones)
 t=c.get("/commandes").text
 for s in ['value="Doe"','Adresse formatée par Etsy','Doute test','Eircode absent','État ou province obligatoire','Analyse de l&#39;adresse en échec']:
     assert s in t or s.replace("'", "&#39;") in t, s

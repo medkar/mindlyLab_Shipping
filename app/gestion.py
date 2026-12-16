@@ -952,7 +952,7 @@ def installer(M) -> None:
         f = M.vue.effective(c)
         suivi = f.get("n_suivi") or ""
         return {"numero": f["etsy_receipt_id"], "date": f.get("date_commande"), "pays": f.get("pays_iso"),
-                "prenom": f.get("prenom") or (f.get("etsy_nom") or "").split(" ")[0],
+                "prenom": (f.get("prenom") if f.get("prenom") != M.vue.PRENOM_INCONNU else "") or (f.get("etsy_nom") or "").split(" ")[0],
                 "produit": ", ".join(a.get("intitule", "") for a in f.get("articles") or []),
                 "service": f.get("service_libelle"), "numero_suivi": suivi,
                 "lien_suivi": f"https://www.laposte.fr/outils/suivre-vos-envois?code={quote(suivi)}" if suivi else "",
@@ -1547,7 +1547,7 @@ def installer(M) -> None:
         brut = json.loads((mg()._un("SELECT brut FROM commandes WHERE etsy_receipt_id=?", (rid,)) or {}).get("brut") or "{}")
         lib = LIBELLES_FACTURE[langue]
         adresse = [l.strip() for l in (f.get("adresse_brute") or "").splitlines() if l.strip()]
-        contact = " ".join(x for x in (f.get("prenom"), f.get("nom")) if x) or f.get("etsy_nom", "")
+        contact = " ".join(x for x in (f.get("prenom"), f.get("nom")) if x and x != M.vue.PRENOM_INCONNU) or f.get("etsy_nom", "")
         lignes = []
         for a in f.get("articles") or []:
             nom = (a.get("libelle_prepa") or a.get("intitule") or "").strip()

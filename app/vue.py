@@ -22,6 +22,8 @@ CHAMPS_CORRIGEABLES = {
 }
 # Une commande exportee (ou une ancienne commande ignoree) ne se modifie plus sans la rouvrir.
 STATUTS_FIGES = {"ignorée", "préparée"}
+# Commande francaise sans prenom (le formulaire Colissimo Pro en exige un) : choix de Mehdi, 16 decembre
+PRENOM_INCONNU = "NC."
 EMAIL_INTROUVABLE = "-"  # valeur de email_etsy quand Claude n'a pas trouve l'e-mail sur Etsy
 FICHIER_MENTIONS = Path(__file__).parent.parent / "mentions_boite.toml"
 # Alerte tant que Claude n'a pas lu la page Etsy de la commande (choix de Mehdi, 13 decembre) : la commande
@@ -158,6 +160,9 @@ def effective(c: dict) -> dict:
         alertes = [x for x in alertes if x not in avant] + regles.service_pour(corr["pays_iso"])[2]
     for k, v in corr.items():
         f[k] = v
+    if (f["adresse_analysee"] and f.get("pays_iso") == "FR" and not f.get("societe")
+            and not str(f.get("prenom") or "").strip()):
+        f["prenom"] = PRENOM_INCONNU
     f["pays_nom"] = regles.NOMS_PAYS.get(f.get("pays_iso", ""), "")
     f["region_masquee"] = analyse.region_masquee(f) if f.get("pays_iso") == c["fiche"].get("pays_iso") else ""
     f["champs_corriges"] = sorted(corr)
